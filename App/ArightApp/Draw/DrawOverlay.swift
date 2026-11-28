@@ -18,8 +18,15 @@ final class DrawOverlay {
     private let icons = SystemIcons()
     private let progress = Progress()
     private var panel: FloatingPanel?
+    /// True between the shortcut and the panel appearing, so a second press cannot make a second panel.
+    private var starting = false
+    private let saved: () -> Void
 
-    init(model: ShapesModel, system: any WindowSystem, arrange: @escaping (ScreenID, UUID) -> Void) {
+    init(
+        model: ShapesModel, system: any WindowSystem, saved: @escaping () -> Void,
+        arrange: @escaping (ScreenID, UUID) -> Void
+    ) {
+        self.saved = saved
         self.model = model
         self.system = system
         self.arrange = arrange
@@ -30,7 +37,10 @@ final class DrawOverlay {
             panel?.makeKeyAndOrderFront(nil)
             return
         }
+        guard !starting else { return }
+        starting = true
         Task {
+            defer { starting = false }
             let snapshot = await system.snapshot()
             await model.drawNew(screen: snapshot.pointerScreen)
             present()
@@ -81,6 +91,7 @@ final class DrawOverlay {
             Task { [weak self] in
                 guard let self else { return }
                 if await model.save() {
+                    saved()
                     progress.step = .saved
                 } else {
                     progress.step = .drawing

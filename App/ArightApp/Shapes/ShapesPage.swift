@@ -56,6 +56,8 @@ struct ShapesPage: View {
             ui.gridSeat = nil
             ui.joinFrom = nil
             ui.preview = nil
+            ui.grab = nil
+            ui.grabbedAt = nil
         }
         .focusable()
         .focusEffectDisabled()

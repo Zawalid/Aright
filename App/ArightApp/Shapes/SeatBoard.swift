@@ -94,6 +94,13 @@ struct SeatBoard: View {
     private func pointer(_ size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
             .onChanged { drag in
+                if ui.grabbedAt != drag.startLocation {
+                    ui.grab = nil
+                    ui.joining = nil
+                    ui.stroke = nil
+                    ui.preview = nil
+                }
+                ui.grabbedAt = drag.startLocation
                 let grab = ui.grab ?? CanvasHit.at(drag.startLocation, editor: editor, size: size)
                 ui.grab = grab
                 let moved = hypot(drag.translation.width, drag.translation.height) > Self.still
@@ -115,6 +122,7 @@ struct SeatBoard: View {
             }
             .onEnded { drag in
                 let grab = ui.grab ?? CanvasHit.at(drag.startLocation, editor: editor, size: size)
+                ui.grabbedAt = nil
                 let moved = hypot(drag.translation.width, drag.translation.height) > Self.still
                 ui.grab = nil
                 ui.stroke = nil

@@ -169,3 +169,13 @@ private func near(_ got: [CGRect], _ wanted: [CGRect]) -> Bool {
     _ = editor.join(0, 1)
     #expect(editor.selected == 0)
 }
+
+@Test func aCutThatWouldMakeASeventhSeatSaysSo() {
+    var editor = ShapeEditor.new(orientation: .landscape)
+    _ = editor.grid(0, rows: 2, columns: 3)
+    #expect(editor.shape.partition.seats.count == 6)
+    #expect(
+        editor.cut(from: CGPoint(x: 0, y: 0.25), to: CGPoint(x: 1, y: 0.25), size: screen, snapping: false)
+            == .tooMany)
+    #expect(editor.shape.partition.seats.count == 6)
+}

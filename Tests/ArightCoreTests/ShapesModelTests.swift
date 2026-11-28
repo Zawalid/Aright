@@ -196,3 +196,23 @@ private func placed(_ number: UInt32, _ app: String, _ frame: CGRect) -> RawWind
     await studio.model.new()
     #expect(studio.model.isAskingToDiscard)
 }
+
+@MainActor @Test func thePageFollowsTheScreenBeingWorkedOn() async {
+    let windows = [raw(1, "claude"), raw(2, chrome, screen: sideScreen)]
+    let studio = Studio(windows: windows)
+    await studio.model.appear()
+    #expect(studio.model.screen?.id == mainScreen.id)
+    studio.system.setFocus(2)
+    await studio.model.new()
+    #expect(studio.model.screen?.id == sideScreen.id)
+    #expect(studio.model.apps.map(\.bundleID) == [chrome])
+}
+
+@MainActor @Test func shapesSavedElsewhereAreListed() async {
+    let studio = Studio()
+    await studio.model.appear()
+    let other = userShape([.inUse], seats: [unit(0, 0, 1, 1)])
+    _ = studio.library.save(other)
+    studio.model.reload()
+    #expect(studio.model.shapes == [other])
+}

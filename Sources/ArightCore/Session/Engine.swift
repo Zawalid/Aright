@@ -314,6 +314,8 @@ public actor Engine {
             var second = frames(replanned)
             // A window that lost its seat goes back to where this press found it.
             for window in targets.keys where second[window] == nil { second[window] = before[window] }
+            // A shape moved on to may seat windows the first move left alone; they are still where they were.
+            for window in second.keys where targets[window] == nil { actual[window] = before[window] }
             second = second.filter { actual[$0.key] != nil }
             let moved = await move(second, from: actual, order: order)
             for window in second.keys { actual[window] = moved[window] }

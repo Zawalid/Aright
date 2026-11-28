@@ -64,15 +64,21 @@ public final class ShapesModel {
     /// Whether anything was done since the shape was opened.
     public var hasDrawn: Bool { editor.map { $0.shape != opened } ?? false }
 
+    /// The page is shown for the screen being worked on, which may have changed since it was last looked at.
     public func appear() async {
-        await look(screen: screen?.id)
+        await look(screen: nil)
         shapes = library.shapes
         message = library.problem.map { .library($0) }
         if editor == nil, let first = shapes.first { show(ShapeEditor(shape: first)) }
     }
 
+    /// Lists the shapes again, after they were saved from somewhere else.
+    public func reload() {
+        shapes = library.shapes
+    }
+
     public func new() async {
-        await look(screen: screen?.id)
+        await look(screen: nil)
         switchTo(ShapeEditor.new(orientation: orientation))
     }
 
@@ -101,7 +107,7 @@ public final class ShapesModel {
 
     /// An unsaved shape drawn like a built in one.
     public func duplicate(_ entry: MapEntry, name: String) async {
-        await look(screen: screen?.id)
+        await look(screen: nil)
         let drawn = Partition(seats: entry.seats) ?? (try? Capture.partition(entry.seats).get())
         guard let partition = drawn else { return }
         let rules = partition.seats.indices.map { $0 == 0 ? SeatRule.inUse : .next }
@@ -134,8 +140,8 @@ public final class ShapesModel {
 
     /// A shape from where the windows are: each seat asks for that window's app, the focused one is "in use".
     public func captureWindows() async {
+        await look(screen: nil)
         let snapshot = await system.snapshot()
-        await look(screen: screen?.id)
         let preference = self.preference
         guard
             let candidates = CandidateSelector.select(snapshot, preference: preference, screenOverride: screen?.id)

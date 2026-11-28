@@ -82,6 +82,7 @@ public struct ShapeEditor: Equatable, Sendable {
             cuts += 1
         }
         guard cuts > 0 else { return crossed ? .tooSmall : .nothingCrossed }
+        guard seats.count <= Partition.maximumSeats else { return .tooMany }
         return commit(seats, rules)
     }
 

@@ -19,9 +19,9 @@ final class AppController {
     private let shapes: ShapesModel
     private let drawing: ShapesModel
     private var statusItem: StatusItem?
-    private lazy var overlay = DrawOverlay(model: drawing, system: system) { [weak self] screen, shape in
-        self?.arrange(screen: screen, shape: shape)
-    }
+    private lazy var overlay = DrawOverlay(
+        model: drawing, system: system, saved: { [weak self] in self?.shapes.reload() },
+        arrange: { [weak self] screen, shape in self?.arrange(screen: screen, shape: shape) })
     private lazy var mainWindow = MainWindow(
         model: model, shapes: shapes, drawOnScreen: { [weak self] in self?.draw() },
         openPermission: { [weak self] in self?.permission.show() }, arranged: { [weak self] in self?.report($0) })

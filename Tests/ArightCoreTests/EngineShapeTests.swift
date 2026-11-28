@@ -196,3 +196,24 @@ private func apart(_ frames: [CGRect]) -> Bool {
     #expect(room.system.applyCalls.isEmpty)
     #expect(Messages.text(for: .doesNotFit) == "These windows do not fit this shape")
 }
+
+@Test func windowsTheShapeLeftOutAreSeatedWhenThePressMovesOn() async {
+    let thirds = [unit(0, 0, 0.6, 1), unit(0.6, 0, 0.2, 1), unit(0.8, 0, 0.2, 1)]
+    let mine = userShape([.inUse, .app(chrome, orNext: false), .empty], seats: thirds)
+    let room = Room([mine], windows: [raw(1, "claude"), raw(3, finderApp), raw(4, "d"), raw(2, chrome)])
+    // The browser is the least recent, so the built in shapes can leave it out and keep the others.
+    room.prefer(mine, count: 4)
+    room.store.learnMinimum(CGSize(width: 350, height: 0), for: "claude")
+    room.system.change(1) { $0.window.frame.size.width = 700 }
+    room.system.setMinimum(CGSize(width: 700, height: 0), 2)
+    let outcome = await room.engine.arrange()
+    guard case .arranged(let map) = outcome else {
+        Issue.record("not arranged: \(outcome)")
+        return
+    }
+    #expect(map.entries[map.current].shape != .user(mine.id))
+    #expect(map.windows.count > 2)
+    let asked = room.system.applyCalls.last ?? [:]
+    #expect(map.windows.allSatisfy { asked[$0] != nil })
+    #expect(apart(map.windows.compactMap { room.system.frame($0.raw) }))
+}

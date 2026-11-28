@@ -70,6 +70,8 @@ struct EditorUI: Equatable {
     /// The shape as a dragged line would leave it.
     var preview: ShapeEditor?
     var grab: CanvasHit?
+    /// Where the drag that made `grab` began, so that one cut short leaves nothing behind for the next.
+    var grabbedAt: CGPoint?
     var asksToDelete = false
 
     struct Stroke: Equatable {

@@ -91,9 +91,9 @@ struct DrawOverlayView: View {
             case .saved:
                 Text(Branding.Copy.savedShape(state.editor?.shape.name ?? "")).padding(.leading, 8)
                 Button(Branding.Copy.done, action: draw.close).buttonStyle(QuietButtonStyle(height: 32))
+                // No Return key here: the one that saved must not go on to move windows.
                 Button(Branding.Copy.arrangeWithIt, action: draw.arrange)
                     .buttonStyle(AccentButtonStyle())
-                    .keyboardShortcut(.defaultAction)
             case .givingUp:
                 Text(Branding.Copy.giveUpDrawing).padding(.leading, 8)
                 Button(Branding.Copy.keepEditing, action: draw.keep).buttonStyle(QuietButtonStyle(height: 32))

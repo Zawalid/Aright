@@ -6,7 +6,7 @@ struct DeskView: View {
     let state: CanvasState?
     let icons: any IconProviding
     let actions: NowActions
-    @Binding var ui: NowUI
+    @Binding var ui: DeskUI
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -18,8 +18,23 @@ struct DeskView: View {
             let screen = state?.screen
             let aspect = screen.map { $0.frame.width / max($0.frame.height, 1) } ?? 1.55
             let width = min(proxy.size.width, proxy.size.height * aspect)
-            desk(screen, size: CGSize(width: width, height: width / aspect))
-                .frame(width: proxy.size.width, height: proxy.size.height)
+            let size = CGSize(width: width, height: width / aspect)
+            ZStack(alignment: .topLeading) {
+                desk(screen, size: size)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                tools(screen, size: size, room: proxy.size)
+            }
+        }
+    }
+
+    /// The clicked window's card. It lies over the desk and not inside it, so a narrow desk does not cut it off.
+    @ViewBuilder
+    private func tools(_ screen: ScreenInfo?, size: CGSize, room: CGSize) -> some View {
+        if ui.mode == .arranged, peeked.isEmpty, let seat = state?.seats.first(where: { $0.id == ui.selected }) {
+            let area = usable(screen, in: size)
+                .offsetBy(dx: (room.width - size.width) / 2, dy: (room.height - size.height) / 2)
+            WindowTools(seat: seat, actions: actions) { ui.selected = nil }
+                .position(toolsPosition(seat.frame, in: area, room: room))
         }
     }
 
@@ -99,10 +114,6 @@ struct DeskView: View {
                 if let drag = ui.drag { measure(drag, edge: edge, area: area, state: state) }
                 grip(state, edge: edge, area: area)
             }
-            if ui.mode == .arranged, ghosts.isEmpty, let seat = state.seats.first(where: { $0.id == ui.selected }) {
-                WindowTools(seat: seat, actions: actions) { ui.selected = nil }
-                    .position(toolsPosition(seat.frame, in: area))
-            }
         }
     }
 
@@ -124,7 +135,8 @@ struct DeskView: View {
         .modifier(SeatActions(seat: seated ? state.seats.first { $0.id == tile.id } : nil, actions: actions, ui: $ui))
         .offset(x: frame.minX, y: frame.minY)
         .opacity(tile.isShown ? 1 : 0)
-        .allowsHitTesting(tile.isShown)
+        // As they are, windows answer to nothing, and one hanging off the screen must not cover the controls around it.
+        .allowsHitTesting(tile.isShown && ui.mode == .arranged)
         .accessibilityHidden(!tile.isShown)
         .zIndex(Double(tile.depth))
         .animation(ui.drag == nil ? Graphite.flight(tile.seat ?? 0, reduced: reduceMotion) : nil, value: tile.frame)
@@ -171,13 +183,16 @@ struct DeskView: View {
                         ui.selected = nil
                         ui.drag = drag(to: (gesture.location.x - area.minX) / area.width, state: state)
                     }
-                    .onEnded { _ in
-                        guard let drag = ui.drag else { return }
-                        if drag.share == state.mainShare {
+                    .onEnded { gesture in
+                        let x = (gesture.location.x - area.minX) / area.width
+                        guard var last = drag(to: x, state: state), last.share != state.mainShare else {
                             ui.drag = nil
-                        } else {
-                            actions.setMainShare(drag.share)
+                            return
                         }
+                        last.released = true
+                        last.seats = state.seats.count
+                        ui.drag = last
+                        actions.setMainShare(last.share)
                     }
             )
             .zIndex(30)
@@ -190,16 +205,16 @@ struct DeskView: View {
             }
     }
 
-    private func drag(to x: CGFloat, state: CanvasState) -> NowUI.Drag? {
+    private func drag(to x: CGFloat, state: CanvasState) -> DeskUI.Drag? {
         guard let share = Desk.share(atEdge: x, in: state) else { return nil }
         let mirrored = (state.seats.first?.frame.minX ?? 0) > 0.001
         let wanted = mirrored ? 1 - x : x
         let held = state.mainLimit.map { wanted > $0.share + 0.005 } ?? false
-        return NowUI.Drag(share: share, held: held)
+        return DeskUI.Drag(share: share, held: held)
     }
 
     /// Two measuring lines across the columns, and the name of whatever stops the width.
-    private func measure(_ drag: NowUI.Drag, edge: CGFloat, area: CGRect, state: CanvasState) -> some View {
+    private func measure(_ drag: DeskUI.Drag, edge: CGFloat, area: CGRect, state: CanvasState) -> some View {
         let left = (edge, drag.share)
         let mirrored = (state.seats.first?.frame.minX ?? 0) > 0.001
         let leftShare = mirrored ? 1 - left.1 : left.1
@@ -230,12 +245,17 @@ struct DeskView: View {
     // MARK: Floating cards
 
     /// On the window's lower edge, so that it never hides which window it is.
-    private func toolsPosition(_ unit: CGRect, in area: CGRect) -> CGPoint {
+    private func toolsPosition(_ unit: CGRect, in area: CGRect, room: CGSize) -> CGPoint {
         let frame = rect(unit, in: area)
         let half = WindowTools.width / 2
-        return CGPoint(
-            x: min(max(frame.midX, area.minX + half + 4), area.maxX - half - 4),
-            y: min(frame.maxY, area.maxY - 24))
+        // Inside the desk where it fits, otherwise centred on it.
+        let x =
+            area.width >= WindowTools.width + 8
+            ? min(max(frame.midX, area.minX + half + 4), area.maxX - half - 4)
+            : min(max(area.midX, half), room.width - half)
+        // A low window has its card on the upper edge, which leaves its name readable.
+        let y = frame.height < 150 ? max(frame.minY, area.minY + 24) : min(frame.maxY, area.maxY - 24)
+        return CGPoint(x: x, y: y)
     }
 
     @ViewBuilder
@@ -273,7 +293,7 @@ struct DeskView: View {
 private struct SeatActions: ViewModifier {
     let seat: CanvasSeat?
     let actions: NowActions
-    @Binding var ui: NowUI
+    @Binding var ui: DeskUI
 
     func body(content: Content) -> some View {
         if let seat {

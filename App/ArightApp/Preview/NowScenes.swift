@@ -97,30 +97,35 @@ enum PreviewStates {
 
 extension PreviewCatalog {
     static var now: [PreviewScene] {
-        let scene = { (id: String, state: CanvasState, ui: NowUI) in
+        let scene = { (id: String, state: CanvasState, ui: DeskUI) in
             PreviewScene(id, width: MainWindowShell.size.width, height: MainWindowShell.size.height) {
                 PreviewWindow(state: state, ui: ui)
             }
         }
-        let arranged = NowUI(mode: .arranged)
+        let arranged = DeskUI(mode: .arranged)
         let three = PreviewStates.make(seats: 3, waiting: 3)
         return [
-            scene("now-as-it-is", three, NowUI()),
-            scene("now-peek", three, NowUI(peek: .plan)),
+            scene("now-as-it-is", three, DeskUI()),
+            scene("now-peek", three, DeskUI(peek: .plan)),
             scene("now-arranged", three, arranged),
-            scene("now-shape-peek", three, NowUI(mode: .arranged, peek: .shape(2))),
-            scene("now-tools", three, NowUI(mode: .arranged, selected: three.seats.last?.id)),
+            scene("now-shape-peek", three, DeskUI(mode: .arranged, peek: .shape(2))),
+            scene("now-tools", three, DeskUI(mode: .arranged, selected: three.seats.last?.id)),
             scene(
                 "now-drag-held",
                 PreviewStates.make(seats: 3, waiting: 3, limit: MainLimit(share: 0.58, appName: "System Settings")),
-                NowUI(mode: .arranged, drag: NowUI.Drag(share: 0.58, held: true))),
+                DeskUI(mode: .arranged, drag: DeskUI.Drag(share: 0.58, held: true))),
             scene("now-columns", PreviewStates.make(seats: 3, waiting: 3, shape: 1), arranged),
             scene("now-mirrored", PreviewStates.make(seats: 3, waiting: 3, shape: 2), arranged),
             scene("now-four-waiting", PreviewStates.make(seats: 4, waiting: 5), arranged),
             scene("now-one", PreviewStates.make(seats: 1), arranged),
-            scene("now-gap", three, NowUI(mode: .arranged, showsGap: true)),
-            scene("now-empty", PreviewStates.make(seats: 0), NowUI()),
-            scene("now-permission", PreviewStates.make(seats: 0, trusted: false), NowUI()),
+            scene(
+                "now-portrait-tools", PreviewStates.make(seats: 4, screen: PreviewStates.upright),
+                DeskUI(
+                    mode: .arranged,
+                    selected: PreviewStates.make(seats: 4, screen: PreviewStates.upright).seats.last?.id)),
+            scene("now-gap", three, DeskUI(mode: .arranged, showsGap: true)),
+            scene("now-empty", PreviewStates.make(seats: 0), DeskUI()),
+            scene("now-permission", PreviewStates.make(seats: 0, trusted: false), DeskUI()),
             scene(
                 "now-two-screens",
                 PreviewStates.make(
@@ -148,7 +153,7 @@ extension PreviewCatalog {
 /// The page as the window shows it, with the window buttons drawn in.
 private struct PreviewWindow: View {
     let state: CanvasState
-    let ui: NowUI
+    let ui: DeskUI
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)

@@ -5,7 +5,7 @@ import SwiftUI
 struct NowConsole: View {
     let state: CanvasState
     let actions: NowActions
-    @Binding var ui: NowUI
+    @Binding var ui: DeskUI
     let arrange: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

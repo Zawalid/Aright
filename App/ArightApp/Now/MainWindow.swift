@@ -76,6 +76,8 @@ final class MainWindow: NSObject, NSWindowDelegate {
         actions.setPreference = { preference, window in Task { await model.setPreference(preference, of: window) } }
         actions.chooseScreen = { screen in Task { await model.choose(screen: screen) } }
         actions.arrange = { [weak self] in
+            // Closed or minimized while the seats were being shown: the press is withdrawn.
+            guard self?.window?.isVisible == true else { return }
             // Out of the way first, so the result can be seen. Aright stays the app in front until the desktop has
             // been read, so the window used before it still leads.
             self?.stepAside()

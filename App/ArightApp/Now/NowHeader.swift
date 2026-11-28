@@ -6,7 +6,7 @@ struct NowHeader: View {
     let state: CanvasState?
     let icons: any IconProviding
     let actions: NowActions
-    @Binding var ui: NowUI
+    @Binding var ui: DeskUI
 
     private static let waitingShown = 4
 

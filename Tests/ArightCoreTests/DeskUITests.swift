@@ -1,0 +1,72 @@
+import CoreGraphics
+import Testing
+
+@testable import ArightCore
+
+@MainActor
+private func state(_ windows: [RawWindow] = [raw(1, "claude"), raw(2, "b"), raw(3, "c")]) async throws -> CanvasState {
+    let suite = Suite()
+    let store = suite.store()
+    let system = FakeWindowSystem(windows, focused: windows.isEmpty ? nil : 1)
+    let model = CanvasModel(engine: Engine(system: system, store: store), system: system, store: store)
+    await model.refresh()
+    return try #require(model.state)
+}
+
+@MainActor @Test func aHeldGripSurvivesARefresh() async throws {
+    var ui = DeskUI(mode: .arranged, drag: DeskUI.Drag(share: 0.6, held: false))
+    ui.reconcile(with: try await state())
+    #expect(ui.drag?.share == 0.6)
+}
+
+@MainActor @Test func aReleasedGripLetsGoOnceTheWidthArrives() async throws {
+    let current = try await state()
+    var waiting = DeskUI(mode: .arranged, drag: DeskUI.Drag(share: 0.6, held: false, released: true))
+    waiting.reconcile(with: current)
+    #expect(waiting.drag != nil)
+    var arrived = DeskUI(mode: .arranged, drag: DeskUI.Drag(share: 0.69, held: false, released: true))
+    arrived.reconcile(with: current)
+    #expect(arrived.drag == nil)
+}
+
+@MainActor @Test func aGripWithoutAWidthToSetLetsGo() async throws {
+    var ui = DeskUI(mode: .arranged, drag: DeskUI.Drag(share: 0.6, held: false))
+    ui.reconcile(with: try await state([raw(1)]))
+    #expect(ui.drag == nil)
+}
+
+@MainActor @Test func aClosedOrPromotedWindowLosesItsCard() async throws {
+    let current = try await state()
+    let side = try #require(current.seats.last?.id)
+    var kept = DeskUI(mode: .arranged, selected: side)
+    kept.reconcile(with: current)
+    #expect(kept.selected == side)
+    var closed = DeskUI(mode: .arranged, selected: id(99))
+    closed.reconcile(with: current)
+    #expect(closed.selected == nil)
+    var main = DeskUI(mode: .arranged, selected: id(1))
+    main.reconcile(with: current)
+    #expect(main.selected == nil)
+}
+
+@MainActor @Test func outlinesOfAVanishedShapeAreCleared() async throws {
+    let three = try await state()
+    var kept = DeskUI(peek: .shape(3))
+    kept.reconcile(with: three)
+    #expect(kept.peek == .shape(3))
+    var gone = DeskUI(peek: .shape(3))
+    gone.reconcile(with: try await state([raw(1)]))
+    #expect(gone.peek == nil)
+}
+
+@MainActor @Test func anEmptyDeskClosesEverything() async throws {
+    var ui = DeskUI(peek: .plan, selected: id(2), showsGap: true)
+    ui.reconcile(with: try await state([]))
+    #expect(ui.peek == nil && ui.selected == nil && !ui.showsGap)
+}
+
+@MainActor @Test func aReleasedGripLetsGoWhenTheSeatsChange() async throws {
+    var ui = DeskUI(mode: .arranged, drag: DeskUI.Drag(share: 0.6, held: false, released: true, seats: 3))
+    ui.reconcile(with: try await state([raw(1), raw(2)]))
+    #expect(ui.drag == nil)
+}

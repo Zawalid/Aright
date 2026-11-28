@@ -1,0 +1,106 @@
+import AppKit
+import ArightCore
+
+/// The real desktop, through Accessibility and the window server.
+public final class AXWindowSystem: @unchecked Sendable {
+    private let onlyProcess: pid_t?
+    private let includeOwn: Bool
+    private let lock = NSLock()
+    private var handles: [WindowID: WindowHandle] = [:]
+    private let focusTracker: Task<FocusTracker, Never>
+
+    /// `onlyProcess` and `includeOwn` are for the self test, which must only ever see Aright's own windows.
+    public init(onlyProcess: pid_t? = nil, includeOwn: Bool = false) {
+        self.onlyProcess = onlyProcess
+        self.includeOwn = includeOwn
+        focusTracker = Task { @MainActor in FocusTracker() }
+    }
+
+    public var isTrusted: Bool { AXIsProcessTrusted() }
+
+    /// The handle a window had in the last snapshot.
+    func handle(for window: WindowID) -> WindowHandle? {
+        lock.withLock { handles[window] }
+    }
+
+    private struct Desktop: Sendable {
+        var screens: [ScreenInfo]
+        var pointer: ScreenID
+        var frontProcess: pid_t?
+        var previousProcess: pid_t?
+        var apps: [pid_t: App]
+    }
+
+    private struct App: Sendable {
+        var bundleID: String
+        var name: String
+        var isHidden: Bool
+    }
+
+    public func snapshot() async -> SystemSnapshot {
+        let tracker = await focusTracker.value
+        let listed = WindowReader.serverWindows(onlyProcess: onlyProcess)
+        let desktop = await MainActor.run { () -> Desktop in
+            let screens = Screens.current()
+            var apps: [pid_t: App] = [:]
+            for pid in Set(listed.map(\.pid)) {
+                guard let app = NSRunningApplication(processIdentifier: pid) else { continue }
+                let name = app.localizedName ?? "App"
+                apps[pid] = App(bundleID: app.bundleIdentifier ?? name, name: name, isHidden: app.isHidden)
+            }
+            return Desktop(
+                screens: screens.screens, pointer: screens.pointer,
+                frontProcess: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                previousProcess: tracker.lastForeignProcess, apps: apps)
+        }
+
+        let own = getpid()
+        // Asking ourselves through Accessibility needs the main thread, so our own windows are taken from the server.
+        let foreign = Set(listed.map(\.pid)).filter { includeOwn || $0 != own }
+        let identifier = SystemWindowIdentifier(list: listed)
+        var details: [WindowID: WindowReader.Details] = [:]
+        await withTaskGroup(of: [WindowReader.Details].self) { group in
+            for pid in foreign {
+                group.addTask {
+                    await Self.offCooperativePool { WindowReader.windows(of: pid, identifier: identifier) }
+                }
+            }
+            for await windows in group {
+                for window in windows { details[window.id] = window }
+            }
+        }
+        lock.withLock { handles = details.mapValues(\.handle) }
+
+        let frames = desktop.screens.map(\.frame)
+        let windows = listed.compactMap { server -> RawWindow? in
+            guard let app = desktop.apps[server.pid] else { return nil }
+            let isOwn = server.pid == own && !includeOwn
+            let read = details[server.id]
+            guard isOwn || read != nil else { return nil }
+            let frame = read?.frame ?? server.frame
+            guard let screen = Screens.index(of: frame, in: frames) else { return nil }
+            return RawWindow(
+                window: ManagedWindow(
+                    id: server.id, bundleID: app.bundleID, appName: app.name, title: read?.title ?? "", frame: frame),
+                screen: desktop.screens[screen].id, isStandard: read?.isStandard ?? false,
+                isMinimized: read?.isMinimized ?? false, isHidden: app.isHidden,
+                isFullScreen: read?.isFullScreen ?? false, isResizable: read?.isResizable ?? false, isOwn: isOwn)
+        }
+
+        let focused = { (pid: pid_t?) async -> WindowID? in
+            guard let pid else { return nil }
+            if pid == own && !self.includeOwn { return windows.first { $0.isOwn }?.window.id }
+            return await Self.offCooperativePool { WindowReader.focusedWindow(of: pid, identifier: identifier) }
+        }
+        return SystemSnapshot(
+            windows: windows, screens: desktop.screens, focused: await focused(desktop.frontProcess),
+            previousFocused: await focused(desktop.previousProcess), pointerScreen: desktop.pointer)
+    }
+
+    /// Accessibility calls block while an app thinks, which must not tie up Swift's shared threads.
+    static func offCooperativePool<Value: Sendable>(_ work: @escaping @Sendable () -> Value) async -> Value {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInteractive).async { continuation.resume(returning: work()) }
+        }
+    }
+}

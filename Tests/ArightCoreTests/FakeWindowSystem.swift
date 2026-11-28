@@ -13,6 +13,8 @@ final class FakeWindowSystem: WindowSystem, @unchecked Sendable {
     private var vanishing: Set<WindowID> = []
     private var delay: Duration?
     private var applied: [[WindowID: CGRect]] = []
+    private var screens = [mainScreen, sideScreen]
+    private var previous: WindowID?
 
     init(_ windows: [RawWindow], focused: UInt32?) {
         self.windows = windows
@@ -28,6 +30,13 @@ final class FakeWindowSystem: WindowSystem, @unchecked Sendable {
         lock.withLock { windows.first { $0.window.id == id(number) }?.window.frame }
     }
 
+    func setScreens(_ new: [ScreenInfo]) {
+        lock.withLock {
+            screens = new
+            windows.removeAll { window in !new.contains { $0.id == window.screen } }
+        }
+    }
+    func setPrevious(_ number: UInt32?) { lock.withLock { previous = number.map(id) } }
     func distrust() { lock.withLock { trusted = false } }
     func setMinimum(_ size: CGSize, _ number: UInt32) { lock.withLock { minimums[id(number)] = size } }
     func vanishOnMove(_ number: UInt32) { lock.withLock { _ = vanishing.insert(id(number)) } }
@@ -44,7 +53,7 @@ final class FakeWindowSystem: WindowSystem, @unchecked Sendable {
     func snapshot() async -> SystemSnapshot {
         lock.withLock {
             SystemSnapshot(
-                windows: windows, screens: [mainScreen, sideScreen], focused: focusedID, previousFocused: nil,
+                windows: windows, screens: screens, focused: focusedID, previousFocused: previous,
                 pointerScreen: mainScreen.id)
         }
     }

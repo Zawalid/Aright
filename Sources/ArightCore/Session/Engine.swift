@@ -129,8 +129,12 @@ public actor Engine {
         let group = state.steps[state.index].group
         let own = decision.distinct.filter { state.steps[$0].group == group }
         let current = own.firstIndex(of: state.index) ?? 0
-        var entries = own.map { MapEntry(plan(state.steps[$0], decision.candidates, state), area: area) }
-        if entries.indices.contains(current) { entries[current] = MapEntry(arrangement, area: area) }
+        var entries = own.map {
+            MapEntry(plan(state.steps[$0], decision.candidates, state), area: area, step: state.steps[$0])
+        }
+        if entries.indices.contains(current) {
+            entries[current] = MapEntry(arrangement, area: area, step: state.steps[state.index])
+        }
         var groups: [[WindowID]] = []
         for step in state.steps where !groups.contains(step.group) { groups.append(step.group) }
         return ShapeMap(

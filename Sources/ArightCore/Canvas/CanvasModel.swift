@@ -1,0 +1,152 @@
+import CoreGraphics
+import Observation
+
+/// The state behind the desktop picture: what the key will do, and the ways to change it.
+@MainActor
+@Observable
+public final class CanvasModel {
+    public private(set) var state: CanvasState?
+
+    private let engine: Engine
+    private let system: any WindowSystem
+    private let store: any ChoiceStore
+    /// Nil follows the focused window's screen.
+    private var chosen: ScreenID?
+    private var edit: PendingEdit?
+    private var refreshes = 0
+
+    public init(engine: Engine, system: any WindowSystem, store: any ChoiceStore) {
+        self.engine = engine
+        self.system = system
+        self.store = store
+    }
+
+    public func refresh() async {
+        refreshes += 1
+        let mine = refreshes
+        let next = await read()
+        // A slower, older read must not replace a newer picture.
+        if mine == refreshes { state = next }
+    }
+
+    public func choose(screen: ScreenID) async {
+        chosen = screen
+        await refresh()
+    }
+
+    /// Drags a window onto another's place. Either may be waiting.
+    public func swap(_ dragged: WindowID, _ target: WindowID) async {
+        guard dragged != target, let preview = await engine.preview(screen: chosen) else { return }
+        var arrangement = preview.arrangement
+        let known = Set(arrangement.placements.map(\.window) + arrangement.waiting)
+        guard known.contains(dragged), known.contains(target) else { return await refresh() }
+        let other = { (window: WindowID) in
+            if window == dragged { return target }
+            return window == target ? dragged : window
+        }
+        arrangement.placements = arrangement.placements.map { placement in
+            var placement = placement
+            placement.window = other(placement.window)
+            return placement
+        }
+        arrangement.waiting = arrangement.waiting.map(other)
+        let candidates = preview.candidates
+        let ids = Set(candidates.ordered.map(\.id))
+        guard let leader = candidates.ordered.first?.id else { return }
+        var moved: Set<WindowID> = [dragged]
+        if let edit, edit.screen == candidates.screen.id, edit.candidates == ids, edit.focused == leader {
+            moved.formUnion(edit.dragged)
+        }
+        let next = PendingEdit(
+            arrangement: arrangement, dragged: moved, screen: candidates.screen.id, candidates: ids, focused: leader)
+        edit = next
+        await engine.setPending(next)
+        await refresh()
+    }
+
+    public func makeMain(_ window: WindowID) async {
+        guard let big = state?.seats.first?.window.id else { return }
+        await swap(window, big)
+    }
+
+    /// Makes a shape from the strip the first one tried.
+    public func pick(_ entry: MapEntry) async {
+        guard let area = state?.screen?.usable else { return }
+        store.setPreferredShape(entry.choice, count: entry.choiceCount, orientation: Orientation(area: area))
+        await restart()
+    }
+
+    public func setMainShare(_ share: CGFloat) async {
+        guard let count = state?.seats.count else { return }
+        store.setMainShare(share, count: count)
+        await restart()
+    }
+
+    public func setGap(_ gap: CGFloat) async {
+        store.gap = gap
+        await restart()
+    }
+
+    public func setPreference(_ preference: AppPreference, of window: WindowID) async {
+        let all = (state?.seats.map(\.window) ?? []) + (state?.waiting ?? [])
+        guard let bundleID = all.first(where: { $0.id == window })?.bundleID else { return }
+        store.setPreference(preference, for: bundleID)
+        await restart()
+    }
+
+    public func arrange() async -> Outcome {
+        let outcome = await engine.arrange(screen: chosen)
+        edit = nil
+        await refresh()
+        return outcome
+    }
+
+    public func putBack() async -> Outcome {
+        let outcome = await engine.putBack()
+        edit = nil
+        await refresh()
+        return outcome
+    }
+
+    private func restart() async {
+        edit = nil
+        await engine.restartCycle()
+        await refresh()
+    }
+
+    private func read() async -> CanvasState {
+        let gap = store.gap
+        guard system.isTrusted else {
+            return CanvasState(
+                trusted: false, screens: [], screen: nil, seats: [], waiting: [], map: nil, mainShare: nil, gap: gap,
+                canPutBack: false)
+        }
+        let snapshot = await system.snapshot()
+        if let chosen, !snapshot.screens.contains(where: { $0.id == chosen }) { self.chosen = nil }
+        let preview = await engine.preview(screen: chosen)
+        let canPutBack = await engine.canPutBack
+        guard let preview else {
+            let wanted = chosen ?? snapshot.pointerScreen
+            let screen = snapshot.screens.first { $0.id == wanted } ?? snapshot.screens.first
+            return CanvasState(
+                trusted: true, screens: snapshot.screens, screen: screen, seats: [], waiting: [], map: nil,
+                mainShare: nil, gap: gap, canPutBack: canPutBack)
+        }
+        let windows = Dictionary(uniqueKeysWithValues: preview.candidates.ordered.map { ($0.id, $0) })
+        let placed = preview.arrangement.placements.sorted { $0.seat < $1.seat }
+        let units =
+            preview.map.entries.indices.contains(preview.map.current)
+            ? preview.map.entries[preview.map.current].seats : []
+        let seats = zip(placed, units).enumerated().compactMap { index, pair in
+            windows[pair.0.window].map {
+                CanvasSeat(window: $0, index: index, frame: pair.1, preference: store.preference(for: $0.bundleID))
+            }
+        }
+        let taken = Set(seats.map(\.window.id))
+        return CanvasState(
+            trusted: true, screens: snapshot.screens, screen: preview.candidates.screen, seats: seats,
+            waiting: preview.candidates.ordered.filter { !taken.contains($0.id) }, map: preview.map,
+            mainShare: preview.arrangement.shape.hasMainWidth ? store.mainShare(count: seats.count) : nil, gap: gap,
+            canPutBack: canPutBack)
+    }
+}

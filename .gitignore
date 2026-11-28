@@ -1,0 +1,22 @@
+.DS_Store
+.build/
+.swiftpm/
+build/
+DerivedData/
+xcuserdata/
+*.xcodeproj/
+.superpowers/
+.claude/worktrees/
+.playwright-mcp/
+
+# secrets and signing material never belong in the repository
+.env
+.env.*
+*.p12
+*.p8
+*.pem
+*.mobileprovision
+*.cer
+sparkle_private*
+*_ed25519*
+spike/

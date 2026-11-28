@@ -38,9 +38,10 @@ private func size(_ w: CGFloat, _ h: CGFloat) -> CGSize { CGSize(width: w, heigh
     let a = fit([claude, finder, browser], minimums: [browser.id: size(600, 0)])
     #expect(a.shape == .twoDefault)
     #expect(a.waiting == [browser.id])
-    #expect(a.frames([claude, finder]) == [
-        CGRect(x: 0, y: 0, width: 690, height: 1000), CGRect(x: 690, y: 0, width: 310, height: 1000),
-    ])
+    #expect(
+        a.frames([claude, finder]) == [
+            CGRect(x: 0, y: 0, width: 690, height: 1000), CGRect(x: 690, y: 0, width: 310, height: 1000),
+        ])
 }
 
 @Test func droppedWindowsGoToTheFrontOfWaiting() {

@@ -28,6 +28,15 @@ public enum Fitting {
         }
     }
 
+    /// The same seats and windows, resized for the minimums. Nil when they cannot all fit.
+    public static func refit(
+        _ arrangement: Arrangement, area: CGRect, gap: CGFloat, minimums: [WindowID: CGSize]
+    ) -> Arrangement? {
+        var result = arrangement
+        let request = PlanRequest(seated: [], preferences: [:], area: area, shape: arrangement.shape, gap: gap)
+        return fit(&result, request: request, minimums: minimums) ? result : nil
+    }
+
     /// Adjusts the arrangement in place. False when the seats cannot all be given what they need.
     private static func fit(
         _ arrangement: inout Arrangement, request: PlanRequest, minimums: [WindowID: CGSize]

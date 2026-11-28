@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 @testable import ArightCore
 
@@ -11,7 +12,9 @@ let sideScreen = ScreenInfo(
 
 func id(_ raw: UInt32) -> WindowID { WindowID(raw: raw) }
 
-func window(_ raw: UInt32, _ bundle: String = "com.example.app", frame: CGRect = CGRect(x: 10, y: 10, width: 400, height: 300))
+func window(
+    _ raw: UInt32, _ bundle: String = "com.example.app", frame: CGRect = CGRect(x: 10, y: 10, width: 400, height: 300)
+)
     -> ManagedWindow
 {
     ManagedWindow(id: id(raw), bundleID: bundle, appName: bundle, title: "w\(raw)", frame: frame)
@@ -35,4 +38,12 @@ func snapshot(
     SystemSnapshot(
         windows: windows, screens: screens, focused: focused.map(id), previousFocused: previous.map(id),
         pointerScreen: pointer.id)
+}
+
+/// A store on its own defaults suite, removed when the test ends.
+final class Suite {
+    let name = "aright-tests-\(UUID().uuidString)"
+    var defaults: UserDefaults { UserDefaults(suiteName: name) ?? .standard }
+    func store() -> DefaultsStore { DefaultsStore(defaults: defaults) }
+    deinit { UserDefaults.standard.removePersistentDomain(forName: name) }
 }

@@ -1,0 +1,233 @@
+import CoreGraphics
+
+/// Arrange and put back, from a snapshot of the desktop to moved windows.
+public actor Engine {
+    /// How far past its seat a window must stay before it counts as refusing.
+    private static let refusal: CGFloat = 6
+
+    private let system: any WindowSystem
+    private let store: any ChoiceStore
+    private var cycle: CycleState?
+    private var history = History()
+    private var pending: PendingEdit?
+    private var tail: Task<Void, Never>?
+
+    public init(system: any WindowSystem, store: any ChoiceStore) {
+        self.system = system
+        self.store = store
+    }
+
+    public func arrange(screen: ScreenID? = nil) async -> Outcome {
+        await inTurn { await self.performArrange(screen: screen) }
+    }
+
+    public func putBack() async -> Outcome {
+        await inTurn { await self.performPutBack() }
+    }
+
+    /// What `arrange` would do now. Changes nothing.
+    public func preview(screen: ScreenID? = nil) async -> (Candidates, Arrangement)? {
+        guard system.isTrusted else { return nil }
+        let snapshot = await system.snapshot()
+        return decide(snapshot, screen: screen).map { ($0.candidates, $0.arrangement) }
+    }
+
+    public func setPending(_ edit: PendingEdit?) {
+        pending = edit
+    }
+
+    /// An actor lets other calls in at every `await`, so presses are chained to run strictly one after another.
+    private func inTurn(_ work: @escaping @Sendable () async -> Outcome) async -> Outcome {
+        let previous = tail
+        let task = Task {
+            await previous?.value
+            return await work()
+        }
+        tail = Task { _ = await task.value }
+        return await task.value
+    }
+
+    // MARK: Deciding
+
+    private struct Decision {
+        var candidates: Candidates
+        var cycle: CycleState
+        var arrangement: Arrangement
+        /// The pending edit this decision uses, if any.
+        var edit: PendingEdit?
+    }
+
+    private func decide(_ snapshot: SystemSnapshot, screen: ScreenID?) -> Decision? {
+        let store = self.store
+        guard
+            let candidates = CandidateSelector.select(
+                snapshot, preference: { store.preference(for: $0) }, screenOverride: screen),
+            let leader = candidates.ordered.first?.id
+        else { return nil }
+        let ids = candidates.ordered.map(\.id)
+        let area = candidates.screen.usable
+        let orientation = Orientation(area: area)
+        let preferred = { (count: Int) in store.preferredShape(count: count, orientation: orientation) }
+
+        if let edit = pending, edit.screen == candidates.screen.id, edit.candidates == Set(ids), edit.focused == leader,
+            var arrangement = Fitting.refit(
+                edit.arrangement, area: area, gap: store.gap, minimums: minimums(candidates))
+        {
+            let seated = arrangement.placements.map(\.window)
+            arrangement.waiting = ids.filter { !seated.contains($0) }
+            let state = CycleState.start(
+                ordered: seated + arrangement.waiting, screen: candidates.screen.id, orientation: orientation,
+                preferred: { $0 == seated.count ? arrangement.shape : preferred($0) })
+            return Decision(candidates: candidates, cycle: state, arrangement: arrangement, edit: edit)
+        }
+
+        let frames = Dictionary(uniqueKeysWithValues: candidates.ordered.map { ($0.id, $0.frame) })
+        let state: CycleState
+        if let cycle, cycle.continues(screen: candidates.screen.id, focused: leader, frames: frames) {
+            state = cycle.advanced()
+        } else {
+            state = CycleState.start(
+                ordered: ids, screen: candidates.screen.id, orientation: orientation, preferred: preferred)
+        }
+        let step = state.steps[state.index]
+        return Decision(
+            candidates: candidates, cycle: state, arrangement: plan(step, candidates, state), edit: nil)
+    }
+
+    private func plan(_ step: CycleStep, _ candidates: Candidates, _ state: CycleState) -> Arrangement {
+        let windows = Dictionary(uniqueKeysWithValues: candidates.ordered.map { ($0.id, $0) })
+        let seated = step.group.compactMap { windows[$0] }
+        // The rest in the order frozen at the first press.
+        var seen = Set(step.group)
+        let waiting = state.steps.flatMap(\.group).filter { seen.insert($0).inserted }
+        let orientation = Orientation(area: candidates.screen.usable)
+        let preferences = Dictionary(
+            uniqueKeysWithValues: seated.map { ($0.id, store.preference(for: $0.bundleID)) })
+        return Fitting.plan(
+            PlanRequest(
+                seated: seated, preferences: preferences, area: candidates.screen.usable, shape: step.shape,
+                gap: store.gap),
+            candidatesBeyondSeats: waiting, minimums: minimums(candidates),
+            preferredShape: { store.preferredShape(count: $0, orientation: orientation) })
+    }
+
+    private func minimums(_ candidates: Candidates) -> [WindowID: CGSize] {
+        var result: [WindowID: CGSize] = [:]
+        for window in candidates.ordered { result[window.id] = store.minimumSize(for: window.bundleID) }
+        return result
+    }
+
+    // MARK: Doing
+
+    private func performArrange(screen: ScreenID?) async -> Outcome {
+        guard system.isTrusted else { return .needsPermission }
+        let snapshot = await system.snapshot()
+        guard let decision = decide(snapshot, screen: screen) else {
+            pending = nil
+            return .nothingToArrange
+        }
+        if let edit = decision.edit { savePreferences(edit, decision.candidates) }
+        pending = nil
+
+        let candidates = decision.candidates
+        let before = Dictionary(uniqueKeysWithValues: candidates.ordered.map { ($0.id, $0.frame) })
+        let order = snapshot.windows.map(\.window.id).filter { before[$0] != nil }
+
+        var arrangement = decision.arrangement
+        var targets = frames(arrangement)
+        var actual = await move(targets, from: before, order: order)
+
+        if learnRefusals(targets, actual, candidates) {
+            let step = decision.cycle.steps[decision.cycle.index]
+            let kept =
+                decision.edit == nil
+                ? nil
+                : Fitting.refit(
+                    arrangement, area: candidates.screen.usable, gap: store.gap, minimums: minimums(candidates))
+            let replanned = kept ?? plan(step, candidates, decision.cycle)
+            var second = frames(replanned)
+            // A window that lost its seat goes back to where this press found it.
+            for window in targets.keys where second[window] == nil { second[window] = before[window] }
+            second = second.filter { actual[$0.key] != nil }
+            let moved = await move(second, from: actual, order: order)
+            for window in second.keys { actual[window] = moved[window] }
+            arrangement = replanned
+            targets = second
+        }
+
+        let seated = arrangement.placements.map(\.window).filter { actual[$0] != nil }
+        // An uncounted window in use, such as a dialog, keeps the focus.
+        let real = snapshot.windows.first { $0.window.id == snapshot.focused }
+        let steals = screen != nil || real.map { $0.isOwn || before[$0.window.id] != nil } ?? true
+        await system.raise(seated, focus: steals ? seated.first : nil)
+
+        var state = decision.cycle
+        state.applied = actual.filter { seated.contains($0.key) }
+        cycle = state
+        return .arranged(step: state.index + 1, of: state.steps.count)
+    }
+
+    /// Records the move for put back, applies it, and notes where windows really ended.
+    private func move(
+        _ targets: [WindowID: CGRect], from: [WindowID: CGRect], order: [WindowID]
+    ) async -> [WindowID: CGRect] {
+        let moves = targets.compactMap { window, to in from[window].map { Move(window: window, from: $0, to: to) } }
+        history.record(moves, order: order)
+        let actual = await system.apply(targets, animated: store.animates)
+        history.settle(actual)
+        history.forget(Set(targets.keys.filter { actual[$0] == nil }))
+        return actual
+    }
+
+    private func frames(_ arrangement: Arrangement) -> [WindowID: CGRect] {
+        Dictionary(uniqueKeysWithValues: arrangement.placements.map { ($0.window, $0.frame) })
+    }
+
+    private func learnRefusals(
+        _ targets: [WindowID: CGRect], _ actual: [WindowID: CGRect], _ candidates: Candidates
+    ) -> Bool {
+        var learned = false
+        for window in candidates.ordered {
+            guard let asked = targets[window.id], let got = actual[window.id] else { continue }
+            let wide = got.width > asked.width + Self.refusal
+            let high = got.height > asked.height + Self.refusal
+            guard wide || high else { continue }
+            store.learnMinimum(
+                CGSize(width: wide ? got.width : 0, height: high ? got.height : 0), for: window.bundleID)
+            learned = true
+        }
+        return learned
+    }
+
+    /// An app dragged into the one smallest seat beside the big one becomes Small, into the one largest Tall.
+    private func savePreferences(_ edit: PendingEdit, _ candidates: Candidates) {
+        let others = edit.arrangement.placements.filter { $0.seat != 0 }
+        guard others.count > 1 else { return }
+        let areas = others.map { $0.frame.width * $0.frame.height }
+        // Rounding to whole points can leave equal seats a point apart.
+        let slack = others.map { $0.frame.width + $0.frame.height }.max() ?? 0
+        guard let low = areas.min(), let high = areas.max() else { return }
+        for (placement, area) in zip(others, areas) where edit.dragged.contains(placement.window) {
+            guard let window = candidates.ordered.first(where: { $0.id == placement.window }) else { continue }
+            if area <= low + slack, areas.filter({ $0 <= low + slack }).count == 1 {
+                store.setPreference(.small, for: window.bundleID)
+            } else if area >= high - slack, areas.filter({ $0 >= high - slack }).count == 1 {
+                store.setPreference(.tall, for: window.bundleID)
+            }
+        }
+    }
+
+    private func performPutBack() async -> Outcome {
+        guard system.isTrusted else { return .needsPermission }
+        let snapshot = await system.snapshot()
+        let alive = snapshot.windows.filter { !$0.isMinimized && !$0.isHidden && !$0.isFullScreen }
+        cycle = nil
+        pending = nil
+        guard
+            let restoration = history.take(alive: Set(alive.map(\.window.id)), screens: snapshot.screens)
+        else { return .nothingToPutBack }
+        _ = await system.apply(restoration.frames, animated: store.animates)
+        await system.raise(restoration.order, focus: restoration.order.first)
+        return .restored
+    }
+}

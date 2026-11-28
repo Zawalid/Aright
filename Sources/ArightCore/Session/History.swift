@@ -52,6 +52,12 @@ public struct History: Sendable {
         for (window, frame) in actual { entries[window]?.applied = frame }
     }
 
+    /// Drops windows that vanished while being moved.
+    public mutating func forget(_ windows: Set<WindowID>) {
+        for window in windows { entries[window] = nil }
+        order.removeAll { windows.contains($0) }
+    }
+
     /// Everything needed to put back, for the windows still around. The history is empty afterwards.
     public mutating func take(alive: Set<WindowID>, screens: [ScreenInfo]) -> Restoration? {
         defer {

@@ -155,8 +155,12 @@ struct DeskView: View {
             }
         }
         .frame(width: max(frame.width, 1), height: max(frame.height, 1))
-        .background(shape.fill(ghost.isLead ? Graphite.mark.opacity(0.12) : Color.white.opacity(0.07)))
-        .overlay(shape.strokeBorder(ghost.isLead ? Graphite.mark : Color.white.opacity(0.32), lineWidth: 1.5))
+        .background(shape.fill(ghost.isLead ? Graphite.mark.opacity(0.1) : Color.white.opacity(0.04)))
+        .overlay(
+            shape.strokeBorder(
+                ghost.isLead ? Graphite.mark : Color.white.opacity(0.55),
+                style: StrokeStyle(lineWidth: ghost.isLead ? 2 : 1.5, dash: [6, 5]))
+        )
         .offset(x: frame.minX, y: frame.minY)
         .zIndex(20)
         .allowsHitTesting(false)

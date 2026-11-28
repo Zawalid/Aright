@@ -16,7 +16,7 @@ enum HitTest {
         let height = frame.bounds.height
         // Points measured from the window's top left corner.
         let points: [(String, CGFloat, CGFloat)] = [
-            ("window button", 20, 26), ("waiting windows", 170, 26), ("screen name", width / 2, 26),
+            ("window button", 20, 26), ("waiting windows", width / 2, height - 108), ("screen name", width / 2, 26),
             ("mode switch", width - 50, 26), ("mode switch top edge", width - 50, 14), ("desk", width / 2, 300),
             ("arrange key", width - 90, height - 42),
         ]

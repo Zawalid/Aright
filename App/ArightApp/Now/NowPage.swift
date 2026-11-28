@@ -35,11 +35,18 @@ struct NowPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            NowHeader(state: state, icons: icons, actions: actions, ui: $ui)
+            NowHeader(state: state, actions: actions, ui: $ui)
                 .frame(height: Graphite.headerHeight)
             DeskView(state: state, icons: icons, actions: actions, ui: $ui)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, 16)
+            if let state, state.trusted, !state.seats.isEmpty, !state.waiting.isEmpty {
+                WaitingShelf(
+                    waiting: state.waiting, lastSeat: state.seats.last?.id, icons: icons, actions: actions, ui: $ui
+                )
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+            }
             // With nothing to arrange there is nothing to say under the desk, which takes the room.
             if let state, state.trusted, !state.seats.isEmpty {
                 NowConsole(state: state, actions: actions, ui: $ui, arrange: arrange)

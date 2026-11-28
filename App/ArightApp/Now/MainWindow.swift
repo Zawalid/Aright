@@ -57,7 +57,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
         let window = MainWindowShell.make()
         window.delegate = self
         window.center()
-        window.setFrameAutosaveName("ArightMain")
+        window.setFrameAutosaveName("ArightWindow")
         return window
     }
 

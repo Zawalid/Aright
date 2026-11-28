@@ -4,8 +4,8 @@ import SwiftUI
 /// The window itself, apart from what drives it, so that it can be checked without the app.
 @MainActor
 enum MainWindowShell {
-    static let size = NSSize(width: 1040, height: 780)
-    static let minimum = NSSize(width: 980, height: 680)
+    static let size = NSSize(width: 1040, height: 860)
+    static let minimum = NSSize(width: 980, height: 720)
 
     static func make() -> NSWindow {
         let window = NSWindow(

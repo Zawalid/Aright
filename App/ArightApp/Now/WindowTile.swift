@@ -1,8 +1,8 @@
 import ArightCore
 import SwiftUI
 
-/// One window on the desk, drawn as a window: its buttons and title on top, its app's icon in the body. Nothing is
-/// captured from the screen. A narrow tile drops the title, then the name; a low one is only the icon.
+/// One window on the desk: its buttons on top and who it is in the middle. Nothing is captured from the screen. As
+/// the tile shrinks it drops the title, then the name, and keeps the icon.
 struct WindowTile: View {
     let window: ManagedWindow
     let icon: Image?
@@ -12,15 +12,15 @@ struct WindowTile: View {
     var dimmed = false
 
     static let radius: CGFloat = 8
-    private static let barHeight: CGFloat = 28
+    private static let barHeight: CGFloat = 26
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
         GeometryReader { proxy in
             let barred = proxy.size.height >= 72 && proxy.size.width >= 72
             VStack(spacing: 0) {
-                if barred { bar(proxy.size.width) }
-                picture(proxy.size, barred: barred)
+                if barred { bar }
+                identity(in: proxy.size)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
@@ -42,29 +42,15 @@ struct WindowTile: View {
         return lead ? Graphite.mark : Graphite.rim
     }
 
-    private func bar(_ width: CGFloat) -> some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 5) {
-                ForEach(Array([0xFF5F57, 0xFEBC2E, 0x28C840].enumerated()), id: \.offset) { _, hex in
-                    Circle()
-                        .fill(lead ? Color(hex: UInt32(hex)) : Color.white.opacity(0.18))
-                        .frame(width: 8, height: 8)
-                }
-            }
-            if width >= 130 {
-                Text(window.appName)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(lead ? Graphite.text : Graphite.soft)
-                    .layoutPriority(1)
-                // A title with room for only a few letters says nothing; the name is measured roughly.
-                if width - CGFloat(window.appName.count) * 7 >= 150, !window.title.isEmpty {
-                    Text(window.title).font(.system(size: 11.5)).foregroundStyle(Graphite.soft)
-                }
+    private var bar: some View {
+        HStack(spacing: 6) {
+            ForEach(Array([0xFF5F57, 0xFEBC2E, 0x28C840].enumerated()), id: \.offset) { _, hex in
+                Circle()
+                    .fill(lead ? Color(hex: UInt32(hex)) : Color.white.opacity(0.18))
+                    .frame(width: 9, height: 9)
             }
             Spacer(minLength: 0)
         }
-        .lineLimit(1)
-        .truncationMode(.middle)
         .padding(.horizontal, 10)
         .frame(height: Self.barHeight)
         .background(Graphite.titleBar)
@@ -73,13 +59,33 @@ struct WindowTile: View {
     }
 
     @ViewBuilder
-    private func picture(_ size: CGSize, barred: Bool) -> some View {
-        let room = min(size.width, size.height - (barred ? Self.barHeight : 0))
-        let side = min(64, max(14, room * 0.42))
-        if let icon {
-            icon.resizable().interpolation(.high).frame(width: side, height: side).opacity(dimmed ? 0 : 1)
-        } else {
-            Text(window.appName).font(.system(size: 12, weight: .semibold)).lineLimit(1).opacity(dimmed ? 0 : 1)
+    private func identity(in size: CGSize) -> some View {
+        let short = size.height < 210 && size.width >= 220
+        let side = short ? min(44, size.height * 0.45) : min(96, max(22, min(size.width, size.height) * 0.24))
+        let showsName = short || (size.height >= 96 && size.width >= 84)
+        let showsTitle = !window.title.isEmpty && (short ? size.height >= 70 : size.height >= 150 && size.width >= 110)
+        let layout =
+            short
+            ? AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+            : AnyLayout(VStackLayout(spacing: 10))
+        layout {
+            if let icon {
+                icon.resizable().interpolation(.high).frame(width: side, height: side)
+            }
+            if showsName || icon == nil {
+                VStack(alignment: short ? .leading : .center, spacing: 2) {
+                    Text(window.appName)
+                        .font(.system(size: min(19, max(13, size.height * 0.05)), weight: .semibold))
+                    if showsTitle {
+                        Text(window.title).font(.system(size: 12)).foregroundStyle(Graphite.soft)
+                    }
+                }
+                .lineLimit(1)
+                .truncationMode(.middle)
+            }
         }
+        .padding(.horizontal, 14)
+        .padding(.bottom, size.height >= 150 ? 18 : 0)
+        .opacity(dimmed ? 0 : 1)
     }
 }

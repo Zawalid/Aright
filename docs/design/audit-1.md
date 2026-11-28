@@ -64,3 +64,10 @@ tinted from icons, centred name and title blocks, the "In use" badge, the blue g
 around the waiting icons, shape strip and tool buttons. Windows are now drawn as windows (title line, lights, icon) in
 neutral macOS dark; marigold marks only the window in use, the chosen shape and the key.
 
+## Fifth pass: the earlier window content back, 2026-11-28
+
+The owner found the fourth pass better looking but worse to use. Back from the third pass: large icon, name and title
+in the middle of each window, and the dashed preview outlines. Kept: the neutral surfaces. New: waiting windows left
+the title bar for a row of their own under the desk, each with icon, name and title. The window is now 1040 x 860,
+minimum 980 x 720.
+

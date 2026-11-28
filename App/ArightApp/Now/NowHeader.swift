@@ -1,24 +1,19 @@
 import ArightCore
 import SwiftUI
 
-/// Beside the window buttons: the windows waiting for a later press, the screen, and which picture is shown.
+/// Level with the window buttons: the screen, and which picture is shown.
 struct NowHeader: View {
     let state: CanvasState?
-    let icons: any IconProviding
     let actions: NowActions
     @Binding var ui: DeskUI
-
-    private static let waitingShown = 4
 
     var body: some View {
         ZStack {
             if let state, state.trusted {
                 HStack(spacing: 0) {
-                    if ui.mode == .arranged, !state.waiting.isEmpty { dock(state) }
                     Spacer(minLength: 0)
                     if !state.seats.isEmpty { modes }
                 }
-                .padding(.leading, 88)
                 .padding(.trailing, 12)
                 screens(state)
             } else {
@@ -64,62 +59,6 @@ struct NowHeader: View {
         }
     }
 
-    private func dock(_ state: CanvasState) -> some View {
-        let shown = state.waiting.prefix(Self.waitingShown)
-        let rest = state.waiting.dropFirst(Self.waitingShown)
-        return HStack(spacing: 2) {
-            Text(Branding.Copy.waiting)
-                .font(.system(size: 11))
-                .foregroundStyle(Graphite.soft)
-                .padding(.trailing, 8)
-            ForEach(shown, id: \.id.raw) { window in
-                waitingButton(window, in: state)
-            }
-            if !rest.isEmpty {
-                GlassMenu {
-                    ForEach(rest, id: \.id.raw) { window in
-                        Button(Branding.Copy.window(window)) { bring(window.id, in: state) }
-                    }
-                } label: {
-                    Text("+\(rest.count)")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Graphite.soft)
-                        .frame(minWidth: 28, minHeight: 28)
-                        .contentShape(Rectangle())
-                }
-            }
-        }
-        .frame(height: 28)
-        .fixedSize()
-    }
-
-    private func waitingButton(_ window: ManagedWindow, in state: CanvasState) -> some View {
-        Button {
-            bring(window.id, in: state)
-        } label: {
-            Group {
-                if let icon = icons.icon(for: window.bundleID) {
-                    icon.resizable().interpolation(.high)
-                } else {
-                    Image(systemName: "macwindow")
-                }
-            }
-            .frame(width: 22, height: 22)
-            .frame(width: 28, height: 28)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .windowDrag(window.id) { actions.swap($0, window.id) }
-        .contextMenu { Button(Branding.Copy.makeMain) { actions.makeMain(window.id) } }
-        .help(Branding.Copy.window(window))
-        .accessibilityLabel(Branding.Copy.bringIn(Branding.Copy.window(window)))
-    }
-
-    /// A waiting window takes the last seat.
-    private func bring(_ window: WindowID, in state: CanvasState) {
-        guard let last = state.seats.last?.id else { return }
-        actions.swap(window, last)
-    }
 }
 
 /// A segmented choice on graphite.

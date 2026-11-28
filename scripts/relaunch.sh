@@ -14,7 +14,15 @@ if pkill -f "^$BINARY" 2>/dev/null; then
     sleep 0.1
   done
 fi
-open "$PWD/build/Aright.app"
+# Right after a quit macOS can still be letting the old copy go, and refuses the first try.
+for attempt in {1..5}; do
+  if open "$PWD/build/Aright.app" 2>/dev/null; then break; fi
+  if [ "$attempt" = 5 ]; then
+    echo "could not open build/Aright.app"
+    exit 1
+  fi
+  sleep 0.5
+done
 # The app lives in the menu bar; the link shows its window.
 sleep 0.5
 open -a "$PWD/build/Aright.app" "aright://open"

@@ -10,7 +10,7 @@ public enum Fitting {
         preferredShape: (Int) -> ShapeID?, mainShare: ((Int) -> CGFloat)? = nil
     ) -> Arrangement {
         var request = request
-        request.seated = Array(request.seated.prefix(4))
+        request.seated = Array(request.seated.prefix(Planner.maximumSeats))
         var dropped: [WindowID] = []
         while true {
             var arrangement = Planner.arrange(request)

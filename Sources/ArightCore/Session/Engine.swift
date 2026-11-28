@@ -108,6 +108,7 @@ public actor Engine {
             arrangement.waiting = ids.filter { !seated.contains($0) }
             let state = CycleState.start(
                 ordered: seated + arrangement.waiting, screen: candidates.screen.id, orientation: orientation,
+                perScreen: max(store.windowsPerScreen, seated.count),
                 preferred: { $0 == seated.count ? arrangement.shape : preferred($0) })
             return Decision(
                 candidates: candidates, cycle: state, arrangement: arrangement, edit: edit, reason: "canvas edit",
@@ -122,7 +123,8 @@ public actor Engine {
             state = cycle
         } else {
             state = CycleState.start(
-                ordered: ids, screen: candidates.screen.id, orientation: orientation, preferred: preferred)
+                ordered: ids, screen: candidates.screen.id, orientation: orientation,
+                perScreen: store.windowsPerScreen, preferred: preferred)
         }
         // Shapes that come out the same, because windows would not fit them, are shown once.
         let distinct = distinctSteps(state, candidates)

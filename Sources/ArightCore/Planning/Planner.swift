@@ -28,7 +28,7 @@ public struct Arrangement: Equatable, Sendable {
 }
 
 public struct PlanRequest: Sendable {
-    /// One to four windows: the big seat first, then by recency.
+    /// One to six windows: the big seat first, then by recency.
     public var seated: [ManagedWindow]
     public var preferences: [WindowID: AppPreference]
     public var area: CGRect
@@ -53,11 +53,12 @@ public struct PlanRequest: Sendable {
 /// Fixed rules from windows and a shape to frames. The same input always gives the same output.
 public enum Planner {
     public static let defaultMainShare: CGFloat = 0.69
+    public static let maximumSeats = 6
     /// Portrait "others" go side by side unless each would be narrower than this.
     static let narrowest: CGFloat = 480
 
     public static func arrange(_ request: PlanRequest) -> Arrangement {
-        let seated = Array(request.seated.prefix(4))
+        let seated = Array(request.seated.prefix(maximumSeats))
         let orientation = Orientation(area: request.area)
         let allowed = ShapeCatalog.shapes(count: seated.count, orientation: orientation, preferred: nil)
         let shape = allowed.contains(request.shape) ? request.shape : allowed[0]
@@ -114,6 +115,23 @@ public enum Planner {
             tree = pair(.horizontal, 0.5, big, even(.vertical, rest))
         case .fourGrid:
             tree = pair(.vertical, 0.5, even(.horizontal, [0, 1]), even(.horizontal, [2, 3]))
+        case .fiveGrid:
+            tree = pair(
+                .horizontal, 0.6, big, pair(.horizontal, 0.5, even(.vertical, [1, 2]), even(.vertical, [3, 4])))
+        case .fiveMiddle, .sixMiddle:
+            let right = shape == .fiveMiddle ? [3, 4] : [3, 4, 5]
+            tree = .split(
+                .horizontal,
+                [
+                    LayoutNode.Part(0.25, even(.vertical, [1, 2])), LayoutNode.Part(0.5, big),
+                    LayoutNode.Part(0.25, even(.vertical, right)),
+                ])
+        case .fiveTop:
+            tree = pair(.vertical, 0.65, big, even(.horizontal, rest))
+        case .sixTop:
+            tree = pair(.vertical, 0.6, big, even(.horizontal, rest))
+        case .sixGrid:
+            tree = pair(.vertical, 0.5, even(.horizontal, [0, 1, 2]), even(.horizontal, [3, 4, 5]))
         case .portraitTop:
             tree = pair(.vertical, 0.6, big, portraitOthers())
         case .portraitBottom:

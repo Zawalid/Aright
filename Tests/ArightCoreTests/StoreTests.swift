@@ -78,3 +78,13 @@ import Testing
     #expect(store.gap == 4)
     #expect(store.animates)
 }
+
+@Test func windowsPerScreenIsClamped() {
+    let suite = Suite()
+    let store = suite.store()
+    #expect(store.windowsPerScreen == 4)
+    store.windowsPerScreen = 1
+    #expect(store.windowsPerScreen == 3)
+    store.windowsPerScreen = 9
+    #expect(store.windowsPerScreen == 6)
+}

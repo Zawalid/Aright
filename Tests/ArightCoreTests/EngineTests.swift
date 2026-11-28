@@ -235,3 +235,14 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
     #expect(desk.system.focus == id(9))
     #expect(desk.system.frame(9) == start)
 }
+
+@Test func sixPerScreenSeatsSixWindows() async {
+    let suite = Suite()
+    let store = suite.store()
+    store.windowsPerScreen = 6
+    let system = FakeWindowSystem((1...6).map { raw(UInt32($0), "app\($0)") }, focused: 1)
+    let engine = Engine(system: system, store: store)
+    let preview = await engine.preview()
+    #expect(preview?.arrangement.placements.count == 6)
+    #expect(preview?.arrangement.waiting.isEmpty == true)
+}

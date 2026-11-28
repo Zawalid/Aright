@@ -68,6 +68,11 @@ extension ShapeID {
         case .fourGrid: "Grid"
         case .portraitBottom: "Main below"
         case .portraitBands: "Bands"
+        case .fiveGrid: "Main and four"
+        case .fiveMiddle: "Middle and four"
+        case .fiveTop, .sixTop: "Main on top"
+        case .sixMiddle: "Middle and five"
+        case .sixGrid: "Grid"
         }
     }
 }

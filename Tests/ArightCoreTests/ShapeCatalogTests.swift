@@ -40,3 +40,13 @@ func portraitShapes(count: Int) {
         ShapeCatalog.shapes(count: 3, orientation: .landscape, preferred: .threeColumns)
             == [.threeColumns, .threeMirrored, .threeTop, .threeDefault])
 }
+
+@Test func fiveAndSixShapes() {
+    let list = { ShapeCatalog.shapes(count: $0, orientation: .landscape, preferred: nil) }
+    #expect(list(5) == [.fiveGrid, .fiveMiddle, .fiveTop])
+    #expect(list(6) == [.sixMiddle, .sixGrid, .sixTop])
+    #expect(list(9) == list(6))
+    #expect(
+        ShapeCatalog.shapes(count: 6, orientation: .portrait, preferred: nil)
+            == [.portraitTop, .portraitBottom, .portraitBands])
+}

@@ -71,3 +71,12 @@ private func continuing(
     let state = start(2)
     #expect(!state.continues(screen: mainScreen.id, focused: id(1), frames: [id(1): .zero, id(2): .zero]))
 }
+
+@Test func sixPerScreenMakesGroupsOfFiveOthers() {
+    let state = CycleState.start(
+        ordered: (1...8).map(id), screen: mainScreen.id, orientation: .landscape, perScreen: 6,
+        preferred: { _ in nil })
+    #expect(state.steps.first?.group == (1...6).map(id))
+    #expect(state.steps.last?.group == [id(1), id(7), id(8)])
+    #expect(state.steps.count == 7)
+}

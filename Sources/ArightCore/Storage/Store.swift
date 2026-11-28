@@ -19,6 +19,8 @@ public protocol ChoiceStore: AnyObject, Sendable {
     func relaxMinimum(to size: CGSize, for bundleID: String)
     var gap: CGFloat { get set }
     var animates: Bool { get set }
+    /// How many windows a press seats on one screen, 3 to 6.
+    var windowsPerScreen: Int { get set }
     /// The big seat's share of the width for a number of seated windows, 0.5 to 0.8.
     func mainShare(count: Int) -> CGFloat
     func setMainShare(_ share: CGFloat, count: Int)
@@ -33,6 +35,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         static let gap = "gap"
         static let animates = "animates"
         static let mainShares = "mainShares"
+        static let windowsPerScreen = "windowsPerScreen"
     }
 
     private let defaults: UserDefaults
@@ -106,6 +109,11 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
     public var animates: Bool {
         get { lock.withLock { read(Key.animates) ?? true } }
         set { lock.withLock { write(newValue, Key.animates) } }
+    }
+
+    public var windowsPerScreen: Int {
+        get { lock.withLock { min(max(read(Key.windowsPerScreen) ?? 4, 3), 6) } }
+        set { lock.withLock { write(min(max(newValue, 3), 6), Key.windowsPerScreen) } }
     }
 
     public func mainShare(count: Int) -> CGFloat {

@@ -13,6 +13,8 @@ public enum ShapeID: String, Codable, Sendable, CaseIterable {
     case twoDefault, twoHalves, twoMirrored
     case threeDefault, threeColumns, threeMirrored, threeTop
     case fourDefault, fourHalf, fourTop, fourGrid
+    case fiveGrid, fiveMiddle, fiveTop
+    case sixMiddle, sixGrid, sixTop
     case portraitTop, portraitBottom, portraitBands
 
     /// Whether the person can set how wide the big seat is.
@@ -33,7 +35,9 @@ public enum ShapeCatalog {
         case (_, .portrait): list = [.portraitTop, .portraitBottom, .portraitBands]
         case (2, .landscape): list = [.twoDefault, .twoHalves, .twoMirrored]
         case (3, .landscape): list = [.threeDefault, .threeColumns, .threeMirrored, .threeTop]
-        default: list = [.fourDefault, .fourHalf, .fourTop, .fourGrid]
+        case (4, .landscape): list = [.fourDefault, .fourHalf, .fourTop, .fourGrid]
+        case (5, .landscape): list = [.fiveGrid, .fiveMiddle, .fiveTop]
+        default: list = [.sixMiddle, .sixGrid, .sixTop]
         }
         // The list turns rather than reorders, so "again" walks on from the preferred shape.
         if let preferred, let index = list.firstIndex(of: preferred) {

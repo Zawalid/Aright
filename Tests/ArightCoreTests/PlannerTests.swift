@@ -165,3 +165,72 @@ func framesStayInsideAndApart(gap: CGFloat) {
         }
     }
 }
+
+private let six = (1...6).map { window(UInt32($0), "app\($0)") }
+
+private func plain(_ shape: ShapeID, _ count: Int) -> [CGRect] {
+    let seated = Array(six.prefix(count))
+    return arrange(shape, seated, preferences: [:]).frames(seated)
+}
+
+@Test func fiveWindowShapes() {
+    #expect(
+        plain(.fiveGrid, 5)
+            == [
+                r(0, 0, 600, 1000), r(600, 0, 200, 500), r(600, 500, 200, 500), r(800, 0, 200, 500),
+                r(800, 500, 200, 500),
+            ])
+    #expect(
+        plain(.fiveMiddle, 5)
+            == [
+                r(250, 0, 500, 1000), r(0, 0, 250, 500), r(0, 500, 250, 500), r(750, 0, 250, 500),
+                r(750, 500, 250, 500),
+            ])
+    #expect(
+        plain(.fiveTop, 5)
+            == [
+                r(0, 0, 1000, 650), r(0, 650, 250, 350), r(250, 650, 250, 350), r(500, 650, 250, 350),
+                r(750, 650, 250, 350),
+            ])
+}
+
+@Test func sixWindowShapes() {
+    #expect(
+        plain(.sixMiddle, 6)
+            == [
+                r(250, 0, 500, 1000), r(0, 0, 250, 500), r(0, 500, 250, 500), r(750, 0, 250, 333),
+                r(750, 333, 250, 334), r(750, 667, 250, 333),
+            ])
+    #expect(
+        plain(.sixGrid, 6)
+            == [
+                r(0, 0, 333, 500), r(333, 0, 334, 500), r(667, 0, 333, 500), r(0, 500, 333, 500),
+                r(333, 500, 334, 500), r(667, 500, 333, 500),
+            ])
+    #expect(
+        plain(.sixTop, 6)
+            == [
+                r(0, 0, 1000, 600), r(0, 600, 200, 400), r(200, 600, 200, 400), r(400, 600, 200, 400),
+                r(600, 600, 200, 400), r(800, 600, 200, 400),
+            ])
+}
+
+@Test(arguments: [CGFloat(0), 24])
+func fiveAndSixStayInsideAndApart(gap: CGFloat) {
+    for area in [r(0, 25, 1512, 900), r(0, 25, 900, 1500)] {
+        for count in 5...6 {
+            let orientation = Orientation(area: area)
+            for shape in ShapeCatalog.shapes(count: count, orientation: orientation, preferred: nil) {
+                let a = arrange(shape, Array(six.prefix(count)), preferences: [:], area: area, gap: gap)
+                #expect(a.placements.count == count, "\(shape)")
+                #expect(a.placements.allSatisfy { area.contains($0.frame) }, "\(shape)")
+                for (i, p) in a.placements.enumerated() {
+                    for q in a.placements.dropFirst(i + 1) {
+                        let overlap = p.frame.intersection(q.frame)
+                        #expect(overlap.isNull || overlap.isEmpty, "\(shape)")
+                    }
+                }
+            }
+        }
+    }
+}

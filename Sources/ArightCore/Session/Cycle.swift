@@ -22,12 +22,14 @@ public struct CycleState: Equatable, Sendable {
     public var applied: [WindowID: CGRect]
 
     public static func start(
-        ordered: [WindowID], screen: ScreenID, orientation: Orientation, preferred: (Int) -> ShapeID?
+        ordered: [WindowID], screen: ScreenID, orientation: Orientation, perScreen: Int = 4,
+        preferred: (Int) -> ShapeID?
     ) -> CycleState {
         let leader = ordered.first ?? WindowID(raw: 0)
         let others = Array(ordered.dropFirst())
-        var groups = stride(from: 0, to: others.count, by: 3).map {
-            [leader] + others[$0..<min($0 + 3, others.count)]
+        let beside = max(perScreen - 1, 1)
+        var groups = stride(from: 0, to: others.count, by: beside).map {
+            [leader] + others[$0..<min($0 + beside, others.count)]
         }
         if groups.isEmpty { groups = [[leader]] }
         let steps = groups.flatMap { group in

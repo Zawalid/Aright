@@ -137,9 +137,11 @@ public actor Engine {
         }
         var groups: [[WindowID]] = []
         for step in state.steps where !groups.contains(step.group) { groups.append(step.group) }
+        let windows = arrangement.placements.sorted { $0.seat < $1.seat }.map(\.window)
+        let apps = windows.compactMap { id in decision.candidates.ordered.first { $0.id == id }?.bundleID }
         return ShapeMap(
             entries: entries, current: current, group: (groups.firstIndex(of: group) ?? 0) + 1, groups: groups.count,
-            windows: arrangement.placements.sorted { $0.seat < $1.seat }.map(\.window))
+            windows: windows, apps: apps, screen: decision.candidates.screen.id)
     }
 
     /// The steps whose arrangement differs from every earlier one.

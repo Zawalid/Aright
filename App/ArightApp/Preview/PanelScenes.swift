@@ -1,0 +1,37 @@
+import ArightCore
+import SwiftUI
+
+extension PreviewCatalog {
+    static var panels: [PreviewScene] {
+        let menu = { (id: String, height: CGFloat, state: CanvasState) in
+            PreviewScene(id, width: 316, height: height) { MenuPanelView(state: state) }
+        }
+        let map = { (id: String, width: CGFloat, count: Int, groups: Int, current: Int) in
+            PreviewScene(id, width: width, height: 150) {
+                MapView(map: PreviewStates.map(seats: count, groups: groups, current: current), icons: PreviewIcons())
+            }
+        }
+        return [
+            menu("menu", 260, PreviewStates.make(seats: 3, waiting: 2)),
+            menu("menu-empty", 220, PreviewStates.make(seats: 0)),
+            menu("menu-permission", 240, PreviewStates.make(seats: 0, trusted: false)),
+            map("map", 480, 3, 1, 0),
+            map("map-groups", 480, 4, 3, 2),
+            map("map-nine", 800, 4, 2, 7),
+            PreviewScene("label", width: 260, height: 60) { LabelView(text: "Nothing to arrange") },
+        ]
+    }
+}
+
+extension PreviewStates {
+    /// A map of the real shapes for a number of seats; more than the shapes repeats them, to test a long row.
+    static func map(seats: Int, groups: Int, current: Int) -> ShapeMap {
+        let base = make(seats: seats).map
+        var entries = base?.entries ?? []
+        while entries.count <= current { entries += base?.entries ?? [] }
+        return ShapeMap(
+            entries: entries, current: current, group: min(2, groups), groups: groups, windows: [],
+            apps: ["claude", "com.apple.finder", "com.google.Chrome", "com.apple.Terminal"].prefix(seats).map { $0 },
+            screen: builtIn.id)
+    }
+}

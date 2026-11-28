@@ -41,13 +41,21 @@ public struct ShapeMap: Equatable, Sendable {
     public let groups: Int
     /// The seated windows, in seat order.
     public let windows: [WindowID]
+    /// Their apps, in the same order, and the screen they are on.
+    public let apps: [String]
+    public let screen: ScreenID
 
-    public init(entries: [MapEntry], current: Int, group: Int, groups: Int, windows: [WindowID]) {
+    public init(
+        entries: [MapEntry], current: Int, group: Int, groups: Int, windows: [WindowID], apps: [String] = [],
+        screen: ScreenID = ScreenID(raw: 0)
+    ) {
         self.entries = entries
         self.current = current
         self.group = group
         self.groups = groups
         self.windows = windows
+        self.apps = apps
+        self.screen = screen
     }
 }
 

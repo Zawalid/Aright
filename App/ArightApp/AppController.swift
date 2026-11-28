@@ -1,3 +1,4 @@
+import AppKit
 import ArightCore
 import ArightSystem
 import Carbon.HIToolbox
@@ -12,6 +13,8 @@ final class AppController {
     private let label = LabelPanel()
     private let permission = PermissionWindow()
     private let model: CanvasModel
+    private let map = MapPanel()
+    private var statusItem: StatusItem?
     private lazy var mainWindow = MainWindow(
         model: model, openPermission: { [weak self] in self?.permission.show() },
         arranged: { [weak self] in self?.report($0) })
@@ -39,6 +42,7 @@ final class AppController {
             self?.perform(.putBack)
         }
         if !(arrange && putBack) { label.show(Branding.Copy.shortcutTaken) }
+        statusItem = StatusItem(panel: MenuPanel(model: model, actions: menuActions()))
         if !system.isTrusted { permission.show() }
         let queued = waiting
         waiting = []
@@ -64,9 +68,24 @@ final class AppController {
         mainWindow.show()
     }
 
-    /// Says what happened.
+    /// Says what happened: the map after a press, words otherwise.
     private func report(_ outcome: Outcome) {
         if outcome == .needsPermission { permission.show() }
+        if case .arranged(let shapes) = outcome {
+            map.show(shapes)
+        } else {
+            map.hide()
+        }
         if let text = Messages.text(for: outcome) { label.show(text) }
+    }
+
+    private func menuActions() -> MenuActions {
+        var actions = MenuActions()
+        actions.arrange = { [weak self] in self?.perform(.arrange) }
+        actions.putBack = { [weak self] in self?.perform(.putBack) }
+        actions.open = { [weak self] in self?.showWindow() }
+        actions.quit = { NSApplication.shared.terminate(nil) }
+        actions.openPermission = { [weak self] in self?.permission.show() }
+        return actions
     }
 }

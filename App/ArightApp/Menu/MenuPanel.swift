@@ -1,0 +1,96 @@
+import AppKit
+import ArightCore
+import SwiftUI
+
+/// Opens under the menu bar icon and closes on Escape, a click elsewhere or after arranging.
+@MainActor
+final class MenuPanel: NSObject, NSWindowDelegate {
+    private let model: CanvasModel
+    private let actions: MenuActions
+    private var panel: FloatingPanel?
+    /// A click on the icon first takes the keys from the open panel, which closes it; that click must not reopen it.
+    private var dismissed = Date.distantPast
+
+    init(model: CanvasModel, actions: MenuActions) {
+        self.model = model
+        self.actions = actions
+    }
+
+    var isOpen: Bool { panel?.isVisible == true }
+
+    func toggle(below button: NSStatusBarButton) {
+        if isOpen {
+            close()
+        } else if Date().timeIntervalSince(dismissed) > 0.25 {
+            open(below: button)
+        }
+    }
+
+    func close() {
+        panel?.orderOut(nil)
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        if isOpen { dismissed = Date() }
+        close()
+    }
+
+    private func open(below button: NSStatusBarButton) {
+        let panel = self.panel ?? makePanel()
+        self.panel = panel
+        let host = NSHostingController(rootView: MenuRoot(model: model, actions: closingActions()))
+        host.sizingOptions = [.preferredContentSize]
+        panel.contentViewController = host
+        guard let frame = button.window?.frame else { return }
+        let screen = button.window?.screen?.visibleFrame ?? frame
+        let size = host.view.fittingSize
+        let x = min(max(frame.midX - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8)
+        panel.setFrame(
+            NSRect(x: x, y: frame.minY - size.height - 6, width: size.width, height: size.height), display: true)
+        panel.makeKeyAndOrderFront(nil)
+        // The panel grows downward from the menu bar once the picture of the desktop arrives.
+        Task {
+            await model.refresh()
+            let size = host.view.fittingSize
+            panel.setFrame(
+                NSRect(x: x, y: frame.minY - size.height - 6, width: size.width, height: size.height),
+                display: true)
+        }
+    }
+
+    private func closingActions() -> MenuActions {
+        var wrapped = MenuActions()
+        let closing = { [weak self] (action: @escaping () -> Void) -> () -> Void in
+            {
+                self?.close()
+                action()
+            }
+        }
+        wrapped.arrange = closing(actions.arrange)
+        wrapped.putBack = closing(actions.putBack)
+        wrapped.open = closing(actions.open)
+        wrapped.openPermission = closing(actions.openPermission)
+        wrapped.quit = actions.quit
+        return wrapped
+    }
+
+    private func makePanel() -> FloatingPanel {
+        let panel = FloatingPanel()
+        panel.level = .popUpMenu
+        panel.takesKeys = true
+        panel.onCancel = { [weak self] in self?.close() }
+        panel.delegate = self
+        return panel
+    }
+}
+
+private struct MenuRoot: View {
+    let model: CanvasModel
+    let actions: MenuActions
+
+    var body: some View {
+        MenuPanelView(state: model.state, actions: actions)
+            .padding(10)
+            .environment(\.colorScheme, .dark)
+    }
+}

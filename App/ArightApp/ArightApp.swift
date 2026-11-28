@@ -9,8 +9,8 @@ struct ArightApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra(Branding.name, systemImage: Branding.menuBarSymbol) {
-            MenuBarView { AppDelegate.controller?.perform($0) }
-        }
+        // The menu bar icon and the window are made by AppKit; SwiftUI only needs a scene to exist.
+        Settings { EmptyView() }
+            .commands { CommandGroup(replacing: .appSettings) {} }
     }
 }

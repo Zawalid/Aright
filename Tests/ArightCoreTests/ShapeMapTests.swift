@@ -24,6 +24,8 @@ private func map(_ outcome: Outcome) -> ShapeMap? {
     #expect(first?.group == 1)
     #expect(first?.groups == 1)
     #expect(first?.windows == [id(1), id(3), id(2)])
+    #expect(first?.apps == ["claude", "com.apple.finder", "com.google.Chrome"])
+    #expect(first?.screen == mainScreen.id)
     #expect(
         first?.entries.first?.seats == [
             CGRect(x: 0, y: 0, width: 0.69, height: 1), CGRect(x: 0.69, y: 0, width: 0.31, height: 0.3),

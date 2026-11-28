@@ -1,0 +1,69 @@
+import CoreGraphics
+
+/// One shape as the small map draws it.
+public struct MapEntry: Equatable, Sendable {
+    public let shape: ShapeID
+    /// Each seat as fractions of the screen's usable area, the big seat first.
+    public let seats: [CGRect]
+
+    public init(shape: ShapeID, seats: [CGRect]) {
+        self.shape = shape
+        self.seats = seats
+    }
+
+    init(_ arrangement: Arrangement, area: CGRect) {
+        let frames = arrangement.tree.frames(in: area, gap: 0)
+        shape = arrangement.shape
+        seats = frames.keys.sorted().compactMap { frames[$0] }.map { frame in
+            // Rounded so that equal shapes compare equal whatever the screen.
+            let part = { (value: CGFloat, whole: CGFloat) in (value / max(whole, 1) * 1000).rounded() / 1000 }
+            return CGRect(
+                x: part(frame.minX - area.minX, area.width), y: part(frame.minY - area.minY, area.height),
+                width: part(frame.width, area.width), height: part(frame.height, area.height))
+        }
+    }
+}
+
+/// The shapes around a press: those available to the windows now seated, and which one is current.
+public struct ShapeMap: Equatable, Sendable {
+    public let entries: [MapEntry]
+    public let current: Int
+    /// Which group of windows is seated, starting at 1, and how many groups the waiting windows make.
+    public let group: Int
+    public let groups: Int
+    /// The seated windows, in seat order.
+    public let windows: [WindowID]
+
+    public init(entries: [MapEntry], current: Int, group: Int, groups: Int, windows: [WindowID]) {
+        self.entries = entries
+        self.current = current
+        self.group = group
+        self.groups = groups
+        self.windows = windows
+    }
+}
+
+public struct Position: Equatable, Sendable {
+    public let step: Int
+    public let count: Int
+
+    public init(step: Int, count: Int) {
+        self.step = step
+        self.count = count
+    }
+}
+
+extension Outcome {
+    /// "Shape step of count", for an arrange that happened.
+    public var position: Position? {
+        guard case .arranged(let map) = self else { return nil }
+        return Position(step: map.current + 1, count: map.entries.count)
+    }
+}
+
+/// What the next press would do.
+public struct Preview: Sendable {
+    public let candidates: Candidates
+    public let arrangement: Arrangement
+    public let map: ShapeMap
+}

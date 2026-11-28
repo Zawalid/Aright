@@ -31,11 +31,21 @@ public actor Engine {
     }
 
     /// What `arrange` would do now. Changes nothing.
-    public func preview(screen: ScreenID? = nil) async -> (Candidates, Arrangement)? {
+    public func preview(screen: ScreenID? = nil) async -> Preview? {
         guard system.isTrusted else { return nil }
         let snapshot = await system.snapshot()
-        return decide(snapshot, screen: screen).map { ($0.candidates, $0.arrangement) }
+        return decide(snapshot, screen: screen).map {
+            Preview(candidates: $0.candidates, arrangement: $0.arrangement, map: map($0, showing: $0.arrangement))
+        }
     }
+
+    /// Makes the next press a first press, so a changed setting shows from the start.
+    public func restartCycle() {
+        cycle = nil
+        pending = nil
+    }
+
+    public var canPutBack: Bool { !history.isEmpty }
 
     public func setPending(_ edit: PendingEdit?) {
         pending = edit
@@ -62,9 +72,8 @@ public actor Engine {
         var edit: PendingEdit?
         /// Whether this continues the last press, and if not, why.
         var reason: String
-        /// Which of the different arrangements this is, starting at 1, and how many there are.
-        var position: Int
-        var count: Int
+        /// The steps whose arrangement differs from every earlier one.
+        var distinct: [Int]
     }
 
     private func decide(_ snapshot: SystemSnapshot, screen: ScreenID?) -> Decision? {
@@ -88,10 +97,9 @@ public actor Engine {
             let state = CycleState.start(
                 ordered: seated + arrangement.waiting, screen: candidates.screen.id, orientation: orientation,
                 preferred: { $0 == seated.count ? arrangement.shape : preferred($0) })
-            let count = distinctSteps(state, candidates).count
             return Decision(
                 candidates: candidates, cycle: state, arrangement: arrangement, edit: edit, reason: "canvas edit",
-                position: 1, count: count)
+                distinct: distinctSteps(state, candidates))
         }
 
         let frames = Dictionary(uniqueKeysWithValues: candidates.ordered.map { ($0.id, $0.frame) })
@@ -111,8 +119,23 @@ public actor Engine {
         }
         return Decision(
             candidates: candidates, cycle: state, arrangement: plan(state.steps[state.index], candidates, state),
-            edit: nil, reason: change.map { "fresh: \($0)" } ?? "again",
-            position: (distinct.firstIndex(of: state.index) ?? 0) + 1, count: distinct.count)
+            edit: nil, reason: change.map { "fresh: \($0)" } ?? "again", distinct: distinct)
+    }
+
+    /// The shapes available to the group of windows the decision seats, with `arrangement` as the current one.
+    private func map(_ decision: Decision, showing arrangement: Arrangement) -> ShapeMap {
+        let state = decision.cycle
+        let area = decision.candidates.screen.usable
+        let group = state.steps[state.index].group
+        let own = decision.distinct.filter { state.steps[$0].group == group }
+        let current = own.firstIndex(of: state.index) ?? 0
+        var entries = own.map { MapEntry(plan(state.steps[$0], decision.candidates, state), area: area) }
+        if entries.indices.contains(current) { entries[current] = MapEntry(arrangement, area: area) }
+        var groups: [[WindowID]] = []
+        for step in state.steps where !groups.contains(step.group) { groups.append(step.group) }
+        return ShapeMap(
+            entries: entries, current: current, group: (groups.firstIndex(of: group) ?? 0) + 1, groups: groups.count,
+            windows: arrangement.placements.sorted { $0.seat < $1.seat }.map(\.window))
     }
 
     /// The steps whose arrangement differs from every earlier one.
@@ -201,16 +224,19 @@ public actor Engine {
         var state = decision.cycle
         state.applied = actual.filter { seated.contains($0.key) }
         cycle = state
-        describe(decision, arrangement, asked: targets, actual: actual, focused: snapshot.focused)
-        return .arranged(step: decision.position, of: decision.count)
+        let result = map(decision, showing: arrangement)
+        describe(decision, result, asked: targets, actual: actual, focused: snapshot.focused)
+        return .arranged(result)
     }
 
     private func describe(
-        _ decision: Decision, _ arrangement: Arrangement, asked: [WindowID: CGRect], actual: [WindowID: CGRect],
+        _ decision: Decision, _ map: ShapeMap, asked: [WindowID: CGRect], actual: [WindowID: CGRect],
         focused: WindowID?
     ) {
+        let groups = map.groups > 1 ? ", windows \(map.group) of \(map.groups)" : ""
+        let shape = map.entries.indices.contains(map.current) ? map.entries[map.current].shape.rawValue : "none"
         var lines = [
-            "press: \(decision.reason); step \(decision.position) of \(decision.count), shape \(arrangement.shape.rawValue); "
+            "press: \(decision.reason); step \(map.current + 1) of \(map.entries.count)\(groups), shape \(shape); "
                 + "focused \(focused.map { String($0.raw) } ?? "none"), screen \(decision.candidates.screen.usable.short)"
         ]
         for window in decision.candidates.ordered {

@@ -65,7 +65,7 @@ enum WindowSelfTest {
         }
 
         let first = await timed()
-        check("first press arranges", first == .arranged(step: 1, of: 8), "\(first)")
+        check("first press arranges", first.position?.step == 1, "shape \(first.position?.step ?? 0)")
         let moved = windows.indices.filter { !close(windows[$0].frame, before[$0]) }
         check("four windows take a seat", moved.count == 4, "moved \(moved.map { $0 + 1 })")
         check(
@@ -86,7 +86,7 @@ enum WindowSelfTest {
         check("the window in use stays focused", windows[0].isKeyWindow)
 
         let second = await timed()
-        check("pressing again gives the next shape", second == .arranged(step: 2, of: 8), "\(second)")
+        check("pressing again gives the next shape", second.position?.step == 2, "shape \(second.position?.step ?? 0)")
 
         let restored = await engine.putBack()
         await pause()

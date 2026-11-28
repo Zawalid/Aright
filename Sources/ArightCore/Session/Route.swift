@@ -19,10 +19,10 @@ public enum Route: Equatable, Sendable {
 public enum Messages {
     public static func text(for outcome: Outcome) -> String? {
         switch outcome {
-        case .arranged(let step, let count): "Shape \(step) of \(count)"
         case .nothingToArrange: "Nothing to arrange"
         case .nothingToPutBack: "Nothing to put back"
-        case .restored, .needsPermission: nil
+        // The shape map says it better than words.
+        case .arranged, .restored, .needsPermission: nil
         }
     }
 }

@@ -22,7 +22,9 @@ private struct Desk {
 
     /// The preview with two windows swapped, as the canvas would make it.
     func edit(swapping a: UInt32, _ b: UInt32, focused: UInt32 = 1) async -> PendingEdit? {
-        guard let (candidates, arrangement) = await engine.preview() else { return nil }
+        guard let preview = await engine.preview() else { return nil }
+        let candidates = preview.candidates
+        let arrangement = preview.arrangement
         var edited = arrangement
         edited.placements = arrangement.placements.map { placement in
             var placement = placement
@@ -63,7 +65,7 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
 
 @Test func firstPressReference() async {
     let desk = Desk()
-    #expect(await desk.engine.arrange() == .arranged(step: 1, of: 4))
+    #expect(await desk.engine.arrange().position == Position(step: 1, count: 4))
     #expect(desk.system.frame(1) == big)
     #expect(desk.system.frame(3) == top)
     #expect(desk.system.frame(2) == bottom)
@@ -74,14 +76,14 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
 @Test func secondPressNextShape() async {
     let desk = Desk()
     _ = await desk.engine.arrange()
-    #expect(await desk.engine.arrange() == .arranged(step: 2, of: 4))
+    #expect(await desk.engine.arrange().position == Position(step: 2, count: 4))
     desk.system.change(2) { $0.window.frame.origin.x += 50 }
-    #expect(await desk.engine.arrange() == .arranged(step: 1, of: 4))
+    #expect(await desk.engine.arrange().position == Position(step: 1, count: 4))
 }
 
 @Test func waitingUntouched() async {
     let desk = Desk(extra: [raw(4), raw(5), raw(6)])
-    #expect(await desk.engine.arrange() == .arranged(step: 1, of: 8))
+    #expect(await desk.engine.arrange().position == Position(step: 1, count: 4))
     #expect(Set(desk.system.applyCalls.flatMap(\.keys)) == [id(1), id(2), id(3), id(4)])
     #expect(desk.system.frame(5) == start)
 }
@@ -119,7 +121,7 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
     let desk = Desk()
     desk.system.setMinimum(CGSize(width: 0, height: 500), 3)
     _ = await desk.engine.arrange()
-    #expect(await desk.engine.arrange() == .arranged(step: 2, of: 4))
+    #expect(await desk.engine.arrange().position == Position(step: 2, count: 4))
     #expect(desk.system.applyCalls.count == 3)
     desk.system.change(2) { $0.window.frame.origin.x += 50 }
     _ = await desk.engine.arrange()
@@ -137,7 +139,7 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
 @Test func windowGoneMidApply() async {
     let desk = Desk()
     desk.system.vanishOnMove(2)
-    #expect(await desk.engine.arrange() == .arranged(step: 1, of: 4))
+    #expect(await desk.engine.arrange().position == Position(step: 1, count: 4))
     #expect(desk.system.frame(1) == big)
     #expect(await desk.engine.putBack() == .restored)
     #expect(Set(desk.system.applyCalls.last?.keys.map { $0 } ?? []) == [id(1), id(3)])
@@ -151,7 +153,7 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
     async let second = engine.arrange()
     async let third = engine.arrange()
     let outcomes = await [first, second, third]
-    for step in 1...3 { #expect(outcomes.contains(.arranged(step: step, of: 4))) }
+    for step in 1...3 { #expect(outcomes.map(\.position).contains(Position(step: step, count: 4))) }
     #expect(await desk.engine.putBack() == .restored)
     for number: UInt32 in 1...3 { #expect(desk.system.frame(number) == start) }
 }
@@ -161,22 +163,22 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
     let first = await desk.engine.preview()
     #expect(desk.system.applyCalls.isEmpty)
     _ = await desk.engine.arrange()
-    let planned = Dictionary(uniqueKeysWithValues: first?.1.placements.map { ($0.window, $0.frame) } ?? [])
+    let planned = Dictionary(uniqueKeysWithValues: first?.arrangement.placements.map { ($0.window, $0.frame) } ?? [])
     #expect(desk.system.applyCalls.first == planned)
     let next = await desk.engine.preview()
     _ = await desk.engine.arrange()
-    let after = Dictionary(uniqueKeysWithValues: next?.1.placements.map { ($0.window, $0.frame) } ?? [])
+    let after = Dictionary(uniqueKeysWithValues: next?.arrangement.placements.map { ($0.window, $0.frame) } ?? [])
     #expect(desk.system.applyCalls.last == after)
 }
 
 @Test func pendingEditApplied() async {
     let desk = Desk()
     await desk.engine.setPending(await desk.edit(swapping: 2, 3))
-    #expect(await desk.engine.arrange() == .arranged(step: 1, of: 4))
+    #expect(await desk.engine.arrange().position == Position(step: 1, count: 4))
     #expect(desk.system.frame(2) == top)
     #expect(desk.system.frame(3) == bottom)
     #expect(desk.store.savedPreferences == [chrome: .small])
-    #expect(await desk.engine.arrange() == .arranged(step: 2, of: 4))
+    #expect(await desk.engine.arrange().position == Position(step: 2, count: 4))
 }
 
 @Test func pendingEditIntoTheBigSeat() async {
@@ -186,7 +188,7 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
     #expect(desk.system.frame(2) == big)
     #expect(desk.system.focus == id(2))
     #expect(desk.store.savedPreferences.isEmpty)
-    #expect(await desk.engine.arrange() == .arranged(step: 2, of: 4))
+    #expect(await desk.engine.arrange().position == Position(step: 2, count: 4))
     #expect(desk.system.frame(2)?.width == 494)
 }
 

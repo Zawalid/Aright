@@ -13,8 +13,7 @@ public protocol WindowSystem: Sendable {
 }
 
 public enum Outcome: Equatable, Sendable {
-    /// `step` starts at 1.
-    case arranged(step: Int, of: Int)
+    case arranged(ShapeMap)
     case nothingToArrange
     case needsPermission
     case restored

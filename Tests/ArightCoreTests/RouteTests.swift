@@ -20,7 +20,8 @@ private func route(_ text: String) -> Route? {
 }
 
 @Test func labelsForOutcomes() {
-    #expect(Messages.text(for: .arranged(step: 2, of: 4)) == "Shape 2 of 4")
+    #expect(
+        Messages.text(for: .arranged(ShapeMap(entries: [], current: 0, group: 1, groups: 1, windows: []))) == nil)
     #expect(Messages.text(for: .nothingToArrange) == "Nothing to arrange")
     #expect(Messages.text(for: .nothingToPutBack) == "Nothing to put back")
     #expect(Messages.text(for: .restored) == nil)

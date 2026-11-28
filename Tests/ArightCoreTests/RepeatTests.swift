@@ -17,15 +17,15 @@ private func crowded() -> (Suite, FakeWindowSystem, Engine) {
     let (suite, system, engine) = crowded()
     defer { withExtendedLifetime(suite) {} }
     var seen: [[CGRect?]] = []
-    var labels: [Outcome] = []
+    var labels: [Position?] = []
     for _ in 0..<8 {
-        labels.append(await engine.arrange())
+        labels.append(await engine.arrange().position)
         seen.append((1...4).map { system.frame($0) })
-        if case .arranged(let step, let count) = labels.last, step == count { break }
+        if let last = labels.last ?? nil, last.step == last.count { break }
     }
     let count = labels.count
     #expect(count > 1)
-    #expect(labels == (1...count).map { .arranged(step: $0, of: count) })
+    #expect(labels == (1...count).map { Position(step: $0, count: count) })
     for (index, frames) in seen.enumerated() {
         #expect(!seen.dropFirst(index + 1).contains(frames), "step \(index + 1) is shown again")
     }
@@ -34,12 +34,12 @@ private func crowded() -> (Suite, FakeWindowSystem, Engine) {
 @Test func afterTheLastShapeTheFirstComesBack() async {
     let (suite, system, engine) = crowded()
     defer { withExtendedLifetime(suite) {} }
-    guard case .arranged(_, let count) = await engine.arrange() else {
+    guard let count = await engine.arrange().position?.count else {
         Issue.record("nothing arranged")
         return
     }
     let first = (1...3).map { system.frame($0) }
     for _ in 1..<count { _ = await engine.arrange() }
-    #expect(await engine.arrange() == .arranged(step: 1, of: count))
+    #expect(await engine.arrange().position == Position(step: 1, count: count))
     #expect((1...3).map { system.frame($0) } == first)
 }

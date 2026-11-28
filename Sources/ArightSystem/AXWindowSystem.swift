@@ -69,7 +69,8 @@ public final class AXWindowSystem: WindowSystem, @unchecked Sendable {
                 for window in windows { details[window.id] = window }
             }
         }
-        lock.withLock { handles = details.mapValues(\.handle) }
+        // Added to, not replaced: a slow app missing from this look must not lose the handle a press is using.
+        lock.withLock { handles.merge(details.mapValues(\.handle)) { _, new in new } }
 
         let frames = desktop.screens.map(\.frame)
         let windows = listed.compactMap { server -> RawWindow? in
@@ -113,6 +114,15 @@ public final class AXWindowSystem: WindowSystem, @unchecked Sendable {
             for await moved in group { result.merge(moved) { _, new in new } }
             return result
         }
+    }
+
+    public func frames(of windows: [WindowID]) async -> [WindowID: CGRect] {
+        var result: [WindowID: CGRect] = [:]
+        for window in windows {
+            guard let handle = handle(for: window) else { continue }
+            result[window] = await Self.perform(for: handle.pid) { WindowReader.frame(of: handle.element) }
+        }
+        return result
     }
 
     public func raise(_ frontToBack: [WindowID], focus: WindowID?) async {

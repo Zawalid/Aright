@@ -95,6 +95,10 @@ public final class CanvasModel {
     }
 
     public func arrange() async -> Outcome {
+        // The screen on show may have been unplugged since the last look.
+        if let chosen, !(await system.snapshot()).screens.contains(where: { $0.id == chosen }) {
+            self.chosen = nil
+        }
         let outcome = await engine.arrange(screen: chosen)
         edit = nil
         await refresh()

@@ -9,7 +9,10 @@ private func crowded() -> (Suite, FakeWindowSystem, Engine) {
     let store = suite.store()
     for app in ["b", "c", "d"] { store.learnMinimum(CGSize(width: 0, height: 400), for: app) }
     let system = FakeWindowSystem([raw(1, "a"), raw(2, "b"), raw(3, "c"), raw(4, "d")], focused: 1)
-    for number: UInt32 in 2...4 { system.setMinimum(CGSize(width: 0, height: 400), number) }
+    for number: UInt32 in 2...4 {
+        system.setMinimum(CGSize(width: 0, height: 400), number)
+        system.change(number) { $0.window.frame.size.height = 400 }
+    }
     return (suite, system, Engine(system: system, store: store))
 }
 

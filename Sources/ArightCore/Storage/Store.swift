@@ -15,6 +15,8 @@ public protocol ChoiceStore: AnyObject, Sendable {
     /// Keeps the larger of each dimension.
     func learnMinimum(_ size: CGSize, for bundleID: String)
     /// Points between windows, 0 to 24.
+    /// Lowers a learned size that a window has since been seen to go under.
+    func relaxMinimum(to size: CGSize, for bundleID: String)
     var gap: CGFloat { get set }
     var animates: Bool { get set }
     /// The big seat's share of the width for a number of seated windows, 0.5 to 0.8.
@@ -81,6 +83,17 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
             var all = minimums
             let known = all[bundleID] ?? .zero
             all[bundleID] = CGSize(width: max(known.width, size.width), height: max(known.height, size.height))
+            write(all, Key.minimums)
+        }
+    }
+
+    public func relaxMinimum(to size: CGSize, for bundleID: String) {
+        lock.withLock {
+            var all = minimums
+            guard let known = all[bundleID], size.width > 0, size.height > 0 else { return }
+            let lower = CGSize(width: min(known.width, size.width), height: min(known.height, size.height))
+            guard lower != known else { return }
+            all[bundleID] = lower
             write(all, Key.minimums)
         }
     }

@@ -7,6 +7,8 @@ public protocol WindowSystem: Sendable {
     /// Moves windows together and returns where each really ended up. Windows that are gone, or whose app does not
     /// answer, are absent from the result.
     func apply(_ frames: [WindowID: CGRect], animated: Bool) async -> [WindowID: CGRect]
+    /// Where these windows are now. Used to check a size an app may still have been applying.
+    func frames(of windows: [WindowID]) async -> [WindowID: CGRect]
     /// Puts these windows above the others, in this order. With a focus, that window ends up focused; without one,
     /// focus is left where it is.
     func raise(_ frontToBack: [WindowID], focus: WindowID?) async

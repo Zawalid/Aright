@@ -22,7 +22,9 @@ public struct Restoration: Equatable, Sendable {
 public struct History: Sendable {
     private struct Entry: Sendable {
         var original: CGRect
-        var applied: CGRect
+        /// Places that still count as "where it was left". Two while a move is unconfirmed: the target, and where
+        /// the window started in case it never moved.
+        var left: [CGRect]
     }
 
     private var entries: [WindowID: Entry] = [:]
@@ -38,24 +40,18 @@ public struct History: Sendable {
         order += current.filter { !order.contains($0) }
         for move in moves {
             if var entry = entries[move.window] {
-                if !entry.applied.isClose(to: move.from) { entry.original = move.from }
-                entry.applied = move.to
+                if !entry.left.contains(where: { $0.isClose(to: move.from) }) { entry.original = move.from }
+                entry.left = [move.to, move.from]
                 entries[move.window] = entry
             } else {
-                entries[move.window] = Entry(original: move.from, applied: move.to)
+                entries[move.window] = Entry(original: move.from, left: [move.to, move.from])
             }
         }
     }
 
     /// What the windows really ended at, which can differ from what was asked.
     public mutating func settle(_ actual: [WindowID: CGRect]) {
-        for (window, frame) in actual { entries[window]?.applied = frame }
-    }
-
-    /// Drops windows that vanished while being moved.
-    public mutating func forget(_ windows: Set<WindowID>) {
-        for window in windows { entries[window] = nil }
-        order.removeAll { windows.contains($0) }
+        for (window, frame) in actual { entries[window]?.left = [frame] }
     }
 
     /// Everything needed to put back, for the windows still around. The history is empty afterwards.

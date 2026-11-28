@@ -54,6 +54,7 @@ private func map(_ outcome: Outcome) -> ShapeMap? {
     let store = suite.store()
     for app in ["b", "c", "d"] { store.learnMinimum(CGSize(width: 0, height: 400), for: app) }
     let system = FakeWindowSystem([raw(1, "a"), raw(2, "b"), raw(3, "c"), raw(4, "d")], focused: 1)
+    for number: UInt32 in 2...4 { system.change(number) { $0.window.frame.size.height = 400 } }
     let first = map(await Engine(system: system, store: store).arrange())
     #expect(first?.entries.map(\.shape) == [.threeDefault, .fourTop, .fourGrid])
 }

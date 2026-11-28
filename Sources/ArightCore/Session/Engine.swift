@@ -4,6 +4,10 @@ import CoreGraphics
 public actor Engine {
     /// How far past its seat a window must stay before it counts as refusing.
     private static let refusal: CGFloat = 6
+    /// Time an app gets to finish applying a size before it is believed.
+    private static let settling = Duration.milliseconds(80)
+    /// A "smallest size" this close to the whole screen is more likely a window that did not listen.
+    private static let believable: CGFloat = 0.85
 
     private let system: any WindowSystem
     private let store: any ChoiceStore
@@ -40,19 +44,27 @@ public actor Engine {
     }
 
     /// Makes the next press a first press, so a changed setting shows from the start.
-    public func restartCycle() {
-        cycle = nil
-        pending = nil
+    public func restartCycle() async {
+        await inTurn { await self.clearCycle() }
     }
 
     public var canPutBack: Bool { !history.isEmpty }
 
-    public func setPending(_ edit: PendingEdit?) {
+    public func setPending(_ edit: PendingEdit?) async {
+        await inTurn { await self.keep(edit) }
+    }
+
+    private func clearCycle() {
+        cycle = nil
+        pending = nil
+    }
+
+    private func keep(_ edit: PendingEdit?) {
         pending = edit
     }
 
     /// An actor lets other calls in at every `await`, so presses are chained to run strictly one after another.
-    private func inTurn(_ work: @escaping @Sendable () async -> Outcome) async -> Outcome {
+    private func inTurn<Value: Sendable>(_ work: @escaping @Sendable () async -> Value) async -> Value {
         let previous = tail
         let task = Task {
             await previous?.value
@@ -187,6 +199,10 @@ public actor Engine {
     private func performArrange(screen: ScreenID?) async -> Outcome {
         guard system.isTrusted else { return .needsPermission }
         let snapshot = await system.snapshot()
+        // A window already smaller than what was learned shows the learned size was wrong.
+        for raw in snapshot.windows where !raw.isMinimized && !raw.isFullScreen && !raw.isOwn {
+            store.relaxMinimum(to: raw.window.frame.size, for: raw.window.bundleID)
+        }
         guard let decision = decide(snapshot, screen: screen) else {
             pending = nil
             log("press: nothing to arrange among \(snapshot.windows.count) windows")
@@ -203,7 +219,7 @@ public actor Engine {
         var targets = frames(arrangement)
         var actual = await move(targets, from: before, order: order)
 
-        if learnRefusals(targets, actual, candidates) {
+        if await learnRefusals(targets, &actual, before: before, candidates) {
             let step = decision.cycle.steps[decision.cycle.index]
             let kept =
                 decision.edit == nil
@@ -264,8 +280,8 @@ public actor Engine {
         let moves = targets.compactMap { window, to in from[window].map { Move(window: window, from: $0, to: to) } }
         history.record(moves, order: order)
         let actual = await system.apply(targets, animated: store.animates)
+        // A window that did not answer keeps its earlier place on record; put back skips it if it is gone.
         history.settle(actual)
-        history.forget(Set(targets.keys.filter { actual[$0] == nil }))
         return actual
     }
 
@@ -273,14 +289,28 @@ public actor Engine {
         Dictionary(uniqueKeysWithValues: arrangement.placements.map { ($0.window, $0.frame) })
     }
 
+    /// Learns the smallest size of windows that would not shrink to their seat, after giving them a moment.
     private func learnRefusals(
-        _ targets: [WindowID: CGRect], _ actual: [WindowID: CGRect], _ candidates: Candidates
-    ) -> Bool {
+        _ targets: [WindowID: CGRect], _ actual: inout [WindowID: CGRect], before: [WindowID: CGRect],
+        _ candidates: Candidates
+    ) async -> Bool {
+        let large = { (got: CGRect, asked: CGRect) in
+            got.width > asked.width + Self.refusal || got.height > asked.height + Self.refusal
+        }
+        let suspects = actual.filter { window, got in targets[window].map { large(got, $0) } ?? false }.map(\.key)
+        guard !suspects.isEmpty else { return false }
+        try? await Task.sleep(for: Self.settling)
+        let settled = await system.frames(of: suspects)
+        history.settle(settled)
+        let area = candidates.screen.usable
         var learned = false
         for window in candidates.ordered {
-            guard let asked = targets[window.id], let got = actual[window.id] else { continue }
-            let wide = got.width > asked.width + Self.refusal
-            let high = got.height > asked.height + Self.refusal
+            guard let asked = targets[window.id], let got = settled[window.id] else { continue }
+            actual[window.id] = got
+            // Not moved at all: the request was ignored, which says nothing about a smallest size.
+            if let old = before[window.id], got.isClose(to: old), !asked.isClose(to: old) { continue }
+            let wide = got.width > asked.width + Self.refusal && got.width <= area.width * Self.believable
+            let high = got.height > asked.height + Self.refusal && got.height <= area.height * Self.believable
             guard wide || high else { continue }
             store.learnMinimum(
                 CGSize(width: wide ? got.width : 0, height: high ? got.height : 0), for: window.bundleID)

@@ -13,6 +13,8 @@ final class AppController {
     private let label = LabelPanel()
     private let permission = PermissionWindow()
     private let model: CanvasModel
+    /// The panel follows the focused window's screen, whatever the app window is showing.
+    private let menuModel: CanvasModel
     private let map = MapPanel()
     private var statusItem: StatusItem?
     private lazy var mainWindow = MainWindow(
@@ -27,6 +29,7 @@ final class AppController {
         let store = DefaultsStore(defaults: .standard)
         engine = Engine(system: system, store: store) { pressLog.write($0) }
         model = CanvasModel(engine: engine, system: system, store: store)
+        menuModel = CanvasModel(engine: engine, system: system, store: store)
     }
 
     func start() {
@@ -42,7 +45,7 @@ final class AppController {
             self?.perform(.putBack)
         }
         if !(arrange && putBack) { label.show(Branding.Copy.shortcutTaken) }
-        statusItem = StatusItem(panel: MenuPanel(model: model, actions: menuActions()))
+        statusItem = StatusItem(panel: MenuPanel(model: menuModel, actions: menuActions()))
         if !system.isTrusted { permission.show() }
         let queued = waiting
         waiting = []

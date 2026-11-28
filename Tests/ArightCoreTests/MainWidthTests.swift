@@ -68,6 +68,7 @@ func otherShapesKeepTheirShares(shape: ShapeID, seated: [ManagedWindow]) {
     store.setMainShare(0.6, count: 2)
     store.learnMinimum(CGSize(width: 600, height: 0), for: "c")
     let system = FakeWindowSystem([raw(1, "a"), raw(2, "b"), raw(3, "c")], focused: 1)
+    system.change(3) { $0.window.frame.size.width = 600 }
     _ = await Engine(system: system, store: store).arrange()
     #expect(system.frame(1)?.width == 594)
 }

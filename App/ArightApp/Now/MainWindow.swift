@@ -28,10 +28,13 @@ final class MainWindow: NSObject, NSWindowDelegate {
         startRefreshing()
     }
 
-    /// Steps out of the way, as if closed.
-    func hide() {
+    private func stepAside() {
         stopRefreshing()
         window?.orderOut(nil)
+    }
+
+    private func leaveDock() {
+        guard window?.isVisible != true else { return }
         NSApp.setActivationPolicy(.accessory)
     }
 
@@ -83,10 +86,12 @@ final class MainWindow: NSObject, NSWindowDelegate {
         actions.setPreference = { preference, window in Task { await model.setPreference(preference, of: window) } }
         actions.chooseScreen = { screen in Task { await model.choose(screen: screen) } }
         actions.arrange = { [weak self] in
-            // Out of the way first, so the result can be seen.
-            self?.hide()
+            // Out of the way first, so the result can be seen. Aright stays the app in front until the desktop has
+            // been read, so the window used before it still leads.
+            self?.stepAside()
             Task { [weak self] in
                 let outcome = await model.arrange()
+                self?.leaveDock()
                 self?.arranged(outcome)
             }
         }

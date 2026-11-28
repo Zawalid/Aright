@@ -161,6 +161,8 @@ A gap separates windows and screen edges: 4 points by default, adjustable from 0
 - Order: first each other shape with the same windows; then, if windows are waiting, the next group of up to three
   waiting windows joins the focused one in the default shape, and the shapes cycle again. After the last group it
   returns to the first arrangement.
+- Arrangements that come out the same, because windows would not fit a shape, are shown and counted once. Added after
+  first use.
 - The focused window keeps the big seat through the whole cycle.
 - Windows brought forward are raised. Windows leaving a seat stay where they are, behind the seated ones.
 - A short on-screen label names the position in the cycle, for example "Shape 2 of 4".

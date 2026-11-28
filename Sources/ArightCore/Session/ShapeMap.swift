@@ -75,3 +75,12 @@ public struct Preview: Sendable {
     public let arrangement: Arrangement
     public let map: ShapeMap
 }
+
+/// Which entries a map with room for `limit` shows, keeping the current one in the middle where it can.
+public enum MapWindow {
+    public static func visible(count: Int, current: Int, limit: Int) -> Range<Int> {
+        guard count > limit, limit > 0 else { return 0..<max(count, 0) }
+        let start = min(max(current - limit / 2, 0), count - limit)
+        return start..<(start + limit)
+    }
+}

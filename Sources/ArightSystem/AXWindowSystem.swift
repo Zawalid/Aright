@@ -62,7 +62,7 @@ public final class AXWindowSystem: WindowSystem, @unchecked Sendable {
         await withTaskGroup(of: [WindowReader.Details].self) { group in
             for pid in foreign {
                 group.addTask {
-                    await Self.offCooperativePool { WindowReader.windows(of: pid, identifier: identifier) }
+                    await Self.perform(for: pid) { WindowReader.windows(of: pid, identifier: identifier) }
                 }
             }
             for await windows in group {
@@ -90,7 +90,7 @@ public final class AXWindowSystem: WindowSystem, @unchecked Sendable {
         let focused = { (pid: pid_t?) async -> WindowID? in
             guard let pid else { return nil }
             if pid == own && !self.includeOwn { return windows.first { $0.isOwn }?.window.id }
-            return await Self.offCooperativePool { WindowReader.focusedWindow(of: pid, identifier: identifier) }
+            return await Self.perform(for: pid) { WindowReader.focusedWindow(of: pid, identifier: identifier) }
         }
         return SystemSnapshot(
             windows: windows, screens: desktop.screens, focused: await focused(desktop.frontProcess),
@@ -104,9 +104,9 @@ public final class AXWindowSystem: WindowSystem, @unchecked Sendable {
         }
         let began = Date()
         return await withTaskGroup(of: [WindowID: CGRect].self) { group in
-            for app in Dictionary(grouping: jobs, by: \.handle.pid).values {
+            for (pid, app) in Dictionary(grouping: jobs, by: \.handle.pid) {
                 group.addTask {
-                    await Self.offCooperativePool { Applier.run(app, animated: animated && !reduced, began: began) }
+                    await Self.perform(for: pid) { Applier.run(app, animated: animated && !reduced, began: began) }
                 }
             }
             var result: [WindowID: CGRect] = [:]
@@ -119,7 +119,15 @@ public final class AXWindowSystem: WindowSystem, @unchecked Sendable {
         let front = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
         let inFront = focus.flatMap { handle(for: $0)?.pid } == front
         let steps = Raising.steps(frontToBack: frontToBack, focus: focus, focusIsInFront: inFront)
-        await Self.offCooperativePool { Raising.perform(steps) { self.handle(for: $0) } }
+        let own = frontToBack.contains { handle(for: $0)?.pid == getpid() }
+        await Self.perform(for: own ? getpid() : 0) { Raising.perform(steps) { self.handle(for: $0) } }
+    }
+
+    /// Runs Accessibility work for one app. Calls on our own windows are handled inside this process by AppKit, so they
+    /// must be on the main thread; calls to other apps must not block it.
+    static func perform<Value: Sendable>(for pid: pid_t, _ work: @escaping @Sendable () -> Value) async -> Value {
+        if pid == getpid() { return await MainActor.run(body: work) }
+        return await offCooperativePool(work)
     }
 
     /// Accessibility calls block while an app thinks, which must not tie up Swift's shared threads.

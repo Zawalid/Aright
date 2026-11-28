@@ -147,10 +147,39 @@ public final class CanvasModel {
             }
         }
         let taken = Set(seats.map(\.window.id))
+        let mainShare =
+            preview.arrangement.shape.hasMainWidth ? store.mainShare(count: seats.count) : nil
+        let area = preview.candidates.screen.usable
         return CanvasState(
             trusted: true, screens: snapshot.screens, screen: preview.candidates.screen, seats: seats,
             waiting: preview.candidates.ordered.filter { !taken.contains($0.id) }, map: preview.map,
-            mainShare: preview.arrangement.shape.hasMainWidth ? store.mainShare(count: seats.count) : nil, gap: gap,
-            canPutBack: canPutBack)
+            mainShare: mainShare, gap: gap, canPutBack: canPutBack,
+            open: open(snapshot, windows, area: area, inUse: preview.candidates.ordered.first?.id),
+            mainLimit: mainShare == nil ? nil : limit(seats, area: area, gap: gap))
+    }
+
+    private func open(
+        _ snapshot: SystemSnapshot, _ windows: [WindowID: ManagedWindow], area: CGRect, inUse: WindowID?
+    ) -> [OpenWindow] {
+        snapshot.windows.compactMap { raw in
+            guard let window = windows[raw.window.id] else { return nil }
+            let frame = window.frame
+            let unit = CGRect(
+                x: (frame.minX - area.minX) / max(area.width, 1), y: (frame.minY - area.minY) / max(area.height, 1),
+                width: frame.width / max(area.width, 1), height: frame.height / max(area.height, 1))
+            return OpenWindow(window: window, frame: unit, isInUse: window.id == inUse)
+        }
+    }
+
+    /// The widest window beside the big seat decides how far the big seat can grow.
+    private func limit(_ seats: [CanvasSeat], area: CGRect, gap: CGFloat) -> MainLimit? {
+        let needs = seats.dropFirst().compactMap { seat in
+            store.minimumSize(for: seat.window.bundleID).map { (seat.window.appName, $0.width) }
+        }
+        guard let widest = needs.max(by: { $0.1 < $1.1 }), widest.1 > 0 else { return nil }
+        // A column at the edge of the screen carries a whole gap outside and half a gap inside.
+        let share = 1 - (widest.1 + gap * 1.5) / max(area.width, 1)
+        guard share < Desk.mainShares.upperBound else { return nil }
+        return MainLimit(share: max(share, Desk.mainShares.lowerBound), appName: widest.0)
     }
 }

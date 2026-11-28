@@ -17,6 +17,31 @@ public struct CanvasSeat: Equatable, Sendable, Identifiable {
     }
 }
 
+/// A window where it is now.
+public struct OpenWindow: Equatable, Sendable {
+    public let window: ManagedWindow
+    /// Fractions of the screen's usable area; may reach outside it.
+    public let frame: CGRect
+    public let isInUse: Bool
+
+    public init(window: ManagedWindow, frame: CGRect, isInUse: Bool) {
+        self.window = window
+        self.frame = frame
+        self.isInUse = isInUse
+    }
+}
+
+/// How wide the big seat can get before a window beside it refuses to shrink further.
+public struct MainLimit: Equatable, Sendable {
+    public let share: CGFloat
+    public let appName: String
+
+    public init(share: CGFloat, appName: String) {
+        self.share = share
+        self.appName = appName
+    }
+}
+
 /// Everything a picture of the desktop needs.
 public struct CanvasState: Equatable, Sendable {
     public let trusted: Bool
@@ -29,10 +54,15 @@ public struct CanvasState: Equatable, Sendable {
     public let mainShare: CGFloat?
     public let gap: CGFloat
     public let canPutBack: Bool
+    /// The windows a press would consider, front to back.
+    public let open: [OpenWindow]
+    /// Nil when no window limits the main width.
+    public let mainLimit: MainLimit?
 
     public init(
         trusted: Bool, screens: [ScreenInfo], screen: ScreenInfo?, seats: [CanvasSeat], waiting: [ManagedWindow],
-        map: ShapeMap?, mainShare: CGFloat?, gap: CGFloat, canPutBack: Bool
+        map: ShapeMap?, mainShare: CGFloat?, gap: CGFloat, canPutBack: Bool, open: [OpenWindow] = [],
+        mainLimit: MainLimit? = nil
     ) {
         self.trusted = trusted
         self.screens = screens
@@ -43,5 +73,7 @@ public struct CanvasState: Equatable, Sendable {
         self.mainShare = mainShare
         self.gap = gap
         self.canPutBack = canPutBack
+        self.open = open
+        self.mainLimit = mainLimit
     }
 }

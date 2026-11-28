@@ -9,8 +9,13 @@ public struct MapEntry: Equatable, Sendable {
     /// The shape and window count the cycle asked for, which fitting may have reduced. Picking the entry prefers these.
     public let choice: ShapeID
     public let choiceCount: Int
+    /// The window in each seat, in the same order as `seats`. Shapes may seat the same windows differently.
+    public let windows: [WindowID]
 
-    public init(shape: ShapeID, seats: [CGRect], choice: ShapeID? = nil, choiceCount: Int? = nil) {
+    public init(
+        shape: ShapeID, seats: [CGRect], choice: ShapeID? = nil, choiceCount: Int? = nil, windows: [WindowID] = []
+    ) {
+        self.windows = windows
         self.shape = shape
         self.seats = seats
         self.choice = choice ?? shape
@@ -22,6 +27,8 @@ public struct MapEntry: Equatable, Sendable {
         choiceCount = step.group.count
         let frames = arrangement.tree.frames(in: area, gap: 0)
         shape = arrangement.shape
+        let seated = arrangement.placements.sorted { $0.seat < $1.seat }
+        windows = seated.filter { frames[$0.seat] != nil }.map(\.window)
         seats = frames.keys.sorted().compactMap { frames[$0] }.map { frame in
             // Rounded so that equal shapes compare equal whatever the screen.
             let part = { (value: CGFloat, whole: CGFloat) in (value / max(whole, 1) * 1000).rounded() / 1000 }

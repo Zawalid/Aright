@@ -129,7 +129,7 @@ struct NowConsole: View {
 }
 
 /// A shape drawn small, the big seat brightest.
-private struct ShapeThumb: View {
+struct ShapeThumb: View {
     let seats: [CGRect]
     let on: Bool
     let hovered: Bool

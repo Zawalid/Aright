@@ -44,6 +44,24 @@ struct AccentButtonStyle: ButtonStyle {
     }
 }
 
+/// A second choice beside the main one.
+struct QuietButtonStyle: ButtonStyle {
+    var height: CGFloat = 28
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        configuration.label
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Graphite.text)
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(height: height)
+            .background(shape.fill(Graphite.chosen))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(shape)
+    }
+}
+
 /// A toolbar button: only its symbol until the pointer is on it.
 struct ToolButtonStyle: ButtonStyle {
     var on = false

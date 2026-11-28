@@ -11,14 +11,12 @@ struct DeskView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let space = "desk"
-    private static let inset: CGFloat = 4
+    private static let inset = DeskScreen.inset
 
     var body: some View {
         GeometryReader { proxy in
             let screen = state?.screen
-            let aspect = screen.map { $0.frame.width / max($0.frame.height, 1) } ?? 1.55
-            let width = min(proxy.size.width, proxy.size.height * aspect)
-            let size = CGSize(width: width, height: width / aspect)
+            let size = DeskScreen.size(screen, in: proxy.size)
             ZStack(alignment: .topLeading) {
                 desk(screen, size: size)
                     .frame(width: proxy.size.width, height: proxy.size.height)
@@ -31,7 +29,7 @@ struct DeskView: View {
     @ViewBuilder
     private func tools(_ screen: ScreenInfo?, size: CGSize, room: CGSize) -> some View {
         if ui.mode == .arranged, peeked.isEmpty, let seat = state?.seats.first(where: { $0.id == ui.selected }) {
-            let area = usable(screen, in: size)
+            let area = DeskScreen.usable(screen, in: size)
                 .offsetBy(dx: (room.width - size.width) / 2, dy: (room.height - size.height) / 2)
             WindowTools(seat: seat, actions: actions) { ui.selected = nil }
                 .position(toolsPosition(seat.frame, in: area, room: room))
@@ -39,7 +37,7 @@ struct DeskView: View {
     }
 
     private func desk(_ screen: ScreenInfo?, size: CGSize) -> some View {
-        let area = usable(screen, in: size)
+        let area = DeskScreen.usable(screen, in: size)
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return ZStack(alignment: .topLeading) {
             Graphite.desk
@@ -47,7 +45,10 @@ struct DeskView: View {
                     ui.selected = nil
                     ui.showsGap = false
                 }
-            if screen != nil { menuBar(height: area.minY - Self.inset) }
+            if screen != nil {
+                DeskMenuBar(
+                    height: area.minY - Self.inset, appName: state?.open.first(where: \.isInUse)?.window.appName)
+            }
             if let state, state.trusted, !state.seats.isEmpty {
                 windows(state, area: area)
             } else {
@@ -59,39 +60,6 @@ struct DeskView: View {
         .coordinateSpace(name: Self.space)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Graphite.line))
-    }
-
-    /// The part of the screen below the menu bar and beside the Dock, in the picture's points.
-    private func usable(_ screen: ScreenInfo?, in size: CGSize) -> CGRect {
-        let whole = CGRect(origin: .zero, size: size)
-        guard let screen, screen.frame.width > 0, screen.frame.height > 0 else {
-            return whole.insetBy(dx: Self.inset, dy: Self.inset)
-        }
-        let across = size.width / screen.frame.width
-        let down = size.height / screen.frame.height
-        return CGRect(
-            x: (screen.usable.minX - screen.frame.minX) * across, y: (screen.usable.minY - screen.frame.minY) * down,
-            width: screen.usable.width * across, height: screen.usable.height * down
-        )
-        .insetBy(dx: Self.inset, dy: Self.inset)
-    }
-
-    private func menuBar(height: CGFloat) -> some View {
-        let inUse = state?.open.first(where: \.isInUse)?.window.appName
-        return HStack(spacing: 12) {
-            if height >= 12 {
-                Image(systemName: "apple.logo").font(.system(size: 10))
-                if let inUse {
-                    Text(inUse).font(.system(size: 10, weight: .semibold)).lineLimit(1)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .foregroundStyle(Graphite.soft)
-        .padding(.horizontal, 12)
-        .frame(height: max(height, 0))
-        .background(Graphite.menuBar)
-        .accessibilityHidden(true)
     }
 
     private var peeked: [DeskGhost] {

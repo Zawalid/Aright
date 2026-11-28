@@ -29,6 +29,67 @@ enum Branding {
         static let waiting = "Waiting"
         static let makeMainShort = "Make main"
         static let likes = "Likes to be"
+        static let pageNow = "Now"
+        static let pageShapes = "Shapes"
+        static let toolDraw = "Draw"
+        static let toolSplit = "Split"
+        static let toolJoin = "Join"
+        static let toolGrid = "Grid"
+        static let undo = "Undo"
+        static let redo = "Redo"
+        static let editorHint = "Drag a line to cut. Drag a seat's number onto another to join."
+        static let useMyWindows = "Use my windows as they are"
+        static let saveShape = "Save shape"
+        static let newShape = "New shape"
+        static let unnamedShape = "New shape"
+        static let drawOnScreen = "Draw on screen"
+        static let firstShapeTitle = "Make your first shape"
+        static let firstShapeBody =
+            "Cut the screen into seats and say who sits in each. Your shapes join the ones the key cycles through."
+        static let pickASeat = "Click a seat to say who sits there."
+        static let whoSitsHere = "Who sits here"
+        static let choiceInUse = "The window in use"
+        static let choiceNext = "The next window"
+        static let choiceApp = "An app"
+        static let choiceKind = "A kind of app"
+        static let choiceEmpty = "Nobody"
+        static let ifNobody = "If there is none open"
+        static let takeNext = "Next window"
+        static let stayEmpty = "Stay empty"
+        static let inCycle = "In the press again cycle"
+        static let duplicate = "Duplicate"
+        static let delete = "Delete"
+        static let captureFailed =
+            "These windows overlap, so they cannot become a shape. Move them apart and try again."
+        static let drawHint = "Drag a line to cut. Drag a seat's number onto another to join."
+        static let cancelKey = "Cancel (Esc)"
+        static let saveKey = "Save (Return)"
+        static func seatHeading(_ number: Int) -> String { "Seat \(number)" }
+        static func seat(_ number: Int, _ who: String) -> String { "Seat \(number), \(who)" }
+        static func cutAt(_ share: CGFloat) -> String { "Cut at \(percent(share))" }
+        static func who(_ rule: SeatRule, appName: (String) -> String) -> String {
+            switch rule {
+            case .inUse: "Window in use"
+            case .next: "Next window"
+            case .empty: "Empty"
+            case .app(let bundleID, _): appName(bundleID)
+            case .kind(let kind, _): kind.title
+            }
+        }
+        static func fallback(_ rule: SeatRule) -> String? {
+            switch rule {
+            case .app(_, let orNext), .kind(_, let orNext): orNext ? "Else the next window" : "Else stays empty"
+            case .inUse, .next, .empty: nil
+            }
+        }
+        static func refusal(_ refusal: EditRefusal) -> String {
+            switch refusal {
+            case .tooSmall: "That would make a seat smaller than a tenth of the screen."
+            case .tooMany: "A shape has at most six seats."
+            case .nothingCrossed: "Draw across at least half of a seat to cut it."
+            case .notARectangle: "These two do not make a rectangle."
+            }
+        }
         static let emptyDesktop = "Open a window and it appears here."
         static let noScreen = "Reading your screen"
 
@@ -78,6 +139,18 @@ extension ShapeID {
         case .fiveTop, .sixTop: "Main on top"
         case .sixMiddle: "Middle and five"
         case .sixGrid: "Grid"
+        }
+    }
+}
+
+extension AppKind {
+    var title: String {
+        switch self {
+        case .browser: "Browser"
+        case .editor: "Editor"
+        case .aiChat: "AI chat"
+        case .terminal: "Terminal"
+        case .filesAndNotes: "Files and notes"
         }
     }
 }

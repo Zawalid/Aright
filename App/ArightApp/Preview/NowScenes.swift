@@ -166,7 +166,7 @@ private struct PreviewWindow: View {
     }
 }
 
-private struct TrafficLights: View {
+struct TrafficLights: View {
     var body: some View {
         HStack(spacing: 8) {
             Circle().fill(Color(hex: 0xFF5F57))

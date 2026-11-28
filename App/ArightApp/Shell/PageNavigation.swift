@@ -1,0 +1,94 @@
+import ArightCore
+import SwiftUI
+
+enum Page: CaseIterable, Hashable {
+    case now, shapes
+
+    var title: String {
+        switch self {
+        case .now: Branding.Copy.pageNow
+        case .shapes: Branding.Copy.pageShapes
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .now: "macwindow.on.rectangle"
+        case .shapes: "rectangle.split.2x1"
+        }
+    }
+}
+
+/// Pages down the left side.
+struct PageSidebar: View {
+    let selection: Page
+    /// The person's shapes, listed under the Shapes page.
+    var shapes: [UserShape] = []
+    var open: UUID?
+    var choose: (Page) -> Void = { _ in }
+
+    static let width: CGFloat = 196
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Page.allCases, id: \.self) { page in
+                let on = page == selection
+                let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+                Button {
+                    choose(page)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: page.symbol)
+                            .foregroundStyle(on ? Graphite.mark : Graphite.soft)
+                            .frame(width: 20)
+                        Text(page.title).font(.system(size: 13, weight: on ? .semibold : .regular))
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 32)
+                    .background(shape.fill(on ? Graphite.chosen : .clear))
+                    .contentShape(shape)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+                if page == .shapes, on { list }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, Graphite.headerHeight + 4)
+        .frame(width: Self.width)
+        .background(Color.white.opacity(0.025))
+        .overlay(alignment: .trailing) { Rectangle().fill(Graphite.line).frame(width: 1) }
+    }
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(shapes) { shape in
+                let on = shape.id == open
+                row(shape.name, on: on) {
+                    ShapeThumb(seats: shape.partition.seats, on: on, hovered: false)
+                        .scaleEffect(0.55)
+                        .frame(width: 26, height: 18)
+                }
+            }
+            row(Branding.Copy.newShape, on: false) {
+                Image(systemName: "plus").foregroundStyle(Graphite.soft).frame(width: 26, height: 18)
+            }
+        }
+        .padding(.leading, 20)
+        .padding(.top, 2)
+    }
+
+    private func row(_ title: String, on: Bool, @ViewBuilder mark: () -> some View) -> some View {
+        HStack(spacing: 9) {
+            mark()
+            Text(title).font(.system(size: 12, weight: on ? .semibold : .regular)).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(on ? Graphite.text : Graphite.soft)
+        .padding(.horizontal, 10)
+        .frame(height: 28)
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(on ? Graphite.hover : .clear))
+    }
+}

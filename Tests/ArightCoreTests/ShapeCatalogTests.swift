@@ -34,3 +34,9 @@ func portraitShapes(count: Int) {
     #expect(Orientation(area: CGRect(x: 0, y: 0, width: 900, height: 1600)) == .portrait)
     #expect(Orientation(area: CGRect(x: 0, y: 0, width: 1000, height: 1000)) == .landscape)
 }
+
+@Test func pressingAgainWalksOnFromThePreferredShape() {
+    #expect(
+        ShapeCatalog.shapes(count: 3, orientation: .landscape, preferred: .threeColumns)
+            == [.threeColumns, .threeMirrored, .threeTop, .threeDefault])
+}

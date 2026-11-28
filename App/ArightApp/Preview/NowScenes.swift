@@ -14,22 +14,35 @@ enum PreviewStates {
         id: ScreenID(raw: 3), name: "Upright display", frame: CGRect(x: 0, y: 0, width: 1080, height: 1920),
         usable: CGRect(x: 0, y: 25, width: 1080, height: 1895))
 
-    private static let apps: [(String, String)] = [
-        ("claude", "Claude"), ("com.apple.finder", "Finder"), ("com.google.Chrome", "Chrome"),
-        ("com.apple.Terminal", "Terminal"), ("net.whatsapp.WhatsApp", "WhatsApp"), ("com.apple.Notes", "Notes"),
-        ("com.apple.finder", "Finder"), ("com.google.Chrome", "Chrome"), ("com.apple.Notes", "Notes"),
+    private static let apps: [(String, String, String)] = [
+        ("com.anthropic.claudefordesktop", "Claude", "Window layout ideas"),
+        ("com.apple.finder", "Finder", "Mini Project"), ("com.google.Chrome", "Chrome", "GreenLog.ipynb"),
+        ("com.apple.systempreferences", "System Settings", "Accessibility"),
+        ("net.whatsapp.WhatsApp", "WhatsApp", "Chats"), ("com.apple.finder", "Finder", "Downloads"),
+        ("com.apple.Terminal", "Terminal", "swift test"), ("com.google.Chrome", "Chrome", "Pull requests"),
+        ("com.apple.Notes", "Notes", "Groceries"),
+    ]
+
+    /// Where the windows sit before any press, as fractions of the usable area.
+    private static let mess: [CGRect] = [
+        CGRect(x: 0.06, y: 0.05, width: 0.56, height: 0.8), CGRect(x: 0.44, y: 0.02, width: 0.4, height: 0.46),
+        CGRect(x: 0.18, y: 0.2, width: 0.62, height: 0.74), CGRect(x: 0.58, y: 0.3, width: 0.38, height: 0.66),
+        CGRect(x: 0.5, y: 0.48, width: 0.34, height: 0.5), CGRect(x: 0.02, y: 0.48, width: 0.38, height: 0.46),
+        CGRect(x: 0.3, y: 0.6, width: 0.4, height: 0.5), CGRect(x: -0.08, y: 0.1, width: 0.4, height: 0.5),
+        CGRect(x: 0.7, y: -0.04, width: 0.42, height: 0.4),
     ]
 
     private static func window(_ index: Int, name: String?) -> ManagedWindow {
         let app = apps[index % apps.count]
         return ManagedWindow(
-            id: WindowID(raw: UInt32(index + 1)), bundleID: app.0, appName: name ?? app.1, title: "",
+            id: WindowID(raw: UInt32(index + 1)), bundleID: app.0, appName: name ?? app.1,
+            title: name == nil ? app.2 : "\(app.2) with a very long title that cannot possibly fit in one line",
             frame: .zero)
     }
 
     static func make(
         seats count: Int, waiting: Int = 0, screen: ScreenInfo = builtIn, screens: [ScreenInfo]? = nil,
-        names: [String] = [], trusted: Bool = true
+        names: [String] = [], trusted: Bool = true, shape chosen: Int = 0, limit: MainLimit? = nil
     ) -> CanvasState {
         let windows = (0..<(count + waiting)).map { index in
             window(index, name: names.indices.contains(index) ? names[index] : nil)
@@ -52,7 +65,8 @@ enum PreviewStates {
         var map: ShapeMap?
         if count > 0, trusted {
             let shapes = ShapeCatalog.shapes(count: count, orientation: Orientation(area: area), preferred: nil)
-            let first = unit(shapes[0])
+            let current = min(chosen, shapes.count - 1)
+            let first = unit(shapes[current])
             let byID = Dictionary(uniqueKeysWithValues: seated.map { ($0.id, $0) })
             seats = zip(first.0.placements, first.1).enumerated().compactMap { index, pair in
                 byID[pair.0.window].map {
@@ -61,38 +75,58 @@ enum PreviewStates {
                 }
             }
             map = ShapeMap(
-                entries: shapes.map { MapEntry(shape: $0, seats: unit($0).1) }, current: 0, group: 1,
+                entries: shapes.map { shape in
+                    let planned = unit(shape)
+                    return MapEntry(shape: shape, seats: planned.1, windows: planned.0.placements.map(\.window))
+                }, current: current, group: 1,
                 groups: waiting > 0 ? 1 + (waiting + 2) / 3 : 1, windows: first.0.placements.map(\.window))
         }
+        let open =
+            trusted && count > 0
+            ? windows.enumerated().map { index, window in
+                OpenWindow(window: window, frame: mess[index % mess.count], isInUse: index == 0)
+            } : []
+        let hasWidth = map.map { $0.entries[$0.current].shape.hasMainWidth } ?? false
         return CanvasState(
             trusted: trusted, screens: screens ?? [screen], screen: trusted ? screen : nil, seats: seats,
             waiting: trusted ? Array(windows.dropFirst(count)) : [], map: map,
-            mainShare: map?.entries.first?.shape.hasMainWidth == true ? 0.69 : nil, gap: 4,
-            canPutBack: waiting > 0)
+            mainShare: hasWidth ? limit?.share ?? 0.69 : nil, gap: 4, canPutBack: waiting > 0, open: open,
+            mainLimit: limit)
     }
 }
 
 extension PreviewCatalog {
     static var now: [PreviewScene] {
-        let scene = { (id: String, state: CanvasState) in
-            PreviewScene(id, width: 1180, height: 740) {
-                NowPage(state: state, icons: PreviewIcons()).panelGlass().overlay(alignment: .topLeading) {
-                    TrafficLights()
-                }
+        let scene = { (id: String, state: CanvasState, ui: NowUI) in
+            PreviewScene(id, width: MainWindowShell.size.width, height: MainWindowShell.size.height) {
+                PreviewWindow(state: state, ui: ui)
             }
         }
+        let arranged = NowUI(mode: .arranged)
+        let three = PreviewStates.make(seats: 3, waiting: 3)
         return [
-            scene("now-reference", PreviewStates.make(seats: 3)),
-            scene("now-four-waiting", PreviewStates.make(seats: 4, waiting: 7)),
-            scene("now-one", PreviewStates.make(seats: 1)),
-            scene("now-empty", PreviewStates.make(seats: 0)),
-            scene("now-permission", PreviewStates.make(seats: 0, trusted: false)),
+            scene("now-as-it-is", three, NowUI()),
+            scene("now-peek", three, NowUI(peek: .plan)),
+            scene("now-arranged", three, arranged),
+            scene("now-shape-peek", three, NowUI(mode: .arranged, peek: .shape(2))),
+            scene("now-tools", three, NowUI(mode: .arranged, selected: three.seats.last?.id)),
+            scene(
+                "now-drag-held",
+                PreviewStates.make(seats: 3, waiting: 3, limit: MainLimit(share: 0.58, appName: "System Settings")),
+                NowUI(mode: .arranged, drag: NowUI.Drag(share: 0.58, held: true))),
+            scene("now-columns", PreviewStates.make(seats: 3, waiting: 3, shape: 1), arranged),
+            scene("now-mirrored", PreviewStates.make(seats: 3, waiting: 3, shape: 2), arranged),
+            scene("now-four-waiting", PreviewStates.make(seats: 4, waiting: 5), arranged),
+            scene("now-one", PreviewStates.make(seats: 1), arranged),
+            scene("now-gap", three, NowUI(mode: .arranged, showsGap: true)),
+            scene("now-empty", PreviewStates.make(seats: 0), NowUI()),
+            scene("now-permission", PreviewStates.make(seats: 0, trusted: false), NowUI()),
             scene(
                 "now-two-screens",
                 PreviewStates.make(
                     seats: 2, screen: PreviewStates.studio,
-                    screens: [PreviewStates.builtIn, PreviewStates.studio])),
-            scene("now-portrait", PreviewStates.make(seats: 4, screen: PreviewStates.upright)),
+                    screens: [PreviewStates.builtIn, PreviewStates.studio]), arranged),
+            scene("now-portrait", PreviewStates.make(seats: 4, screen: PreviewStates.upright), arranged),
             scene(
                 "now-long-names",
                 PreviewStates.make(
@@ -100,12 +134,29 @@ extension PreviewCatalog {
                     names: [
                         "Adobe Premiere Pro Beta Workspace", "Microsoft Remote Desktop Preview",
                         "JetBrains IntelliJ IDEA Ultimate Edition", "Android Studio Narwhal Feature Drop",
-                    ])),
-            PreviewScene("now-minimum", width: 980, height: 640) {
-                NowPage(state: PreviewStates.make(seats: 4, waiting: 5), icons: PreviewIcons()).panelGlass()
-                    .overlay(alignment: .topLeading) { TrafficLights() }
+                    ]), arranged),
+            PreviewScene("now-minimum", width: MainWindowShell.minimum.width, height: MainWindowShell.minimum.height) {
+                PreviewWindow(
+                    state: PreviewStates.make(
+                        seats: 4, waiting: 5, screens: [PreviewStates.builtIn, PreviewStates.studio]),
+                    ui: arranged)
             },
         ]
+    }
+}
+
+/// The page as the window shows it, with the window buttons drawn in.
+private struct PreviewWindow: View {
+    let state: CanvasState
+    let ui: NowUI
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        NowPage(state: state, icons: PreviewIcons.chosen(), ui: ui)
+            .background(Graphite.shell)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Graphite.rim))
+            .overlay(alignment: .topLeading) { TrafficLights() }
     }
 }
 

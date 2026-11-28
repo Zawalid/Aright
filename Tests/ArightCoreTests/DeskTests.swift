@@ -155,3 +155,21 @@ private func near(_ a: CGRect, _ b: CGRect) -> Bool {
     #expect(Desk.tiles(state, mode: .arranged).isEmpty)
     #expect(Desk.edge(state) == nil)
 }
+
+@MainActor @Test func theStripKeepsItsOrderWhenAShapeIsPicked() async throws {
+    let table = Table(Table.three())
+    let first = try await table.state()
+    let columns = try #require(first.map?.entries.first { $0.shape == .threeColumns })
+    await table.model.pick(columns)
+    let state = try await table.state()
+    let map = try #require(state.map)
+    let order = Desk.strip(state)
+    #expect(order.map { map.entries[$0].shape } == [.threeDefault, .threeColumns, .threeMirrored, .threeTop])
+    #expect(order.firstIndex(of: map.current) == 1)
+}
+
+@MainActor @Test func anEmptyDeskHasAnEmptyStrip() async throws {
+    let table = Table([], focused: nil)
+    let state = try await table.state()
+    #expect(Desk.strip(state).isEmpty)
+}

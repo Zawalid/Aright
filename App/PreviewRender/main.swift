@@ -6,6 +6,10 @@ setenv("ARIGHT_NO_GLASS", "1", 1)
 
 MainActor.assumeIsolated {
     let arguments = CommandLine.arguments
+    if arguments.dropFirst().first == "--hit-test" {
+        HitTest.run()
+        exit(0)
+    }
     guard arguments.count >= 2 else {
         print("usage: ArightPreviewRender <out dir> [scene ids]")
         exit(1)

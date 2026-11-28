@@ -35,8 +35,9 @@ public enum ShapeCatalog {
         case (3, .landscape): list = [.threeDefault, .threeColumns, .threeMirrored, .threeTop]
         default: list = [.fourDefault, .fourHalf, .fourTop, .fourGrid]
         }
+        // The list turns rather than reorders, so "again" walks on from the preferred shape.
         if let preferred, let index = list.firstIndex(of: preferred) {
-            list.insert(list.remove(at: index), at: 0)
+            list = Array(list[index...] + list[..<index])
         }
         return list
     }

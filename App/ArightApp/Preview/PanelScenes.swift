@@ -31,7 +31,8 @@ extension PreviewStates {
         while entries.count <= current { entries += base?.entries ?? [] }
         return ShapeMap(
             entries: entries, current: current, group: min(2, groups), groups: groups, windows: [],
-            apps: ["claude", "com.apple.finder", "com.google.Chrome", "com.apple.Terminal"].prefix(seats).map { $0 },
+            apps: ["com.anthropic.claudefordesktop", "com.apple.finder", "com.google.Chrome", "com.apple.Terminal"]
+                .prefix(seats).map { $0 },
             screen: builtIn.id)
     }
 }

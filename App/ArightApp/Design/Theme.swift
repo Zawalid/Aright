@@ -1,5 +1,30 @@
 import SwiftUI
 
+/// The main window: solid graphite surfaces, one marigold accent for what is chosen or in use. Other colour comes
+/// only from app icons.
+enum Graphite {
+    static let shell = Color(hex: 0x151619)
+    static let well = Color(hex: 0x0E0F12)
+    static let deck = Color(hex: 0x1C1E23)
+    static let raise = Color(hex: 0x25282F)
+    static let high = Color(hex: 0x323640)
+    static let line = Color.white.opacity(0.075)
+    static let rim = Color.white.opacity(0.13)
+    static let text = Color(hex: 0xF1F2F4)
+    static let soft = Color(hex: 0x9EA3AE)
+    static let faint = Color(hex: 0x646975)
+    static let mark = Color(hex: 0xFFC247)
+    static let ink = Color(hex: 0x1C1402)
+
+    static let headerHeight: CGFloat = 52
+    static let consoleHeight: CGFloat = 60
+
+    /// Windows take their seats with a short spring, one after another.
+    static func flight(_ order: Int, reduced: Bool) -> Animation? {
+        reduced ? nil : .spring(response: 0.48, dampingFraction: 0.86).delay(Double(order) * 0.034)
+    }
+}
+
 /// The smoked glass values from `docs/design/research.md`. Every surface takes its colors from here.
 enum Theme {
     static let lit = Color(hex: 0xF4F6F8)
@@ -19,20 +44,11 @@ enum Theme {
         static let window: CGFloat = 22
         static let tile: CGFloat = 14
         static let control: CGFloat = 10
-        static let seat: CGFloat = 10
         static let menuTile: CGFloat = 22
     }
 
-    static let seatInset: CGFloat = 3
-    static let inspectorWidth: CGFloat = 316
-
     /// Offscreen renders cannot draw a backdrop blur, native menus or system materials.
     static var offscreen: Bool { ProcessInfo.processInfo.environment["ARIGHT_NO_GLASS"] == "1" }
-
-    /// Stage and seats move in 180 ms.
-    static func motion(reduced: Bool) -> Animation? {
-        reduced ? nil : .easeOut(duration: 0.18)
-    }
 }
 
 extension Color {

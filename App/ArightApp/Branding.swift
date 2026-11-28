@@ -1,4 +1,5 @@
 import ArightCore
+import CoreGraphics
 
 /// Everything that names the app. The URL scheme is also declared in `project.yml`.
 enum Branding {
@@ -19,21 +20,31 @@ enum Branding {
         static let grantedTitle = "Ready"
         static let grantedBody = "Press \(Branding.arrangeShortcut) to arrange your windows."
         static let shortcutTaken = "A shortcut is already used by another app"
-        static let waitingBehind = "Waiting behind"
-        static let seats = "Seats"
-        static let thisShape = "This shape"
-        static let everyShape = "Every shape"
         static let mainWidth = "Main width"
         static let gap = "Gap between windows"
         static let makeMain = "Put in the big seat"
         static let inUse = "The window you are in"
+        static let inUseShort = "In use"
+        static let asItIs = "As it is"
+        static let waiting = "Waiting"
+        static let makeMainShort = "Make main"
+        static let likes = "Likes to be"
         static let emptyDesktop = "Open a window and it appears here."
         static let noScreen = "Reading your screen"
-        static let options = "Options for"
 
         static func shape(_ step: Int, of count: Int) -> String { "Shape \(step) of \(count)" }
         static func windows(_ group: Int, of groups: Int) -> String { "Windows \(group) of \(groups)" }
-        static func more(_ count: Int) -> String { "and \(count) more" }
+        static func openWindows(_ count: Int) -> String { count == 1 ? "1 window open" : "\(count) windows open" }
+        static func percent(_ share: CGFloat) -> String { "\(Int((share * 100).rounded()))%" }
+        static func points(_ value: CGFloat) -> String { "\(Int(value.rounded())) pt" }
+        static func cannotShrink(_ app: String) -> String { "\(app) cannot be narrower than this" }
+        static func bringIn(_ window: String) -> String { "Bring in \(window)" }
+        static func window(_ window: ManagedWindow) -> String {
+            window.title.isEmpty ? window.appName : "\(window.appName), \(window.title)"
+        }
+        static func tile(_ window: ManagedWindow, lead: Bool) -> String {
+            lead ? "\(Self.window(window)), \(inUseShort)" : Self.window(window)
+        }
     }
 
     static let arrangeKeys = ["⌃", "⌥", "A"]
@@ -69,11 +80,4 @@ extension AppPreference {
         }
     }
 
-    var note: String? {
-        switch self {
-        case .tall: "Likes tall"
-        case .small: "Likes small"
-        case .either, .ignore: nil
-        }
-    }
 }

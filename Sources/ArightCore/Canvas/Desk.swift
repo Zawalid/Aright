@@ -83,6 +83,18 @@ public enum Desk {
         }
     }
 
+    /// The map's entries in the order the shapes are listed, which does not change when one is picked.
+    public static func strip(_ state: CanvasState) -> [Int] {
+        guard let map = state.map, let area = state.screen?.usable else { return [] }
+        let orientation = Orientation(area: area)
+        let rank = { (index: Int) in
+            let entry = map.entries[index]
+            let list = ShapeCatalog.shapes(count: entry.choiceCount, orientation: orientation, preferred: nil)
+            return (-entry.choiceCount, list.firstIndex(of: entry.choice) ?? list.count, index)
+        }
+        return map.entries.indices.sorted { rank($0) < rank($1) }
+    }
+
     /// Where the line between the big seat and the others is. Nil when the shape has no width to set.
     public static func edge(_ state: CanvasState, mainShare: CGFloat? = nil) -> CGFloat? {
         guard state.mainShare != nil, let big = state.seats.first?.frame else { return nil }

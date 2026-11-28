@@ -22,6 +22,8 @@ final class MainWindow: NSObject, NSWindowDelegate {
     func show() {
         let window = self.window ?? makeWindow()
         self.window = window
+        // Each opening starts from the windows as they are.
+        if !window.isVisible { window.contentView = content() }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -52,27 +54,15 @@ final class MainWindow: NSObject, NSWindowDelegate {
     }
 
     private func makeWindow() -> NSWindow {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1180, height: 740),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-            backing: .buffered, defer: false)
-        window.title = Branding.name
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.isOpaque = false
-        window.backgroundColor = .clear
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.isReleasedWhenClosed = false
+        let window = MainWindowShell.make()
         window.delegate = self
-        let root = MainView(model: model, icons: icons, actions: actions())
-        let host = NSHostingView(rootView: root)
-        // The window decides its size; the page fills it.
-        host.sizingOptions = []
-        window.contentView = host
-        window.contentMinSize = NSSize(width: 980, height: 640)
         window.center()
         window.setFrameAutosaveName("ArightMain")
         return window
+    }
+
+    private func content() -> NSView {
+        MainWindowShell.host(MainView(model: model, icons: icons, actions: actions()))
     }
 
     private func actions() -> NowActions {
@@ -137,44 +127,11 @@ struct MainView: View {
     let icons: any IconProviding
     let actions: NowActions
 
-    @State private var wallpapers = Wallpapers()
-
     var body: some View {
-        NowPage(
-            state: model.state, icons: icons, wallpaper: wallpapers.image(for: model.state?.screen?.id),
-            actions: actions
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .panelGlass(radius: 0)
-        .ignoresSafeArea()
-        .environment(\.colorScheme, .dark)
-    }
-}
-
-/// The desktop pictures, when they can be read without asking for a permission.
-@MainActor
-final class Wallpapers {
-    private var cache: [URL: Image] = [:]
-
-    func image(for screen: ScreenID?) -> Image? {
-        let key = NSDeviceDescriptionKey("NSScreenNumber")
-        let match = NSScreen.screens.first {
-            ($0.deviceDescription[key] as? NSNumber)?.uint32Value == screen?.raw
-        }
-        guard let match, let url = NSWorkspace.shared.desktopImageURL(for: match), Self.isOpen(url) else {
-            return nil
-        }
-        if let known = cache[url] { return known }
-        guard let picture = NSImage(contentsOf: url) else { return nil }
-        let image = Image(nsImage: picture)
-        cache[url] = image
-        return image
-    }
-
-    /// Reading from these folders would make macOS ask, which a picture is not worth.
-    private static func isOpen(_ url: URL) -> Bool {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let guarded = ["Desktop", "Documents", "Downloads"].map { "\(home)/\($0)/" }
-        return !url.hasDirectoryPath && !guarded.contains { url.path.hasPrefix($0) }
+        NowPage(state: model.state, icons: icons, actions: actions)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Graphite.shell)
+            .ignoresSafeArea()
+            .environment(\.colorScheme, .dark)
     }
 }

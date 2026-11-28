@@ -1,3 +1,4 @@
+import ArightCore
 import SwiftUI
 
 struct PreviewScene {
@@ -50,7 +51,6 @@ private struct ComponentSheet: View {
                 Button("Disabled") {}.buttonStyle(TileButtonStyle()).disabled(true)
                 Keycaps(keys: ["⌃", "⌥", "⇧", "A"])
             }
-            Switcher(options: [(1, "Tall"), (2, "Small"), (3, "Either")], selection: 2) { _ in }.frame(width: 300)
             MarkSlider(
                 value: 0.69, range: 0.5...0.8, step: 0.01, label: "Main width",
                 describe: { "\(Int(($0 * 100).rounded()))%" }, commit: { _ in }
@@ -64,22 +64,23 @@ private struct ComponentSheet: View {
                 Miniature(seats: seats, size: CGSize(width: 52, height: 34))
             }
             HStack(alignment: .top, spacing: 10) {
-                SeatPane(
-                    name: "Claude", note: "The window you are in", icon: icons.icon(for: "claude"), lit: true
-                )
-                .frame(width: 220, height: 180)
-                SeatPane(
-                    name: "An application with a very long name", note: "Likes small",
-                    icon: icons.icon(for: "com.apple.finder"), selected: true
-                )
-                .frame(width: 160, height: 130)
-                SeatPane(name: "Chrome", note: "Likes tall", icon: icons.icon(for: "com.google.Chrome"))
-                    .frame(width: 110, height: 80)
-                SeatPane(name: "Terminal", icon: icons.icon(for: "com.apple.Terminal"))
-                    .frame(width: 60, height: 44)
+                tile("com.anthropic.claudefordesktop", "Claude", lead: true, icons).frame(width: 220, height: 180)
+                tile("com.apple.finder", "An application with a very long name", selected: true, icons)
+                    .frame(width: 160, height: 130)
+                tile("com.google.Chrome", "Chrome", icons).frame(width: 110, height: 80)
+                tile("com.apple.Terminal", "Terminal", icons).frame(width: 60, height: 44)
             }
         }
         .foregroundStyle(Theme.text)
         .font(.system(size: 13))
+    }
+
+    private func tile(
+        _ bundleID: String, _ name: String, lead: Bool = false, selected: Bool = false, _ icons: PreviewIcons
+    ) -> some View {
+        WindowTile(
+            window: ManagedWindow(
+                id: WindowID(raw: 1), bundleID: bundleID, appName: name, title: "Window title", frame: .zero),
+            icon: icons.icon(for: bundleID), tint: icons.tint(for: bundleID), lead: lead, selected: selected)
     }
 }

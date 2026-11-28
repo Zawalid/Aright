@@ -1,0 +1,61 @@
+import SwiftUI
+
+/// A marigold key standing on its own edge; it sinks when pressed.
+struct KeyButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+        let down = configuration.isPressed
+        configuration.label
+            .font(.system(size: 14, weight: .bold))
+            .foregroundStyle(Graphite.ink)
+            .lineLimit(1)
+            .padding(.leading, 18)
+            .padding(.trailing, 10)
+            .frame(height: 46)
+            .background(
+                shape.fill(
+                    LinearGradient(
+                        colors: [Color(hex: 0xFFCC62), Color(hex: 0xFAB431)], startPoint: .top, endPoint: .bottom))
+            )
+            .offset(y: down ? 2 : -2)
+            .background(shape.fill(Color(hex: 0x9A6A10)).offset(y: 2))
+            .opacity(enabled ? 1 : 0.4)
+            .fixedSize()
+            .contentShape(shape)
+    }
+}
+
+struct AccentButtonStyle: ButtonStyle {
+    var height: CGFloat = 32
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        configuration.label
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Graphite.ink)
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(height: height)
+            .background(shape.fill(Graphite.mark))
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .contentShape(shape)
+    }
+}
+
+struct SquareButtonStyle: ButtonStyle {
+    var on = false
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        configuration.label
+            .foregroundStyle(Graphite.text)
+            .frame(width: 44, height: 44)
+            .background(shape.fill(on ? Graphite.high : Graphite.deck))
+            .overlay(shape.strokeBorder(on ? Graphite.rim : Graphite.line))
+            .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.35)
+            .contentShape(shape)
+    }
+}

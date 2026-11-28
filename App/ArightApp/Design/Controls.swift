@@ -42,40 +42,6 @@ struct Keycaps: View {
     }
 }
 
-/// A segmented choice.
-struct Switcher<Value: Hashable>: View {
-    let options: [(Value, String)]
-    let selection: Value?
-    let choose: (Value) -> Void
-
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(options, id: \.0) { value, title in
-                let on = value == selection
-                Button {
-                    choose(value)
-                } label: {
-                    Text(title)
-                        .font(.system(size: 12, weight: on ? .semibold : .regular))
-                        .foregroundStyle(on ? Theme.text : Theme.soft)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, minHeight: 24)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Color.white.opacity(on ? 0.16 : 0))
-                        )
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(3)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.black.opacity(0.26)))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.line))
-    }
-}
-
 /// A marigold slider. The value is reported when the drag ends, so windows are not replanned on every point.
 struct MarkSlider: View {
     let value: CGFloat
@@ -101,7 +67,7 @@ struct MarkSlider: View {
                 let x = max(0, min(1, fraction)) * width
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.16)).frame(height: 4)
-                    Capsule().fill(Theme.mark).frame(width: x + 9, height: 4)
+                    Capsule().fill(Graphite.mark).frame(width: x + 9, height: 4)
                     Circle().fill(.white).frame(width: 18, height: 18).offset(x: x)
                         .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
                 }

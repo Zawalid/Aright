@@ -15,125 +15,101 @@ struct NowActions {
     var openPermission: () -> Void = {}
 }
 
-/// The real screen, what the key will do with it, and the ways to change that.
+/// What the page is showing, apart from the desktop itself.
+struct NowUI: Equatable {
+    /// Seats drawn as outlines before anything moves.
+    enum Peek: Equatable {
+        case plan
+        case shape(Int)
+    }
+
+    /// The main width while its grip is held.
+    struct Drag: Equatable {
+        var share: CGFloat
+        /// True when a window stops the width where it is.
+        var held: Bool
+    }
+
+    var mode = DeskMode.asItIs
+    var peek: Peek?
+    var selected: WindowID?
+    var drag: Drag?
+    var showsGap = false
+}
+
+/// The person's screen as it is, what a press does to it, and the ways to change that.
 struct NowPage: View {
     let state: CanvasState?
     let icons: any IconProviding
-    var wallpaper: Image?
-    var actions = NowActions()
+    let actions: NowActions
+
+    @State private var ui: NowUI
+    @State private var arranging = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(state: CanvasState?, icons: any IconProviding, actions: NowActions = NowActions(), ui: NowUI = NowUI()) {
+        self.state = state
+        self.icons = icons
+        self.actions = actions
+        _ui = State(initialValue: ui)
+    }
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 14) {
-                header
-                StageView(state: state, icons: icons, wallpaper: wallpaper, actions: actions)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if let state, state.trusted {
-                    waiting(state)
-                    if let map = state.map {
-                        Rectangle().fill(Theme.line).frame(height: 1)
-                        ShapeStrip(map: map, pick: actions.pick)
-                    }
-                }
-            }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 18)
-            if let state, state.trusted {
-                Rectangle().fill(Theme.line).frame(width: 1)
-                Inspector(state: state, icons: icons, actions: actions)
-                    .frame(width: Theme.inspectorWidth)
+        VStack(spacing: 0) {
+            NowHeader(state: state, icons: icons, actions: actions, ui: $ui)
+                .frame(height: Graphite.headerHeight)
+            DeskView(state: state, icons: icons, actions: actions, ui: $ui)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 16)
+            // With nothing to arrange there is nothing to say under the desk, which takes the room.
+            if let state, state.trusted, !state.seats.isEmpty {
+                NowConsole(state: state, actions: actions, ui: $ui, arrange: arrange)
+                    .frame(height: Graphite.consoleHeight)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+            } else {
+                Color.clear.frame(height: 16)
             }
         }
-        .padding(.top, 44)
+        .overlay(alignment: .bottomTrailing) {
+            if ui.showsGap, let state, !state.seats.isEmpty {
+                GapCard(gap: state.gap, commit: actions.setGap)
+                    .padding(.trailing, 128)
+                    .padding(.bottom, Graphite.consoleHeight + 18)
+            }
+        }
         .font(.system(size: 13))
-        .foregroundStyle(Theme.text)
-    }
-
-    private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            screenName
-            if let position = state?.map.map({ ($0.current + 1, $0.entries.count) }) {
-                Text(Branding.Copy.shape(position.0, of: position.1))
-                    .foregroundStyle(Theme.soft)
-                    .monospacedDigit()
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            if state?.trusted == true {
-                Button(Branding.Copy.putBack, systemImage: "arrow.uturn.backward", action: actions.putBack)
-                    .buttonStyle(TileButtonStyle())
-                    .disabled(state?.canPutBack != true)
-                    .fixedSize()
-                Button(action: actions.arrange) {
-                    HStack(spacing: 9) {
-                        Text(Branding.Copy.arrange)
-                        Keycaps(keys: Branding.arrangeKeys, onLit: true)
-                    }
-                }
-                .buttonStyle(TileButtonStyle(kind: .lit))
-                .disabled(state?.seats.isEmpty != false)
-                .fixedSize()
-            }
+        .foregroundStyle(Graphite.text)
+        .onExitCommand {
+            ui.selected = nil
+            ui.showsGap = false
         }
-        .frame(height: 32)
-    }
-
-    @ViewBuilder
-    private var screenName: some View {
-        let name = Text(state?.screen?.name ?? Branding.name)
-            .font(.system(size: 19, weight: .bold))
-            .lineLimit(1)
-        if let state, state.screens.count > 1 {
-            GlassMenu {
-                ForEach(state.screens, id: \.id.raw) { screen in
-                    Button(screen.name) { actions.chooseScreen(screen.id) }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    name
-                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Theme.soft)
-                }
+        .onChange(of: state) {
+            // The new picture replaces whatever was being previewed.
+            ui.drag = nil
+            if let selected = ui.selected, state?.seats.contains(where: { $0.id == selected }) != true {
+                ui.selected = nil
             }
-        } else {
-            name
         }
     }
 
-    /// Windows without a seat. Always one line, so the stage does not jump.
-    private func waiting(_ state: CanvasState) -> some View {
-        let shown = state.waiting.prefix(4)
-        return HStack(spacing: 10) {
-            if !state.waiting.isEmpty {
-                Text(Branding.Copy.waitingBehind).foregroundStyle(Theme.soft).fixedSize()
-                ForEach(shown, id: \.id.raw) { window in
-                    chip(window)
-                }
-                if state.waiting.count > shown.count {
-                    Text(Branding.Copy.more(state.waiting.count - shown.count))
-                        .foregroundStyle(Theme.soft).fixedSize()
-                }
-            }
-            Spacer(minLength: 0)
+    /// Shows the windows taking their seats, then moves the real ones.
+    private func arrange() {
+        guard !arranging else { return }
+        ui.peek = nil
+        ui.selected = nil
+        ui.showsGap = false
+        guard ui.mode == .asItIs, !reduceMotion else {
+            ui.mode = .arranged
+            actions.arrange()
+            return
         }
-        .frame(height: 32)
-    }
-
-    private func chip(_ window: ManagedWindow) -> some View {
-        HStack(spacing: 7) {
-            icons.icon(for: window.bundleID)?.resizable().frame(width: 20, height: 20)
-            Text(window.appName).lineLimit(1)
+        ui.mode = .arranged
+        arranging = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            actions.arrange()
+            arranging = false
         }
-        .padding(.leading, 6)
-        .padding(.trailing, 10)
-        .frame(height: 30)
-        .frame(maxWidth: 150)
-        .fixedSize(horizontal: true, vertical: false)
-        .tileSurface(radius: Theme.Radius.control)
-        .windowDrag(window.id) { actions.swap($0, window.id) }
-        .contextMenu { Button(Branding.Copy.makeMain) { actions.makeMain(window.id) } }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(window.appName)
-        .accessibilityAction(named: Branding.Copy.makeMain) { actions.makeMain(window.id) }
     }
 }

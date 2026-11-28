@@ -87,6 +87,16 @@ public final class CanvasModel {
         await restart()
     }
 
+    public func setWindowsPerScreen(_ count: Int) async {
+        store.windowsPerScreen = count
+        await restart()
+    }
+
+    /// The shapes changed elsewhere: start the cycle again and look.
+    public func shapesChanged() async {
+        await restart()
+    }
+
     public func setPreference(_ preference: AppPreference, of window: WindowID) async {
         let all = (state?.seats.map(\.window) ?? []) + (state?.waiting ?? [])
         guard let bundleID = all.first(where: { $0.id == window })?.bundleID else { return }
@@ -123,7 +133,7 @@ public final class CanvasModel {
         guard system.isTrusted else {
             return CanvasState(
                 trusted: false, screens: [], screen: nil, seats: [], waiting: [], map: nil, mainShare: nil, gap: gap,
-                canPutBack: false)
+                canPutBack: false, windowsPerScreen: store.windowsPerScreen)
         }
         let snapshot = await system.snapshot()
         if let chosen, !snapshot.screens.contains(where: { $0.id == chosen }) { self.chosen = nil }
@@ -134,7 +144,8 @@ public final class CanvasModel {
             let screen = snapshot.screens.first { $0.id == wanted } ?? snapshot.screens.first
             return CanvasState(
                 trusted: true, screens: snapshot.screens, screen: screen, seats: [], waiting: [], map: nil,
-                mainShare: nil, gap: gap, canPutBack: canPutBack)
+                mainShare: nil, gap: gap, canPutBack: canPutBack,
+                windowsPerScreen: store.windowsPerScreen)
         }
         let windows = Dictionary(uniqueKeysWithValues: preview.candidates.ordered.map { ($0.id, $0) })
         // Already in order: the window in use first.
@@ -156,7 +167,8 @@ public final class CanvasModel {
             waiting: preview.candidates.ordered.filter { !taken.contains($0.id) }, map: preview.map,
             mainShare: mainShare, gap: gap, canPutBack: canPutBack,
             open: open(snapshot, windows, area: area, inUse: preview.candidates.ordered.first?.id),
-            mainLimit: mainShare == nil ? nil : limit(seats, area: area, gap: gap))
+            mainLimit: mainShare == nil ? nil : limit(seats, area: area, gap: gap),
+            windowsPerScreen: store.windowsPerScreen)
     }
 
     private func open(

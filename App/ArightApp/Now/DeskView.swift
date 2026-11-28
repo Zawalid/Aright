@@ -347,18 +347,26 @@ private struct WindowTools: View {
     }
 }
 
-/// The gap between windows, above its button.
+/// What applies to every shape: how many windows a press seats, and the gap between them.
 struct GapCard: View {
-    let gap: CGFloat
-    let commit: (CGFloat) -> Void
+    let state: CanvasState
+    let actions: NowActions
 
     var body: some View {
-        MarkSlider(
-            value: gap, range: 0...24, step: 1, label: Branding.Copy.gap,
-            describe: { Branding.Copy.points($0) }, commit: commit
-        )
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Branding.Copy.windowsPerScreen)
+            Segments(
+                options: (3...6).map { ($0, "\($0)") }, selection: state.windowsPerScreen, widest: 40,
+                choose: actions.setWindowsPerScreen
+            )
+            .padding(.bottom, 6)
+            MarkSlider(
+                value: state.gap, range: 0...24, step: 1, label: Branding.Copy.gap,
+                describe: { Branding.Copy.points($0) }, commit: actions.setGap
+            )
+        }
         .padding(14)
-        .frame(width: 248)
+        .frame(width: 248, alignment: .leading)
         .modifier(Raised(radius: 10))
     }
 }

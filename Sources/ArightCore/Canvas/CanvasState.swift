@@ -58,11 +58,13 @@ public struct CanvasState: Equatable, Sendable {
     public let open: [OpenWindow]
     /// Nil when no window limits the main width.
     public let mainLimit: MainLimit?
+    /// How many windows a press seats, 3 to 6.
+    public let windowsPerScreen: Int
 
     public init(
         trusted: Bool, screens: [ScreenInfo], screen: ScreenInfo?, seats: [CanvasSeat], waiting: [ManagedWindow],
         map: ShapeMap?, mainShare: CGFloat?, gap: CGFloat, canPutBack: Bool, open: [OpenWindow] = [],
-        mainLimit: MainLimit? = nil
+        mainLimit: MainLimit? = nil, windowsPerScreen: Int = 4
     ) {
         self.trusted = trusted
         self.screens = screens
@@ -75,5 +77,6 @@ public struct CanvasState: Equatable, Sendable {
         self.canPutBack = canPutBack
         self.open = open
         self.mainLimit = mainLimit
+        self.windowsPerScreen = windowsPerScreen
     }
 }

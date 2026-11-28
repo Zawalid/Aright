@@ -13,6 +13,8 @@ struct NowActions {
     var arrange: () -> Void = {}
     var putBack: () -> Void = {}
     var openPermission: () -> Void = {}
+    var setWindowsPerScreen: (Int) -> Void = { _ in }
+    var duplicate: (MapEntry) -> Void = { _ in }
 }
 
 /// The person's screen as it is, what a press does to it, and the ways to change that.
@@ -59,7 +61,7 @@ struct NowPage: View {
         }
         .overlay(alignment: .bottomTrailing) {
             if ui.showsGap, let state, !state.seats.isEmpty {
-                GapCard(gap: state.gap, commit: actions.setGap)
+                GapCard(state: state, actions: actions)
                     .padding(.trailing, 140)
                     .padding(.bottom, Graphite.consoleHeight + 18)
             }

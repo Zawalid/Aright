@@ -73,6 +73,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
         actions.pick = { entry in Task { await model.pick(entry) } }
         actions.setMainShare = { share in Task { await model.setMainShare(share) } }
         actions.setGap = { gap in Task { await model.setGap(gap) } }
+        actions.setWindowsPerScreen = { count in Task { await model.setWindowsPerScreen(count) } }
         actions.setPreference = { preference, window in Task { await model.setPreference(preference, of: window) } }
         actions.chooseScreen = { screen in Task { await model.choose(screen: screen) } }
         actions.arrange = { [weak self] in

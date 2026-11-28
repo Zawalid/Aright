@@ -177,3 +177,27 @@ private func near(_ a: CGRect, _ b: CGRect) -> Bool {
     let state = try await table.state()
     #expect(Desk.strip(state).isEmpty)
 }
+
+@MainActor @Test func windowsPerScreenReseatsAndRestartsTheCycle() async throws {
+    let table = Table((1...6).map { raw(UInt32($0), "app\($0)") })
+    var state = try await table.state()
+    #expect(state.seats.count == 4 && state.windowsPerScreen == 4)
+    await table.model.setWindowsPerScreen(6)
+    state = try await table.state()
+    #expect(state.seats.count == 6 && state.waiting.isEmpty && state.windowsPerScreen == 6)
+    #expect(state.map?.current == 0)
+}
+
+@MainActor @Test func theStripShowsAWindowOfEntriesAroundTheCurrentOne() async throws {
+    let table = Table(Table.three())
+    let state = try await table.state()
+    #expect(Desk.strip(state, limit: 7) == Desk.strip(state))
+    let short = Desk.strip(state, limit: 2)
+    #expect(short == Array(Desk.strip(state).prefix(2)))
+    let map = try #require(state.map)
+    let last = try #require(map.entries.last)
+    await table.model.pick(last)
+    let picked = try await table.state()
+    let current = try #require(picked.map?.current)
+    #expect(Desk.strip(picked, limit: 2).contains(current))
+}

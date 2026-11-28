@@ -98,6 +98,13 @@ public enum Desk {
         return map.entries.indices.sorted { rank($0) < rank($1) }
     }
 
+    /// At most `limit` of the strip, keeping the current shape in sight.
+    public static func strip(_ state: CanvasState, limit: Int) -> [Int] {
+        let all = strip(state)
+        let place = state.map.flatMap { all.firstIndex(of: $0.current) } ?? 0
+        return Array(all[MapWindow.visible(count: all.count, current: place, limit: limit)])
+    }
+
     /// Where the line between the big seat and the others is. Nil when the shape has no width to set.
     public static func edge(_ state: CanvasState, mainShare: CGFloat? = nil) -> CGFloat? {
         guard state.mainShare != nil, let big = state.seats.first?.frame else { return nil }

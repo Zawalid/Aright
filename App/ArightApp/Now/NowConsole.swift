@@ -18,7 +18,7 @@ struct NowConsole: View {
                 HStack(spacing: 4) {
                     title(state, map)
                     Spacer(minLength: 0)
-                    square("square.split.2x1", label: Branding.Copy.gap, on: ui.showsGap) {
+                    square("slider.horizontal.3", label: Branding.Copy.spacing, on: ui.showsGap) {
                         ui.showsGap.toggle()
                         ui.selected = nil
                     }
@@ -53,7 +53,7 @@ struct NowConsole: View {
     }
 
     private func film(_ map: ShapeMap) -> some View {
-        let shown = Desk.strip(state)
+        let shown = Desk.strip(state, limit: 7)
         let selected = ui.mode == .arranged ? map.current : nil
         return HStack(spacing: 2) {
             ForEach(shown, id: \.self) { index in
@@ -78,6 +78,9 @@ struct NowConsole: View {
                     } else if ui.peek == .shape(index) {
                         ui.peek = nil
                     }
+                }
+                .contextMenu {
+                    Button(Branding.Copy.duplicateAsMine) { actions.duplicate(entry) }
                 }
                 .help(entry.title)
                 .accessibilityLabel(entry.title)

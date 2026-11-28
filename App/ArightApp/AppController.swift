@@ -35,7 +35,7 @@ final class AppController {
         if !system.isTrusted { permission.show() }
         let queued = waiting
         waiting = []
-        queued.forEach { perform($0) }
+        for route in queued { perform(route) }
     }
 
     func perform(_ route: Route) {

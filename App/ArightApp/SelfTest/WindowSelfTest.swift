@@ -37,7 +37,7 @@ enum WindowSelfTest {
         }
         windows[1].minSize = minimum
         windows[1].setContentSize(minimum)
-        defer { windows.forEach { $0.close() } }
+        defer { for window in windows { window.close() } }
         // Last ordered is frontmost: window 1 leads, window 2 follows it.
         for window in windows.reversed() { window.orderFrontRegardless() }
         NSApp.activate()

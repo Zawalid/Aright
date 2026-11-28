@@ -20,7 +20,7 @@ final class HotKeys {
     }
 
     func unregisterAll() {
-        refs.forEach { UnregisterEventHotKey($0) }
+        for ref in refs { UnregisterEventHotKey(ref) }
         refs = []
         Self.actions = [:]
     }

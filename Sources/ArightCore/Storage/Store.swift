@@ -1,0 +1,109 @@
+import CoreGraphics
+import Foundation
+
+/// What the person chose, and what Aright learned about their apps.
+public protocol ChoiceStore: AnyObject, Sendable {
+    /// The saved preference, else the starting guess.
+    func preference(for bundleID: String) -> AppPreference
+    /// Nil goes back to the guess.
+    func setPreference(_ value: AppPreference?, for bundleID: String)
+    var savedPreferences: [String: AppPreference] { get }
+    func preferredShape(count: Int, orientation: Orientation) -> ShapeID?
+    func setPreferredShape(_ shape: ShapeID, count: Int, orientation: Orientation)
+    func resetShapes()
+    func minimumSize(for bundleID: String) -> CGSize?
+    /// Keeps the larger of each dimension.
+    func learnMinimum(_ size: CGSize, for bundleID: String)
+    /// Points between windows, 0 to 24.
+    var gap: CGFloat { get set }
+    var animates: Bool { get set }
+}
+
+/// `UserDefaults` is thread safe; the lock makes each read-then-write one step.
+public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
+    private enum Key {
+        static let preferences = "preferences"
+        static let shapes = "shapes"
+        static let minimums = "minimums"
+        static let gap = "gap"
+        static let animates = "animates"
+    }
+
+    private let defaults: UserDefaults
+    private let lock = NSRecursiveLock()
+
+    public init(defaults: UserDefaults) {
+        self.defaults = defaults
+    }
+
+    public func preference(for bundleID: String) -> AppPreference {
+        savedPreferences[bundleID] ?? DefaultPreferences.guess(bundleID: bundleID)
+    }
+
+    public func setPreference(_ value: AppPreference?, for bundleID: String) {
+        lock.withLock {
+            var all = savedPreferences
+            all[bundleID] = value
+            write(all, Key.preferences)
+        }
+    }
+
+    public var savedPreferences: [String: AppPreference] {
+        lock.withLock { read(Key.preferences) ?? [:] }
+    }
+
+    public func preferredShape(count: Int, orientation: Orientation) -> ShapeID? {
+        lock.withLock { shapes[shapeKey(count, orientation)] }
+    }
+
+    public func setPreferredShape(_ shape: ShapeID, count: Int, orientation: Orientation) {
+        lock.withLock {
+            var all = shapes
+            all[shapeKey(count, orientation)] = shape
+            write(all, Key.shapes)
+        }
+    }
+
+    public func resetShapes() {
+        lock.withLock { defaults.removeObject(forKey: Key.shapes) }
+    }
+
+    public func minimumSize(for bundleID: String) -> CGSize? {
+        lock.withLock { minimums[bundleID] }
+    }
+
+    public func learnMinimum(_ size: CGSize, for bundleID: String) {
+        lock.withLock {
+            var all = minimums
+            let known = all[bundleID] ?? .zero
+            all[bundleID] = CGSize(width: max(known.width, size.width), height: max(known.height, size.height))
+            write(all, Key.minimums)
+        }
+    }
+
+    public var gap: CGFloat {
+        get { lock.withLock { min(max(read(Key.gap) ?? 4, 0), 24) } }
+        set { lock.withLock { write(min(max(newValue, 0), 24), Key.gap) } }
+    }
+
+    public var animates: Bool {
+        get { lock.withLock { read(Key.animates) ?? true } }
+        set { lock.withLock { write(newValue, Key.animates) } }
+    }
+
+    private var shapes: [String: ShapeID] { read(Key.shapes) ?? [:] }
+    private var minimums: [String: CGSize] { read(Key.minimums) ?? [:] }
+
+    private func shapeKey(_ count: Int, _ orientation: Orientation) -> String {
+        "\(count)-\(orientation.rawValue)"
+    }
+
+    private func read<Value: Decodable>(_ key: String) -> Value? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+    }
+
+    private func write<Value: Encodable>(_ value: Value, _ key: String) {
+        guard let data = try? JSONEncoder().encode(value) else { return }
+        defaults.set(data, forKey: key)
+    }
+}

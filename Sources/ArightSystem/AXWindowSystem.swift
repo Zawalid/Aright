@@ -2,7 +2,7 @@ import AppKit
 import ArightCore
 
 /// The real desktop, through Accessibility and the window server.
-public final class AXWindowSystem: @unchecked Sendable {
+public final class AXWindowSystem: WindowSystem, @unchecked Sendable {
     private let onlyProcess: pid_t?
     private let includeOwn: Bool
     private let lock = NSLock()
@@ -113,6 +113,13 @@ public final class AXWindowSystem: @unchecked Sendable {
             for await moved in group { result.merge(moved) { _, new in new } }
             return result
         }
+    }
+
+    public func raise(_ frontToBack: [WindowID], focus: WindowID?) async {
+        let front = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+        let inFront = focus.flatMap { handle(for: $0)?.pid } == front
+        let steps = Raising.steps(frontToBack: frontToBack, focus: focus, focusIsInFront: inFront)
+        await Self.offCooperativePool { Raising.perform(steps) { self.handle(for: $0) } }
     }
 
     /// Accessibility calls block while an app thinks, which must not tie up Swift's shared threads.

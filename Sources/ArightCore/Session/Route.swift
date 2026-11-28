@@ -21,6 +21,7 @@ public enum Messages {
         switch outcome {
         case .nothingToArrange: "Nothing to arrange"
         case .nothingToPutBack: "Nothing to put back"
+        case .doesNotFit: "These windows do not fit this shape"
         // The shape map says it better than words.
         case .arranged, .restored, .needsPermission: nil
         }

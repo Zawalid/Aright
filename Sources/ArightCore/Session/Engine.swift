@@ -34,6 +34,11 @@ public actor Engine {
         await inTurn { await self.performArrange(screen: screen) }
     }
 
+    /// Arranges with one of the person's shapes, starting a new cycle at it. Nothing moves when it cannot be shown.
+    public func arrange(screen: ScreenID? = nil, shape: UUID) async -> Outcome {
+        await inTurn { await self.performArrange(screen: screen, forcing: shape) }
+    }
+
     public func putBack() async -> Outcome {
         await inTurn { await self.performPutBack() }
     }
@@ -94,7 +99,7 @@ public actor Engine {
         var own: [UserShape]
     }
 
-    private func decide(_ snapshot: SystemSnapshot, screen: ScreenID?) -> Decision? {
+    private func decide(_ snapshot: SystemSnapshot, screen: ScreenID?, forcing: UUID? = nil) -> Decision? {
         let store = self.store
         guard
             let candidates = CandidateSelector.select(
@@ -104,10 +109,14 @@ public actor Engine {
         let ids = candidates.ordered.map(\.id)
         let area = candidates.screen.usable
         let orientation = Orientation(area: area)
-        let preferred = { (count: Int) in store.preferredShape(count: count, orientation: orientation) }
+        let preferred = { (count: Int) in
+            forcing.map { ShapeRef.user($0) } ?? store.preferredShape(count: count, orientation: orientation)
+        }
 
         let own = shapes.shapes
-        let custom = own.filter { $0.inCycle && $0.isOffered(windows: ids.count, orientation: orientation) }.map(\.id)
+        let custom = own.filter {
+            ($0.inCycle || $0.id == forcing) && $0.isOffered(windows: ids.count, orientation: orientation)
+        }.map(\.id)
 
         if let edit = pending, edit.screen == candidates.screen.id, edit.candidates == Set(ids), edit.focused == leader,
             var arrangement = Fitting.refit(
@@ -253,14 +262,20 @@ public actor Engine {
 
     // MARK: Doing
 
-    private func performArrange(screen: ScreenID?) async -> Outcome {
+    private func performArrange(screen: ScreenID?, forcing: UUID? = nil) async -> Outcome {
         guard system.isTrusted else { return .needsPermission }
         let snapshot = await system.snapshot()
         // A window already smaller than what was learned shows the learned size was wrong.
         for raw in snapshot.windows where !raw.isMinimized && !raw.isFullScreen && !raw.isOwn {
             store.relaxMinimum(to: raw.window.frame.size, for: raw.window.bundleID)
         }
-        guard var decision = decide(snapshot, screen: screen) else {
+        if forcing != nil { clearCycle() }
+        let decided = decide(snapshot, screen: screen, forcing: forcing)
+        if let forcing, decided.map({ $0.cycle.steps[$0.cycle.index].shape != .user(forcing) }) ?? true {
+            log("press: the shape asked for does not fit these windows")
+            return .doesNotFit
+        }
+        guard var decision = decided else {
             pending = nil
             log("press: nothing to arrange among \(snapshot.windows.count) windows")
             return .nothingToArrange

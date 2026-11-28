@@ -20,6 +20,7 @@ public enum Outcome: Equatable, Sendable {
     case needsPermission
     case restored
     case nothingToPutBack
+    case doesNotFit
 }
 
 /// An arrangement the person changed on the canvas, waiting to be applied.

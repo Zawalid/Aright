@@ -170,3 +170,29 @@ private func apart(_ frames: [CGRect]) -> Bool {
             .user(first.id), .user(second.id),
         ])
 }
+
+@Test func arrangingWithAShapeStartsTheCycleAtIt() async {
+    let mine = userShape([.inUse, .next], seats: halves, inCycle: false)
+    let room = Room([mine])
+    guard case .arranged(let map) = await room.engine.arrange(shape: mine.id) else {
+        Issue.record("not arranged")
+        return
+    }
+    #expect(map.entries[map.current].shape == .user(mine.id))
+    #expect(room.system.applyCalls.count == 1)
+    #expect(room.store.preferredShape(count: 3, orientation: .landscape) == nil)
+}
+
+@Test func aShapeThatCannotFitSaysSoAndMovesNothing() async {
+    let mine = userShape([.inUse, .next], seats: halves)
+    let room = Room([mine])
+    // Wider than the sizes learned, or the press would take the learned sizes for wrong.
+    room.system.change(1) { $0.window.frame.size.width = 700 }
+    room.system.change(2) { $0.window.frame.size.width = 700 }
+    room.store.learnMinimum(CGSize(width: 600, height: 0), for: "claude")
+    room.store.learnMinimum(CGSize(width: 600, height: 0), for: chrome)
+    #expect(await room.engine.arrange(shape: mine.id) == .doesNotFit)
+    #expect(await room.engine.arrange(shape: UUID()) == .doesNotFit)
+    #expect(room.system.applyCalls.isEmpty)
+    #expect(Messages.text(for: .doesNotFit) == "These windows do not fit this shape")
+}

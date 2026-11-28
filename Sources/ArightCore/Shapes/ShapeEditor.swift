@@ -26,7 +26,7 @@ public struct ShapeEditor: Equatable, Sendable {
         var rules: [SeatRule]
     }
 
-    public private(set) var shape: UserShape
+    public internal(set) var shape: UserShape
     public var selected: Int?
     private var past: [State] = []
     private var future: [State] = []

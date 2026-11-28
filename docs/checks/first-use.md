@@ -33,9 +33,6 @@ It uses only Aright's own windows, which share one app and behave well. It says 
 
 - [ ] The window opens from the menu panel and from aright://open, closes, and Aright keeps running
 - [ ] The Dock icon shows only while the window is open
-- [ ] Glass and text stay readable over a bright wallpaper
-- [ ] The wallpaper on the stage is yours, or the drawn one, with no permission prompt
-- [ ] Dragging and the seat menus on Now do what they say
 - [ ] Arrange from the window, from the panel and from the key gives the app you were in the big seat
 - [ ] The panel closes on Escape, a click elsewhere and a second click on the icon
 - [ ] The map appears on the arranged screen and never takes focus or clicks
@@ -44,3 +41,16 @@ It uses only Aright's own windows, which share one app and behave well. It says 
 
 All 11 checks passed. Slowest press 350 ms, above the 300 ms target; a press that meets a refusing window now waits
 80 ms to read sizes again.
+
+## Now page redesign, to check by hand (not verified)
+
+- [ ] Every header control and the Arrange key answer a click; the window drags from empty header space
+- [ ] "As it is" matches where the windows really are and which one is in front
+- [ ] Arrange from "As it is": tiles fly to their seats, then the real windows move
+- [ ] Hovering Arrange or a shape shows the outlines and clears when the pointer leaves
+- [ ] The grip sets the main width, stops at an app that cannot shrink, and says which
+- [ ] Clicking a side window opens its card; Make main and Tall, Small, Either work
+- [ ] Dragging one window or waiting icon onto another swaps them
+- [ ] The gap card opens, changes the gap and closes
+- [ ] Opening the window asks for no new permission
+- [ ] With Reduce Motion nothing flies

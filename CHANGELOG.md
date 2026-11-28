@@ -4,6 +4,7 @@
 
 ### Added
 - Arrange the open windows with one shortcut, press again for the next arrangement, and put everything back.
-- The Now page: see what the key will do, swap apps, pick a shape, set the main width and gap.
+- The Now page: your screen as it is, a preview of where a press puts each window, and the shapes, main width and gap
+  to change it.
 - A menu bar panel, a map of the shapes after each press, and the app icon.
 - `aright://` links, and a local log of each press.

@@ -97,6 +97,24 @@ public final class AXWindowSystem: @unchecked Sendable {
             previousFocused: await focused(desktop.previousProcess), pointerScreen: desktop.pointer)
     }
 
+    public func apply(_ frames: [WindowID: CGRect], animated: Bool) async -> [WindowID: CGRect] {
+        let reduced = await MainActor.run { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+        let jobs = frames.compactMap { window, target in
+            handle(for: window).map { Applier.Job(window: window, handle: $0, target: target) }
+        }
+        let began = Date()
+        return await withTaskGroup(of: [WindowID: CGRect].self) { group in
+            for app in Dictionary(grouping: jobs, by: \.handle.pid).values {
+                group.addTask {
+                    await Self.offCooperativePool { Applier.run(app, animated: animated && !reduced, began: began) }
+                }
+            }
+            var result: [WindowID: CGRect] = [:]
+            for await moved in group { result.merge(moved) { _, new in new } }
+            return result
+        }
+    }
+
     /// Accessibility calls block while an app thinks, which must not tie up Swift's shared threads.
     static func offCooperativePool<Value: Sendable>(_ work: @escaping @Sendable () -> Value) async -> Value {
         await withCheckedContinuation { continuation in

@@ -7,14 +7,19 @@ public actor Engine {
 
     private let system: any WindowSystem
     private let store: any ChoiceStore
+    /// Where each press is described. Never receives window titles.
+    private let log: @Sendable (String) -> Void
     private var cycle: CycleState?
     private var history = History()
     private var pending: PendingEdit?
     private var tail: Task<Void, Never>?
 
-    public init(system: any WindowSystem, store: any ChoiceStore) {
+    public init(
+        system: any WindowSystem, store: any ChoiceStore, log: @escaping @Sendable (String) -> Void = { _ in }
+    ) {
         self.system = system
         self.store = store
+        self.log = log
     }
 
     public func arrange(screen: ScreenID? = nil) async -> Outcome {
@@ -55,6 +60,8 @@ public actor Engine {
         var arrangement: Arrangement
         /// The pending edit this decision uses, if any.
         var edit: PendingEdit?
+        /// Whether this continues the last press, and if not, why.
+        var reason: String
     }
 
     private func decide(_ snapshot: SystemSnapshot, screen: ScreenID?) -> Decision? {
@@ -78,12 +85,15 @@ public actor Engine {
             let state = CycleState.start(
                 ordered: seated + arrangement.waiting, screen: candidates.screen.id, orientation: orientation,
                 preferred: { $0 == seated.count ? arrangement.shape : preferred($0) })
-            return Decision(candidates: candidates, cycle: state, arrangement: arrangement, edit: edit)
+            return Decision(
+                candidates: candidates, cycle: state, arrangement: arrangement, edit: edit, reason: "canvas edit")
         }
 
         let frames = Dictionary(uniqueKeysWithValues: candidates.ordered.map { ($0.id, $0.frame) })
         let state: CycleState
-        if let cycle, cycle.continues(screen: candidates.screen.id, focused: leader, frames: frames) {
+        let change =
+            cycle.map { $0.change(screen: candidates.screen.id, focused: leader, frames: frames) } ?? "first press"
+        if let cycle, change == nil {
             state = cycle.advanced()
         } else {
             state = CycleState.start(
@@ -91,7 +101,8 @@ public actor Engine {
         }
         let step = state.steps[state.index]
         return Decision(
-            candidates: candidates, cycle: state, arrangement: plan(step, candidates, state), edit: nil)
+            candidates: candidates, cycle: state, arrangement: plan(step, candidates, state), edit: nil,
+            reason: change.map { "fresh: \($0)" } ?? "again")
     }
 
     private func plan(_ step: CycleStep, _ candidates: Candidates, _ state: CycleState) -> Arrangement {
@@ -124,6 +135,7 @@ public actor Engine {
         let snapshot = await system.snapshot()
         guard let decision = decide(snapshot, screen: screen) else {
             pending = nil
+            log("press: nothing to arrange among \(snapshot.windows.count) windows")
             return .nothingToArrange
         }
         if let edit = decision.edit { savePreferences(edit, decision.candidates) }
@@ -164,7 +176,29 @@ public actor Engine {
         var state = decision.cycle
         state.applied = actual.filter { seated.contains($0.key) }
         cycle = state
+        describe(decision, arrangement, asked: targets, actual: actual, focused: snapshot.focused)
         return .arranged(step: state.index + 1, of: state.steps.count)
+    }
+
+    private func describe(
+        _ decision: Decision, _ arrangement: Arrangement, asked: [WindowID: CGRect], actual: [WindowID: CGRect],
+        focused: WindowID?
+    ) {
+        let state = decision.cycle
+        var lines = [
+            "press: \(decision.reason); step \(state.index + 1) of \(state.steps.count), shape \(arrangement.shape.rawValue); "
+                + "focused \(focused.map { String($0.raw) } ?? "none"), screen \(decision.candidates.screen.usable.short)"
+        ]
+        for window in decision.candidates.ordered {
+            guard let target = asked[window.id] else {
+                lines.append("  window \(window.id.raw) \(window.bundleID) waiting at \(window.frame.short)")
+                continue
+            }
+            lines.append(
+                "  window \(window.id.raw) \(window.bundleID) asked \(target.short) got \(actual[window.id]?.short ?? "nothing")"
+            )
+        }
+        log(lines.joined(separator: "\n"))
     }
 
     /// Records the move for put back, applies it, and notes where windows really ended.
@@ -225,8 +259,12 @@ public actor Engine {
         pending = nil
         guard
             let restoration = history.take(alive: Set(alive.map(\.window.id)), screens: snapshot.screens)
-        else { return .nothingToPutBack }
-        _ = await system.apply(restoration.frames, animated: store.animates)
+        else {
+            log("put back: nothing to put back")
+            return .nothingToPutBack
+        }
+        let actual = await system.apply(restoration.frames, animated: store.animates)
+        log("put back: \(actual.count) of \(restoration.frames.count) windows returned")
         await system.raise(restoration.order, focus: restoration.order.first)
         return .restored
     }

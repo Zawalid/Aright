@@ -16,7 +16,8 @@ final class AppController {
     private var waiting: [Route] = []
 
     init() {
-        engine = Engine(system: system, store: DefaultsStore(defaults: .standard))
+        let pressLog = PressLog()
+        engine = Engine(system: system, store: DefaultsStore(defaults: .standard)) { pressLog.write($0) }
     }
 
     func start() {

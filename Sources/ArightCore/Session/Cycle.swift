@@ -40,10 +40,25 @@ public struct CycleState: Equatable, Sendable {
 
     /// Whether the next press is "again": same screen, same focus, same windows, seated windows still in place.
     public func continues(screen: ScreenID, focused: WindowID, frames: [WindowID: CGRect]) -> Bool {
-        guard !applied.isEmpty, screen == self.screen, focused == self.focused, Set(frames.keys) == candidates else {
-            return false
+        change(screen: screen, focused: focused, frames: frames) == nil
+    }
+
+    /// Why the next press is not "again", in words for the log. Nil when it is.
+    func change(screen: ScreenID, focused: WindowID, frames: [WindowID: CGRect]) -> String? {
+        if applied.isEmpty { return "nothing was arranged" }
+        if screen != self.screen { return "another screen" }
+        if focused != self.focused { return "focus changed from \(self.focused.raw) to \(focused.raw)" }
+        let now = Set(frames.keys)
+        if now != candidates {
+            let list = { (set: Set<WindowID>) in set.map(\.raw).sorted().map(String.init).joined(separator: " ") }
+            return
+                "windows changed, new [\(list(now.subtracting(candidates)))], gone [\(list(candidates.subtracting(now)))]"
         }
-        return applied.allSatisfy { window, frame in frames[window]?.isClose(to: frame) == true }
+        for (window, left) in applied.sorted(by: { $0.key.raw < $1.key.raw }) {
+            guard let frame = frames[window], !frame.isClose(to: left) else { continue }
+            return "window \(window.raw) moved from \(frame.short) (left at \(left.short))"
+        }
+        return nil
     }
 
     public func advanced() -> CycleState {

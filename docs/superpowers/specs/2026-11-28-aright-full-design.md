@@ -35,20 +35,23 @@ looks like a settings form instead of the person's desktop.
 - **Automation:** a trigger and the steps it runs.
 - **The lit seat:** the one for the window in use.
 
-## 4. Look and motion (**agreed**: direction A, smoked glass)
+## 4. Look and motion (**agreed** 2026-11-28, replaces direction A, smoked glass)
 
-Values are in `docs/design/research.md` and the mockup, which is the reference for layout, spacing and copy.
+The reference is the built Now page (`App/ArightApp/Now/`, offscreen renders) and `docs/design/audit-1.md`, third to
+fifth pass. The mockup `design-v1.html` stays the reference for what each page contains, not for how it looks.
 
-- Dark only. Behind-window blur (`NSVisualEffectView`; system glass where it renders well on macOS 26). Settings offers
-  Smoked (default), Clear (less tint) and Solid. Reduce Transparency forces Solid. Offscreen renders use solid fills.
-- Lit near-white `#F4F6F8` with ink `#14161A` means the window in use or the main action. Marigold `#FFC53D` appears only
-  for drawing, cutting, selection and switches.
-- App window: 1180 x 740 points by default, minimum 980 x 640, centered segmented switcher in the title bar. On Now and
-  Shapes: stage in the middle, 316 point inspector on the right, shape strip below. The stage keeps the screen's aspect
-  ratio and shows the real wallpaper when it can be read without a permission, else a drawn one (my call).
-- Motion: windows glide about 120 ms; aim ghosts and stage seats animate about 180 ms; the lit fill travels to the new
-  big seat; a drawn stroke straightens on release. Reduce Motion turns these off.
-- Icon: three seats (lit tall one, marigold small one, grey one) on dark glass, drawn in code.
+- Dark only, solid neutral macOS surfaces (`Graphite` in `Theme.swift`). No glass inside the window, no gradients,
+  glows or boxes around groups of controls.
+- Marigold `#FFC247` for what is chosen or in use, drawing and cutting, and main actions. Other colour only from app
+  icons.
+- A window picture: neutral body, a title strip with the three buttons, large icon, app name and window title in the
+  middle; it drops the title, then the name, as it shrinks. Previews are dashed outlines over dimmed windows.
+- The main action is the marigold key. Toolbar buttons are bare symbols that highlight on hover.
+- App window: 1040 x 860 points by default, minimum 980 x 720. The desk keeps the screen's aspect ratio. No wallpaper
+  is read.
+- Motion: seats are taken with a short spring, one after another; Reduce Motion turns it off.
+- New pages reuse the shared tokens, buttons and window picture, so a later polish pass changes them all at once.
+- Menu panel, shape map and permission window take this look in the polish pass.
 - Every control works from the keyboard and has an accessibility label; drag actions have a button or menu equivalent
   (my call).
 
@@ -191,7 +194,7 @@ promised**: a spike decides whether it can be detected with public API; if not i
 **Apps.** Tall, Small, Either, Ignore, and the app's kind.
 
 **Settings.** Shortcuts (arrange, put back, draw, per layout and shape, recordable, conflicts reported), windows per
-screen, gap, hold time, glass, glide, shape map, open at login (`SMAppService`), Dock icon, permission, press log.
+screen, gap, hold time, glide, shape map, open at login (`SMAppService`), Dock icon, permission, press log.
 
 **Menu bar panel** (**agreed**): a glass column replacing the plain menu: Arrange (lit), current shape, layouts, Put back,
 Draw a shape, Open Aright, quit. Closes on Escape or outside click and does not steal the focused window's turn: Arrange

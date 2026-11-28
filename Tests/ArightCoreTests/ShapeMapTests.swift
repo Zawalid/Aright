@@ -19,7 +19,10 @@ private func map(_ outcome: Outcome) -> ShapeMap? {
     let (suite, _, engine) = desk()
     defer { withExtendedLifetime(suite) {} }
     let first = map(await engine.arrange())
-    #expect(first?.entries.map(\.shape) == [.threeDefault, .threeColumns, .threeMirrored, .threeTop])
+    #expect(
+        first?.entries.map(\.shape) == [
+            .builtIn(.threeDefault), .builtIn(.threeColumns), .builtIn(.threeMirrored), .builtIn(.threeTop),
+        ])
     #expect(first?.current == 0)
     #expect(first?.group == 1)
     #expect(first?.groups == 1)
@@ -56,7 +59,7 @@ private func map(_ outcome: Outcome) -> ShapeMap? {
     let system = FakeWindowSystem([raw(1, "a"), raw(2, "b"), raw(3, "c"), raw(4, "d")], focused: 1)
     for number: UInt32 in 2...4 { system.change(number) { $0.window.frame.size.height = 400 } }
     let first = map(await Engine(system: system, store: store).arrange())
-    #expect(first?.entries.map(\.shape) == [.threeDefault, .fourTop, .fourGrid])
+    #expect(first?.entries.map(\.shape) == [.builtIn(.threeDefault), .builtIn(.fourTop), .builtIn(.fourGrid)])
 }
 
 @Test func previewShowsWhatTheNextPressDoes() async {

@@ -33,7 +33,7 @@ struct NowConsole: View {
 
     private func title(_ state: CanvasState, _ map: ShapeMap) -> some View {
         let arranged = ui.mode == .arranged
-        let current = map.entries.indices.contains(map.current) ? map.entries[map.current].shape.title : ""
+        let current = map.entries.indices.contains(map.current) ? map.entries[map.current].title : ""
         let place = (Desk.strip(state).firstIndex(of: map.current) ?? 0) + 1
         var detail = Branding.Copy.openWindows(state.open.count)
         if arranged {
@@ -79,8 +79,8 @@ struct NowConsole: View {
                         ui.peek = nil
                     }
                 }
-                .help(entry.shape.title)
-                .accessibilityLabel(entry.shape.title)
+                .help(entry.title)
+                .accessibilityLabel(entry.title)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }

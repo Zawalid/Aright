@@ -54,3 +54,14 @@ public struct UserShape: Equatable, Sendable, Codable, Identifiable {
         isValid && orientation == self.orientation && windows >= rules.filter(\.needsAWindow).count
     }
 }
+
+/// Where the person's shapes come from.
+public protocol ShapeProviding: Sendable {
+    /// In the order they were made.
+    var shapes: [UserShape] { get }
+}
+
+public struct NoShapes: ShapeProviding {
+    public init() {}
+    public var shapes: [UserShape] { [] }
+}

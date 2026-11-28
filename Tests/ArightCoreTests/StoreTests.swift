@@ -20,8 +20,8 @@ import Testing
     let suite = Suite()
     let store = suite.store()
     #expect(store.preferredShape(count: 3, orientation: .landscape) == nil)
-    store.setPreferredShape(.threeTop, count: 3, orientation: .landscape)
-    #expect(store.preferredShape(count: 3, orientation: .landscape) == .threeTop)
+    store.setPreferredShape(.builtIn(.threeTop), count: 3, orientation: .landscape)
+    #expect(store.preferredShape(count: 3, orientation: .landscape) == .builtIn(.threeTop))
     #expect(store.preferredShape(count: 3, orientation: .portrait) == nil)
     #expect(store.preferredShape(count: 2, orientation: .landscape) == nil)
     store.resetShapes()
@@ -54,13 +54,13 @@ import Testing
     let suite = Suite()
     let first = suite.store()
     first.setPreference(.tall, for: "a")
-    first.setPreferredShape(.fourGrid, count: 4, orientation: .landscape)
+    first.setPreferredShape(.builtIn(.fourGrid), count: 4, orientation: .landscape)
     first.learnMinimum(CGSize(width: 10, height: 20), for: "a")
     first.gap = 0
     first.animates = false
     let second = suite.store()
     #expect(second.preference(for: "a") == .tall)
-    #expect(second.preferredShape(count: 4, orientation: .landscape) == .fourGrid)
+    #expect(second.preferredShape(count: 4, orientation: .landscape) == .builtIn(.fourGrid))
     #expect(second.minimumSize(for: "a") == CGSize(width: 10, height: 20))
     #expect(second.gap == 0)
     #expect(!second.animates)
@@ -87,4 +87,13 @@ import Testing
     #expect(store.windowsPerScreen == 3)
     store.windowsPerScreen = 9
     #expect(store.windowsPerScreen == 6)
+}
+
+@Test func stageOnePreferencesStillRead() throws {
+    let suite = Suite()
+    suite.defaults.set(try JSONEncoder().encode(["3-landscape": "threeTop"]), forKey: "shapes")
+    #expect(suite.store().preferredShape(count: 3, orientation: .landscape) == .builtIn(.threeTop))
+    let mine = UUID()
+    suite.store().setPreferredShape(.user(mine), count: 3, orientation: .landscape)
+    #expect(suite.store().preferredShape(count: 3, orientation: .landscape) == .user(mine))
 }

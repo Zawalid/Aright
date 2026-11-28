@@ -62,7 +62,7 @@ struct MenuPanelView: View {
             HStack(spacing: 14) {
                 Miniature(seats: entry.seats, size: CGSize(width: 108, height: 70))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.shape.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Text(entry.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     Text(Branding.Copy.shape(map.current + 1, of: map.entries.count))
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.soft)

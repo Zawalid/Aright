@@ -1,16 +1,21 @@
 import CoreGraphics
+import Foundation
 import Testing
 
 @testable import ArightCore
 
 private func start(_ count: UInt32, preferred: [Int: ShapeID] = [:]) -> CycleState {
     CycleState.start(
-        ordered: (1...count).map(id), screen: mainScreen.id, orientation: .landscape, preferred: { preferred[$0] })
+        ordered: (1...count).map(id), screen: mainScreen.id, orientation: .landscape,
+        preferred: { preferred[$0].map(ShapeRef.builtIn) })
 }
 
 @Test func threeWindowsGiveFourSteps() {
     let state = start(3)
-    #expect(state.steps.map(\.shape) == [.threeDefault, .threeColumns, .threeMirrored, .threeTop])
+    #expect(
+        state.steps.map(\.shape) == [
+            .builtIn(.threeDefault), .builtIn(.threeColumns), .builtIn(.threeMirrored), .builtIn(.threeTop),
+        ])
     #expect(state.steps.allSatisfy { $0.group == [id(1), id(2), id(3)] })
     #expect(state.index == 0)
     #expect(state.focused == id(1))
@@ -23,17 +28,17 @@ private func start(_ count: UInt32, preferred: [Int: ShapeID] = [:]) -> CycleSta
     for step in state.steps[4...] {
         #expect(step.group == [id(1), id(5), id(6)])
     }
-    #expect(state.steps[4].shape == .threeDefault)
+    #expect(state.steps[4].shape == .builtIn(.threeDefault))
 }
 
 @Test func oneWindowGivesTwoSteps() {
-    #expect(start(1).steps.map(\.shape) == [.oneFull, .oneCentered])
+    #expect(start(1).steps.map(\.shape) == [.builtIn(.oneFull), .builtIn(.oneCentered)])
 }
 
 @Test func preferredShapeLeadsEveryGroupOfThatCount() {
     let state = start(7, preferred: [4: .fourGrid])
-    #expect(state.steps[0].shape == .fourGrid)
-    #expect(state.steps[4].shape == .fourGrid)
+    #expect(state.steps[0].shape == .builtIn(.fourGrid))
+    #expect(state.steps[4].shape == .builtIn(.fourGrid))
     #expect(state.steps[4].group == [id(1), id(5), id(6), id(7)])
 }
 
@@ -79,4 +84,14 @@ private func continuing(
     #expect(state.steps.first?.group == (1...6).map(id))
     #expect(state.steps.last?.group == [id(1), id(7), id(8)])
     #expect(state.steps.count == 7)
+}
+
+@Test func aPersonsShapeAppearsOnceAfterTheFirstGroup() {
+    let mine = UUID()
+    let state = CycleState.start(
+        ordered: (1...6).map(id), screen: mainScreen.id, orientation: .landscape, custom: [mine],
+        preferred: { _ in nil })
+    #expect(state.steps.map(\.groupIndex) == [0, 0, 0, 0, nil, 1, 1, 1, 1])
+    #expect(state.steps[4].shape == .user(mine))
+    #expect(state.steps[4].group == (1...6).map(id))
 }

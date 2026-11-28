@@ -137,7 +137,8 @@ public final class CanvasModel {
                 mainShare: nil, gap: gap, canPutBack: canPutBack)
         }
         let windows = Dictionary(uniqueKeysWithValues: preview.candidates.ordered.map { ($0.id, $0) })
-        let placed = preview.arrangement.placements.sorted { $0.seat < $1.seat }
+        // Already in order: the window in use first.
+        let placed = preview.arrangement.placements
         let units =
             preview.map.entries.indices.contains(preview.map.current)
             ? preview.map.entries[preview.map.current].seats : []

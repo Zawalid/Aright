@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 
 @testable import ArightCore
@@ -128,7 +129,7 @@ private func near(_ a: CGRect, _ b: CGRect) -> Bool {
 @MainActor @Test func aMirroredShapeMeasuresFromTheRight() async throws {
     let table = Table(Table.three())
     let first = try await table.state()
-    let mirrored = try #require(first.map?.entries.first { $0.shape == .threeMirrored })
+    let mirrored = try #require(first.map?.entries.first { $0.shape == .builtIn(.threeMirrored) })
     await table.model.pick(mirrored)
     let state = try await table.state()
     let edge = try #require(Desk.edge(state))
@@ -141,7 +142,7 @@ private func near(_ a: CGRect, _ b: CGRect) -> Bool {
 @MainActor @Test func aShapeWithoutAMainWidthHasNoGrip() async throws {
     let table = Table(Table.three())
     let first = try await table.state()
-    let columns = try #require(first.map?.entries.first { $0.shape == .threeColumns })
+    let columns = try #require(first.map?.entries.first { $0.shape == .builtIn(.threeColumns) })
     await table.model.pick(columns)
     let state = try await table.state()
     #expect(Desk.edge(state) == nil)
@@ -159,12 +160,15 @@ private func near(_ a: CGRect, _ b: CGRect) -> Bool {
 @MainActor @Test func theStripKeepsItsOrderWhenAShapeIsPicked() async throws {
     let table = Table(Table.three())
     let first = try await table.state()
-    let columns = try #require(first.map?.entries.first { $0.shape == .threeColumns })
+    let columns = try #require(first.map?.entries.first { $0.shape == .builtIn(.threeColumns) })
     await table.model.pick(columns)
     let state = try await table.state()
     let map = try #require(state.map)
     let order = Desk.strip(state)
-    #expect(order.map { map.entries[$0].shape } == [.threeDefault, .threeColumns, .threeMirrored, .threeTop])
+    #expect(
+        order.map { map.entries[$0].shape } == [
+            .builtIn(.threeDefault), .builtIn(.threeColumns), .builtIn(.threeMirrored), .builtIn(.threeTop),
+        ])
     #expect(order.firstIndex(of: map.current) == 1)
 }
 

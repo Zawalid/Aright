@@ -14,7 +14,8 @@ public enum Fitting {
         var dropped: [WindowID] = []
         while true {
             var arrangement = Planner.arrange(request)
-            let fitted = fit(&arrangement, request: request, minimums: minimums)
+            let fitted = fit(
+                &arrangement, area: request.area, gap: request.gap, minimums: minimums, protecting: 0)
             // The focused window is never sent back, so with one window left whatever it gets is the answer.
             if fitted || request.seated.count <= 1 {
                 arrangement.waiting = dropped + candidatesBeyondSeats
@@ -30,19 +31,18 @@ public enum Fitting {
     }
 
     /// The same seats and windows, resized for the minimums. Nil when they cannot all fit.
+    /// `protecting` is the seat that is not narrowed past half the screen for others; a person's shape has none.
     public static func refit(
-        _ arrangement: Arrangement, area: CGRect, gap: CGFloat, minimums: [WindowID: CGSize]
+        _ arrangement: Arrangement, area: CGRect, gap: CGFloat, minimums: [WindowID: CGSize], protecting: Int? = 0
     ) -> Arrangement? {
         var result = arrangement
-        let request = PlanRequest(seated: [], preferences: [:], area: area, shape: arrangement.shape, gap: gap)
-        return fit(&result, request: request, minimums: minimums) ? result : nil
+        return fit(&result, area: area, gap: gap, minimums: minimums, protecting: protecting) ? result : nil
     }
 
     /// Adjusts the arrangement in place. False when the seats cannot all be given what they need.
     private static func fit(
-        _ arrangement: inout Arrangement, request: PlanRequest, minimums: [WindowID: CGSize]
+        _ arrangement: inout Arrangement, area: CGRect, gap: CGFloat, minimums: [WindowID: CGSize], protecting: Int?
     ) -> Bool {
-        let area = request.area
         let bySeat = Dictionary(
             uniqueKeysWithValues: arrangement.placements.map { ($0.seat, minimums[$0.window] ?? .zero) })
 
@@ -54,19 +54,21 @@ public enum Fitting {
         } else {
             var needs: [Int: CGSize] = [:]
             collectNeeds(
-                arrangement.tree, edges: Edges(), gap: request.gap, minimums: bySeat, into: &needs)
+                arrangement.tree, edges: Edges(), gap: gap, minimums: bySeat, into: &needs)
             let total = required(arrangement.tree, needs)
             guard total.width <= area.width + 0.001, total.height <= area.height + 0.001 else { return false }
             // A column widened for a refusing window may narrow the big seat, but not past half the screen.
-            if case .split(.horizontal, let parts) = arrangement.tree, parts.contains(where: { $0.node == .seat(0) }) {
-                let others = parts.filter { $0.node != .seat(0) }
+            if let protecting, case .split(.horizontal, let parts) = arrangement.tree,
+                parts.contains(where: { $0.node == .seat(protecting) })
+            {
+                let others = parts.filter { $0.node != .seat(protecting) }
                     .reduce(CGFloat(0)) { $0 + required($1.node, needs).width }
                 if others > area.width / 2 + 0.001 { return false }
             }
             arrangement.tree = distribute(arrangement.tree, in: area.size, needs: needs)
         }
 
-        let frames = arrangement.tree.frames(in: area, gap: request.gap)
+        let frames = arrangement.tree.frames(in: area, gap: gap)
         arrangement.placements = arrangement.placements.map { placement in
             var placement = placement
             placement.frame = frames[placement.seat] ?? placement.frame

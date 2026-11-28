@@ -89,8 +89,11 @@ public enum Desk {
         let orientation = Orientation(area: area)
         let rank = { (index: Int) in
             let entry = map.entries[index]
+            // The person's shapes follow the built in ones, in the order they were made.
+            if let made = entry.made { return (1, 0, made) }
             let list = ShapeCatalog.shapes(count: entry.choiceCount, orientation: orientation, preferred: nil)
-            return (-entry.choiceCount, list.firstIndex(of: entry.choice) ?? list.count, index)
+            let place = entry.choice.builtInID.flatMap(list.firstIndex(of:)) ?? list.count
+            return (0, -entry.choiceCount, place)
         }
         return map.entries.indices.sorted { rank($0) < rank($1) }
     }

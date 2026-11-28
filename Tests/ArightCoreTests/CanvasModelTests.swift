@@ -89,14 +89,14 @@ private struct Canvas {
     let canvas = Canvas()
     await canvas.model.refresh()
     _ = await canvas.model.arrange()
-    guard let top = canvas.model.state?.map?.entries.first(where: { $0.shape == .threeTop }) else {
+    guard let top = canvas.model.state?.map?.entries.first(where: { $0.shape == .builtIn(.threeTop) }) else {
         Issue.record("no top shape offered")
         return
     }
     await canvas.model.pick(top)
     #expect(canvas.model.state?.map?.current == 0)
-    #expect(canvas.model.state?.map?.entries.first?.shape == .threeTop)
-    #expect(canvas.store.preferredShape(count: 3, orientation: .landscape) == .threeTop)
+    #expect(canvas.model.state?.map?.entries.first?.shape == .builtIn(.threeTop))
+    #expect(canvas.store.preferredShape(count: 3, orientation: .landscape) == .builtIn(.threeTop))
     #expect(canvas.model.state?.mainShare == nil)
 }
 

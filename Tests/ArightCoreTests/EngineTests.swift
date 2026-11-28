@@ -203,7 +203,7 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
 
 @Test func pendingTiedSeats() async {
     let desk = Desk()
-    desk.store.setPreferredShape(.threeTop, count: 3, orientation: .landscape)
+    desk.store.setPreferredShape(.builtIn(.threeTop), count: 3, orientation: .landscape)
     await desk.engine.setPending(await desk.edit(swapping: 2, 3))
     _ = await desk.engine.arrange()
     #expect(desk.store.savedPreferences.isEmpty)
@@ -223,7 +223,7 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
 
 @Test func shapeChoiceLeads() async {
     let desk = Desk()
-    desk.store.setPreferredShape(.threeTop, count: 3, orientation: .landscape)
+    desk.store.setPreferredShape(.builtIn(.threeTop), count: 3, orientation: .landscape)
     _ = await desk.engine.arrange()
     #expect(desk.system.frame(1)?.width == 992)
 }

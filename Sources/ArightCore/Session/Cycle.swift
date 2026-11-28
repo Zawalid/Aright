@@ -1,13 +1,17 @@
 import CoreGraphics
+import Foundation
 
 public struct CycleStep: Equatable, Sendable {
-    /// The seated windows, the big seat first.
+    /// The windows the step may seat, the one in use first.
     public let group: [WindowID]
-    public let shape: ShapeID
+    public let shape: ShapeRef
+    /// Which group of waiting windows this belongs to. Nil for a person's shape, which fills from all of them.
+    public let groupIndex: Int?
 
-    public init(group: [WindowID], shape: ShapeID) {
+    public init(group: [WindowID], shape: ShapeRef, groupIndex: Int?) {
         self.group = group
         self.shape = shape
+        self.groupIndex = groupIndex
     }
 }
 
@@ -22,8 +26,8 @@ public struct CycleState: Equatable, Sendable {
     public var applied: [WindowID: CGRect]
 
     public static func start(
-        ordered: [WindowID], screen: ScreenID, orientation: Orientation, perScreen: Int = 4,
-        preferred: (Int) -> ShapeID?
+        ordered: [WindowID], screen: ScreenID, orientation: Orientation, perScreen: Int = 4, custom: [UUID] = [],
+        preferred: (Int) -> ShapeRef?
     ) -> CycleState {
         let leader = ordered.first ?? WindowID(raw: 0)
         let others = Array(ordered.dropFirst())
@@ -32,9 +36,21 @@ public struct CycleState: Equatable, Sendable {
             [leader] + others[$0..<min($0 + beside, others.count)]
         }
         if groups.isEmpty { groups = [[leader]] }
-        let steps = groups.flatMap { group in
-            ShapeCatalog.shapes(count: group.count, orientation: orientation, preferred: preferred(group.count))
-                .map { CycleStep(group: group, shape: $0) }
+        var steps: [CycleStep] = []
+        for (index, group) in groups.enumerated() {
+            let first = preferred(group.count)?.builtInID
+            steps += ShapeCatalog.shapes(count: group.count, orientation: orientation, preferred: first)
+                .map { CycleStep(group: group, shape: .builtIn($0), groupIndex: index) }
+            // The person's shapes follow the first group, once.
+            if index == 0 {
+                steps += custom.map { CycleStep(group: ordered, shape: .user($0), groupIndex: nil) }
+            }
+        }
+        // A picked shape of the person's starts the cycle.
+        if let picked = preferred(groups[0].count)?.userID,
+            let index = steps.firstIndex(where: { $0.shape == .user(picked) })
+        {
+            steps.insert(steps.remove(at: index), at: 0)
         }
         return CycleState(
             screen: screen, focused: leader, candidates: Set(ordered), steps: steps, index: 0, applied: [:])

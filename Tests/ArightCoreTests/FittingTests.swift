@@ -36,7 +36,7 @@ private func size(_ w: CGFloat, _ h: CGFloat) -> CGSize { CGSize(width: w, heigh
 
 @Test func bigStopsAtHalf() {
     let a = fit([claude, finder, browser], minimums: [browser.id: size(600, 0)])
-    #expect(a.shape == .twoDefault)
+    #expect(a.shape == .builtIn(.twoDefault))
     #expect(a.waiting == [browser.id])
     #expect(
         a.frames([claude, finder]) == [
@@ -60,7 +60,7 @@ private func size(_ w: CGFloat, _ h: CGFloat) -> CGSize { CGSize(width: w, heigh
 @Test func focusedNeverDropped() {
     let all = Dictionary(uniqueKeysWithValues: [claude, browser, finder].map { ($0.id, size(900, 900)) })
     let a = fit(minimums: all)
-    #expect(a.shape == .oneFull)
+    #expect(a.shape == .builtIn(.oneFull))
     #expect(a.placements.map(\.window) == [claude.id])
     #expect(a.waiting == [browser.id, finder.id])
 }
@@ -77,7 +77,7 @@ private func size(_ w: CGFloat, _ h: CGFloat) -> CGSize { CGSize(width: w, heigh
 
 @Test func smallerCountUsesThePreferredShape() {
     let a = fit([claude, finder, browser], minimums: [browser.id: size(600, 0)], preferred: .twoHalves)
-    #expect(a.shape == .twoHalves)
+    #expect(a.shape == .builtIn(.twoHalves))
 }
 
 @Test func tinyAreaAndGap() {

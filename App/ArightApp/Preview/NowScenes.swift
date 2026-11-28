@@ -77,7 +77,8 @@ enum PreviewStates {
             map = ShapeMap(
                 entries: shapes.map { shape in
                     let planned = unit(shape)
-                    return MapEntry(shape: shape, seats: planned.1, windows: planned.0.placements.map(\.window))
+                    return MapEntry(
+                        shape: .builtIn(shape), seats: planned.1, windows: planned.0.placements.map(\.window))
                 }, current: current, group: 1,
                 groups: waiting > 0 ? 1 + (waiting + 2) / 3 : 1, windows: first.0.placements.map(\.window))
         }

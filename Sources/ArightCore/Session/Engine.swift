@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// Arrange and put back, from a snapshot of the desktop to moved windows.
 public actor Engine {
@@ -11,6 +12,7 @@ public actor Engine {
 
     private let system: any WindowSystem
     private let store: any ChoiceStore
+    private let shapes: any ShapeProviding
     /// Where each press is described. Never receives window titles.
     private let log: @Sendable (String) -> Void
     private var cycle: CycleState?
@@ -19,8 +21,10 @@ public actor Engine {
     private var tail: Task<Void, Never>?
 
     public init(
-        system: any WindowSystem, store: any ChoiceStore, log: @escaping @Sendable (String) -> Void = { _ in }
+        system: any WindowSystem, store: any ChoiceStore, shapes: any ShapeProviding = NoShapes(),
+        log: @escaping @Sendable (String) -> Void = { _ in }
     ) {
+        self.shapes = shapes
         self.system = system
         self.store = store
         self.log = log
@@ -84,8 +88,10 @@ public actor Engine {
         var edit: PendingEdit?
         /// Whether this continues the last press, and if not, why.
         var reason: String
-        /// The steps whose arrangement differs from every earlier one.
+        /// The steps that fit and whose arrangement differs from every earlier one.
         var distinct: [Int]
+        /// The person's shapes as they were when this was decided.
+        var own: [UserShape]
     }
 
     private func decide(_ snapshot: SystemSnapshot, screen: ScreenID?) -> Decision? {
@@ -100,19 +106,29 @@ public actor Engine {
         let orientation = Orientation(area: area)
         let preferred = { (count: Int) in store.preferredShape(count: count, orientation: orientation) }
 
+        let own = shapes.shapes
+        let custom = own.filter { $0.inCycle && $0.isOffered(windows: ids.count, orientation: orientation) }.map(\.id)
+
         if let edit = pending, edit.screen == candidates.screen.id, edit.candidates == Set(ids), edit.focused == leader,
             var arrangement = Fitting.refit(
-                edit.arrangement, area: area, gap: store.gap, minimums: minimums(candidates))
+                edit.arrangement, area: area, gap: store.gap, minimums: minimums(candidates),
+                protecting: protected(edit.arrangement))
         {
             let seated = arrangement.placements.map(\.window)
             arrangement.waiting = ids.filter { !seated.contains($0) }
-            let state = CycleState.start(
-                ordered: seated + arrangement.waiting, screen: candidates.screen.id, orientation: orientation,
-                perScreen: max(store.windowsPerScreen, seated.count),
-                preferred: { $0 == seated.count ? arrangement.shape : preferred($0) })
+            let mine = arrangement.shape.userID
+            var state = CycleState.start(
+                ordered: mine == nil ? seated + arrangement.waiting : ids, screen: candidates.screen.id,
+                orientation: orientation,
+                perScreen: mine == nil ? max(store.windowsPerScreen, seated.count) : store.windowsPerScreen,
+                custom: custom,
+                preferred: { mine == nil && $0 == seated.count ? arrangement.shape : preferred($0) })
+            if mine != nil {
+                state.index = state.steps.firstIndex { $0.shape == arrangement.shape } ?? 0
+            }
             return Decision(
                 candidates: candidates, cycle: state, arrangement: arrangement, edit: edit, reason: "canvas edit",
-                distinct: distinctSteps(state, candidates))
+                distinct: distinctSteps(state, candidates, own), own: own)
         }
 
         let frames = Dictionary(uniqueKeysWithValues: candidates.ordered.map { ($0.id, $0.frame) })
@@ -124,46 +140,63 @@ public actor Engine {
         } else {
             state = CycleState.start(
                 ordered: ids, screen: candidates.screen.id, orientation: orientation,
-                perScreen: store.windowsPerScreen, preferred: preferred)
+                perScreen: store.windowsPerScreen, custom: custom, preferred: preferred)
         }
         // Shapes that come out the same, because windows would not fit them, are shown once.
-        let distinct = distinctSteps(state, candidates)
-        if change == nil {
-            state.index = distinct.first { $0 > state.index } ?? 0
-        }
+        let distinct = distinctSteps(state, candidates, own)
+        let next = change == nil ? distinct.first { $0 > state.index } : nil
+        guard let index = next ?? distinct.first,
+            let arrangement = plan(state.steps[index], candidates, state, own)
+        else { return nil }
+        state.index = index
         return Decision(
-            candidates: candidates, cycle: state, arrangement: plan(state.steps[state.index], candidates, state),
-            edit: nil, reason: change.map { "fresh: \($0)" } ?? "again", distinct: distinct)
+            candidates: candidates, cycle: state, arrangement: arrangement, edit: nil,
+            reason: change.map { "fresh: \($0)" } ?? "again", distinct: distinct, own: own)
+    }
+
+    /// A person's shape protects no seat; a built in one keeps its big seat at half the screen or more.
+    private func protected(_ arrangement: Arrangement) -> Int? {
+        arrangement.shape.userID == nil ? 0 : nil
     }
 
     /// The shapes available to the group of windows the decision seats, with `arrangement` as the current one.
     private func map(_ decision: Decision, showing arrangement: Arrangement) -> ShapeMap {
         let state = decision.cycle
         let area = decision.candidates.screen.usable
-        let group = state.steps[state.index].group
-        let own = decision.distinct.filter { state.steps[$0].group == group }
-        let current = own.firstIndex(of: state.index) ?? 0
-        var entries = own.map {
-            MapEntry(plan(state.steps[$0], decision.candidates, state), area: area, step: state.steps[$0])
+        // A person's shape is shown beside the first group.
+        let group = state.steps[state.index].groupIndex ?? 0
+        let shown = decision.distinct.filter {
+            state.steps[$0].groupIndex == group || state.steps[$0].groupIndex == nil || $0 == state.index
         }
-        if entries.indices.contains(current) {
-            entries[current] = MapEntry(arrangement, area: area, step: state.steps[state.index])
+        let current = shown.firstIndex(of: state.index) ?? 0
+        let firstCount = state.steps.first { $0.groupIndex == 0 }?.group.count ?? 1
+        let entry = { (index: Int, arrangement: Arrangement) in
+            let step = state.steps[index]
+            let made = decision.own.firstIndex { .user($0.id) == step.shape }
+            return MapEntry(
+                arrangement, area: area, step: step,
+                count: step.groupIndex == nil ? firstCount : step.group.count,
+                name: made.map { decision.own[$0].name }, made: made)
         }
-        var groups: [[WindowID]] = []
-        for step in state.steps where !groups.contains(step.group) { groups.append(step.group) }
-        let windows = arrangement.placements.sorted { $0.seat < $1.seat }.map(\.window)
+        let entries = shown.compactMap { index -> MapEntry? in
+            if index == state.index { return entry(index, arrangement) }
+            return plan(state.steps[index], decision.candidates, state, decision.own).map { entry(index, $0) }
+        }
+        let groups = Set(state.steps.compactMap(\.groupIndex)).count
+        let windows = arrangement.placements.map(\.window)
         let apps = windows.compactMap { id in decision.candidates.ordered.first { $0.id == id }?.bundleID }
         return ShapeMap(
-            entries: entries, current: current, group: (groups.firstIndex(of: group) ?? 0) + 1, groups: groups.count,
-            windows: windows, apps: apps, screen: decision.candidates.screen.id)
+            entries: entries, current: current, group: group + 1, groups: max(groups, 1), windows: windows, apps: apps,
+            screen: decision.candidates.screen.id)
     }
 
-    /// The steps whose arrangement differs from every earlier one.
-    private func distinctSteps(_ state: CycleState, _ candidates: Candidates) -> [Int] {
+    /// The steps that fit and whose arrangement differs from every earlier one.
+    private func distinctSteps(_ state: CycleState, _ candidates: Candidates, _ own: [UserShape]) -> [Int] {
         var shown: [[WindowID: CGRect]] = []
         var result: [Int] = []
         for (index, step) in state.steps.enumerated() {
-            let arrangement = frames(plan(step, candidates, state))
+            guard let planned = plan(step, candidates, state, own) else { continue }
+            let arrangement = frames(planned)
             if !shown.contains(arrangement) {
                 shown.append(arrangement)
                 result.append(index)
@@ -172,22 +205,44 @@ public actor Engine {
         return result
     }
 
-    private func plan(_ step: CycleStep, _ candidates: Candidates, _ state: CycleState) -> Arrangement {
+    /// Nil when a person's shape is gone or these windows cannot fit it.
+    private func plan(
+        _ step: CycleStep, _ candidates: Candidates, _ state: CycleState, _ own: [UserShape]
+    ) -> Arrangement? {
         let windows = Dictionary(uniqueKeysWithValues: candidates.ordered.map { ($0.id, $0) })
-        let seated = step.group.compactMap { windows[$0] }
-        // The rest in the order frozen at the first press.
-        var seen = Set(step.group)
-        let waiting = state.steps.flatMap(\.group).filter { seen.insert($0).inserted }
-        let orientation = Orientation(area: candidates.screen.usable)
-        let preferences = Dictionary(
-            uniqueKeysWithValues: seated.map { ($0.id, store.preference(for: $0.bundleID)) })
-        return Fitting.plan(
-            PlanRequest(
-                seated: seated, preferences: preferences, area: candidates.screen.usable, shape: step.shape,
-                gap: store.gap, mainShare: store.mainShare(count: seated.count)),
-            candidatesBeyondSeats: waiting, minimums: minimums(candidates),
-            preferredShape: { store.preferredShape(count: $0, orientation: orientation) },
-            mainShare: { self.store.mainShare(count: $0) })
+        let group = step.group.compactMap { windows[$0] }
+        let store = self.store
+        switch step.shape {
+        case .user(let id):
+            guard let shape = own.first(where: { $0.id == id }) else { return nil }
+            let filled = Filling.fill(
+                shape, windows: group, preference: { store.preference(for: $0) }, kind: AppKind.guess)
+            let tree = shape.partition.tree()
+            let frames = tree.frames(in: candidates.screen.usable, gap: store.gap)
+            let placements = filled.seats.compactMap { seat in
+                frames[seat.seat].map { Placement(window: seat.window, seat: seat.seat, frame: $0) }
+            }
+            guard !placements.isEmpty else { return nil }
+            return Fitting.refit(
+                Arrangement(shape: step.shape, tree: tree, placements: placements, waiting: filled.waiting),
+                area: candidates.screen.usable, gap: store.gap, minimums: minimums(candidates), protecting: nil)
+        case .builtIn(let shape):
+            // The rest in the order frozen at the first press.
+            var seen = Set(step.group)
+            let waiting = state.steps.filter { $0.groupIndex != nil }.flatMap(\.group).filter {
+                seen.insert($0).inserted
+            }
+            let orientation = Orientation(area: candidates.screen.usable)
+            let preferences = Dictionary(
+                uniqueKeysWithValues: group.map { ($0.id, store.preference(for: $0.bundleID)) })
+            return Fitting.plan(
+                PlanRequest(
+                    seated: group, preferences: preferences, area: candidates.screen.usable, shape: shape,
+                    gap: store.gap, mainShare: store.mainShare(count: group.count)),
+                candidatesBeyondSeats: waiting, minimums: minimums(candidates),
+                preferredShape: { store.preferredShape(count: $0, orientation: orientation)?.builtInID },
+                mainShare: { store.mainShare(count: $0) })
+        }
     }
 
     private func minimums(_ candidates: Candidates) -> [WindowID: CGSize] {
@@ -205,15 +260,18 @@ public actor Engine {
         for raw in snapshot.windows where !raw.isMinimized && !raw.isFullScreen && !raw.isOwn {
             store.relaxMinimum(to: raw.window.frame.size, for: raw.window.bundleID)
         }
-        guard let decision = decide(snapshot, screen: screen) else {
+        guard var decision = decide(snapshot, screen: screen) else {
             pending = nil
             log("press: nothing to arrange among \(snapshot.windows.count) windows")
             return .nothingToArrange
         }
-        if let edit = decision.edit { savePreferences(edit, decision.candidates) }
+        if let edit = decision.edit, edit.arrangement.shape.userID == nil {
+            savePreferences(edit, decision.candidates)
+        }
         pending = nil
 
         let candidates = decision.candidates
+        let own = decision.own
         let before = Dictionary(uniqueKeysWithValues: candidates.ordered.map { ($0.id, $0.frame) })
         let order = snapshot.windows.map(\.window.id).filter { before[$0] != nil }
 
@@ -222,13 +280,22 @@ public actor Engine {
         var actual = await move(targets, from: before, order: order)
 
         if await learnRefusals(targets, &actual, before: before, candidates) {
-            let step = decision.cycle.steps[decision.cycle.index]
             let kept =
                 decision.edit == nil
                 ? nil
                 : Fitting.refit(
-                    arrangement, area: candidates.screen.usable, gap: store.gap, minimums: minimums(candidates))
-            let replanned = kept ?? plan(step, candidates, decision.cycle)
+                    arrangement, area: candidates.screen.usable, gap: store.gap, minimums: minimums(candidates),
+                    protecting: protected(arrangement))
+            var replanned = kept ?? plan(decision.cycle.steps[decision.cycle.index], candidates, decision.cycle, own)
+            if replanned == nil {
+                // A person's shape these windows turn out not to fit: move on to the next one that does.
+                decision.distinct = distinctSteps(decision.cycle, candidates, own)
+                if let next = decision.distinct.first(where: { $0 > decision.cycle.index }) ?? decision.distinct.first {
+                    decision.cycle.index = next
+                    replanned = plan(decision.cycle.steps[next], candidates, decision.cycle, own)
+                }
+            }
+            guard let replanned else { return .nothingToArrange }
             var second = frames(replanned)
             // A window that lost its seat goes back to where this press found it.
             for window in targets.keys where second[window] == nil { second[window] = before[window] }
@@ -258,7 +325,8 @@ public actor Engine {
         focused: WindowID?
     ) {
         let groups = map.groups > 1 ? ", windows \(map.group) of \(map.groups)" : ""
-        let shape = map.entries.indices.contains(map.current) ? map.entries[map.current].shape.rawValue : "none"
+        // A person's shape is logged by its identifier; its name stays out of the log.
+        let shape = map.entries.indices.contains(map.current) ? map.entries[map.current].shape.name : "none"
         var lines = [
             "press: \(decision.reason); step \(map.current + 1) of \(map.entries.count)\(groups), shape \(shape); "
                 + "focused \(focused.map { String($0.raw) } ?? "none"), screen \(decision.candidates.screen.usable.short)"

@@ -15,7 +15,7 @@ struct MapView: View {
                     let on = index == map.current
                     VStack(spacing: 6) {
                         Miniature(seats: entry.seats, selected: on, size: CGSize(width: 96, height: 62))
-                        Text(entry.shape.title)
+                        Text(entry.title)
                             .font(.system(size: 11.5, weight: on ? .semibold : .regular))
                             .foregroundStyle(on ? Theme.text : Theme.soft)
                             .lineLimit(1)

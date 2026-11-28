@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 public enum Orientation: String, Codable, Sendable {
     case landscape, portrait
@@ -24,6 +25,51 @@ public enum ShapeID: String, Codable, Sendable, CaseIterable {
         default: false
         }
     }
+}
+
+/// A shape Aright makes by rules, or one the person made.
+public enum ShapeRef: Hashable, Sendable, Codable {
+    case builtIn(ShapeID)
+    case user(UUID)
+
+    private static let userPrefix = "user:"
+
+    /// Written as one string, so that choices saved before there were person's shapes still read.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let text = try container.decode(String.self)
+        if let shape = ShapeID(rawValue: text) {
+            self = .builtIn(shape)
+        } else if text.hasPrefix(Self.userPrefix), let id = UUID(uuidString: String(text.dropFirst(5))) {
+            self = .user(id)
+        } else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "No shape is called \(text).")
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(name)
+    }
+
+    public var name: String {
+        switch self {
+        case .builtIn(let shape): shape.rawValue
+        case .user(let id): Self.userPrefix + id.uuidString
+        }
+    }
+
+    public var builtInID: ShapeID? {
+        if case .builtIn(let shape) = self { return shape }
+        return nil
+    }
+
+    public var userID: UUID? {
+        if case .user(let id) = self { return id }
+        return nil
+    }
+
+    public var hasMainWidth: Bool { builtInID?.hasMainWidth ?? false }
 }
 
 public enum ShapeCatalog {

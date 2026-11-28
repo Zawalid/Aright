@@ -8,8 +8,8 @@ public protocol ChoiceStore: AnyObject, Sendable {
     /// Nil goes back to the guess.
     func setPreference(_ value: AppPreference?, for bundleID: String)
     var savedPreferences: [String: AppPreference] { get }
-    func preferredShape(count: Int, orientation: Orientation) -> ShapeID?
-    func setPreferredShape(_ shape: ShapeID, count: Int, orientation: Orientation)
+    func preferredShape(count: Int, orientation: Orientation) -> ShapeRef?
+    func setPreferredShape(_ shape: ShapeRef, count: Int, orientation: Orientation)
     func resetShapes()
     func minimumSize(for bundleID: String) -> CGSize?
     /// Keeps the larger of each dimension.
@@ -61,11 +61,11 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         lock.withLock { read(Key.preferences) ?? [:] }
     }
 
-    public func preferredShape(count: Int, orientation: Orientation) -> ShapeID? {
+    public func preferredShape(count: Int, orientation: Orientation) -> ShapeRef? {
         lock.withLock { shapes[shapeKey(count, orientation)] }
     }
 
-    public func setPreferredShape(_ shape: ShapeID, count: Int, orientation: Orientation) {
+    public func setPreferredShape(_ shape: ShapeRef, count: Int, orientation: Orientation) {
         lock.withLock {
             var all = shapes
             all[shapeKey(count, orientation)] = shape
@@ -133,7 +133,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
     }
 
     private var mainShares: [String: CGFloat] { read(Key.mainShares) ?? [:] }
-    private var shapes: [String: ShapeID] { read(Key.shapes) ?? [:] }
+    private var shapes: [String: ShapeRef] { read(Key.shapes) ?? [:] }
     private var minimums: [String: CGSize] { read(Key.minimums) ?? [:] }
 
     private func shapeKey(_ count: Int, _ orientation: Orientation) -> String {

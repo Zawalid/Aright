@@ -13,13 +13,13 @@ public struct Placement: Equatable, Sendable {
 }
 
 public struct Arrangement: Equatable, Sendable {
-    public var shape: ShapeID
+    public var shape: ShapeRef
     public var tree: LayoutNode
-    /// Ordered by seat; seat 0 is the big seat.
+    /// The window in use first. In built in shapes that is seat 0, the big seat.
     public var placements: [Placement]
     public var waiting: [WindowID]
 
-    public init(shape: ShapeID, tree: LayoutNode, placements: [Placement], waiting: [WindowID]) {
+    public init(shape: ShapeRef, tree: LayoutNode, placements: [Placement], waiting: [WindowID]) {
         self.shape = shape
         self.tree = tree
         self.placements = placements
@@ -145,7 +145,7 @@ public enum Planner {
         let placements = windows.enumerated().compactMap { seat, window in
             frames[seat].map { Placement(window: window.id, seat: seat, frame: $0) }
         }
-        return Arrangement(shape: shape, tree: tree, placements: placements, waiting: [])
+        return Arrangement(shape: .builtIn(shape), tree: tree, placements: placements, waiting: [])
     }
 
     /// Order and heights, top to bottom, for a column of windows given by their preferences in recency order.

@@ -140,7 +140,7 @@ func columnRules(preferences: [AppPreference], order: [Int], shares: [CGFloat]) 
 }
 
 @Test func shapeForAnotherCountFallsBack() {
-    #expect(arrange(.fourGrid, [claude, finder]).shape == .twoDefault)
+    #expect(arrange(.fourGrid, [claude, finder]).shape == .builtIn(.twoDefault))
 }
 
 @Test(arguments: [CGFloat(0), 24])

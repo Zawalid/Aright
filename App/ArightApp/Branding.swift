@@ -52,6 +52,11 @@ enum Branding {
     static let arrangeKeys = ["⌃", "⌥", "A"]
 }
 
+extension MapEntry {
+    /// The person's own name for a shape, or what Aright calls it.
+    var title: String { name ?? shape.builtInID?.title ?? "" }
+}
+
 extension ShapeID {
     var title: String {
         switch self {

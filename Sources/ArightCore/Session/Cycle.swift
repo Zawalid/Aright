@@ -60,10 +60,4 @@ public struct CycleState: Equatable, Sendable {
         }
         return nil
     }
-
-    public func advanced() -> CycleState {
-        var next = self
-        next.index = (index + 1) % max(steps.count, 1)
-        return next
-    }
 }

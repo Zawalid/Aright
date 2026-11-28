@@ -30,13 +30,6 @@ private func start(_ count: UInt32, preferred: [Int: ShapeID] = [:]) -> CycleSta
     #expect(start(1).steps.map(\.shape) == [.oneFull, .oneCentered])
 }
 
-@Test func advancingWrapsAround() {
-    var state = start(1).advanced()
-    #expect(state.index == 1)
-    state = state.advanced()
-    #expect(state.index == 0)
-}
-
 @Test func preferredShapeLeadsEveryGroupOfThatCount() {
     let state = start(7, preferred: [4: .fourGrid])
     #expect(state.steps[0].shape == .fourGrid)

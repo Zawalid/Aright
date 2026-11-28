@@ -62,6 +62,9 @@ public actor Engine {
         var edit: PendingEdit?
         /// Whether this continues the last press, and if not, why.
         var reason: String
+        /// Which of the different arrangements this is, starting at 1, and how many there are.
+        var position: Int
+        var count: Int
     }
 
     private func decide(_ snapshot: SystemSnapshot, screen: ScreenID?) -> Decision? {
@@ -85,24 +88,45 @@ public actor Engine {
             let state = CycleState.start(
                 ordered: seated + arrangement.waiting, screen: candidates.screen.id, orientation: orientation,
                 preferred: { $0 == seated.count ? arrangement.shape : preferred($0) })
+            let count = distinctSteps(state, candidates).count
             return Decision(
-                candidates: candidates, cycle: state, arrangement: arrangement, edit: edit, reason: "canvas edit")
+                candidates: candidates, cycle: state, arrangement: arrangement, edit: edit, reason: "canvas edit",
+                position: 1, count: count)
         }
 
         let frames = Dictionary(uniqueKeysWithValues: candidates.ordered.map { ($0.id, $0.frame) })
-        let state: CycleState
         let change =
             cycle.map { $0.change(screen: candidates.screen.id, focused: leader, frames: frames) } ?? "first press"
+        var state: CycleState
         if let cycle, change == nil {
-            state = cycle.advanced()
+            state = cycle
         } else {
             state = CycleState.start(
                 ordered: ids, screen: candidates.screen.id, orientation: orientation, preferred: preferred)
         }
-        let step = state.steps[state.index]
+        // Shapes that come out the same, because windows would not fit them, are shown once.
+        let distinct = distinctSteps(state, candidates)
+        if change == nil {
+            state.index = distinct.first { $0 > state.index } ?? 0
+        }
         return Decision(
-            candidates: candidates, cycle: state, arrangement: plan(step, candidates, state), edit: nil,
-            reason: change.map { "fresh: \($0)" } ?? "again")
+            candidates: candidates, cycle: state, arrangement: plan(state.steps[state.index], candidates, state),
+            edit: nil, reason: change.map { "fresh: \($0)" } ?? "again",
+            position: (distinct.firstIndex(of: state.index) ?? 0) + 1, count: distinct.count)
+    }
+
+    /// The steps whose arrangement differs from every earlier one.
+    private func distinctSteps(_ state: CycleState, _ candidates: Candidates) -> [Int] {
+        var shown: [[WindowID: CGRect]] = []
+        var result: [Int] = []
+        for (index, step) in state.steps.enumerated() {
+            let arrangement = frames(plan(step, candidates, state))
+            if !shown.contains(arrangement) {
+                shown.append(arrangement)
+                result.append(index)
+            }
+        }
+        return result
     }
 
     private func plan(_ step: CycleStep, _ candidates: Candidates, _ state: CycleState) -> Arrangement {
@@ -177,16 +201,15 @@ public actor Engine {
         state.applied = actual.filter { seated.contains($0.key) }
         cycle = state
         describe(decision, arrangement, asked: targets, actual: actual, focused: snapshot.focused)
-        return .arranged(step: state.index + 1, of: state.steps.count)
+        return .arranged(step: decision.position, of: decision.count)
     }
 
     private func describe(
         _ decision: Decision, _ arrangement: Arrangement, asked: [WindowID: CGRect], actual: [WindowID: CGRect],
         focused: WindowID?
     ) {
-        let state = decision.cycle
         var lines = [
-            "press: \(decision.reason); step \(state.index + 1) of \(state.steps.count), shape \(arrangement.shape.rawValue); "
+            "press: \(decision.reason); step \(decision.position) of \(decision.count), shape \(arrangement.shape.rawValue); "
                 + "focused \(focused.map { String($0.raw) } ?? "none"), screen \(decision.candidates.screen.usable.short)"
         ]
         for window in decision.candidates.ordered {

@@ -11,13 +11,19 @@ final class AppController {
     private let hotKeys = HotKeys()
     private let label = LabelPanel()
     private let permission = PermissionWindow()
+    private let model: CanvasModel
+    private lazy var mainWindow = MainWindow(
+        model: model, openPermission: { [weak self] in self?.permission.show() },
+        arranged: { [weak self] in self?.report($0) })
     private var started = false
     /// Links that arrived before the app finished starting.
     private var waiting: [Route] = []
 
     init() {
         let pressLog = PressLog()
-        engine = Engine(system: system, store: DefaultsStore(defaults: .standard)) { pressLog.write($0) }
+        let store = DefaultsStore(defaults: .standard)
+        engine = Engine(system: system, store: store) { pressLog.write($0) }
+        model = CanvasModel(engine: engine, system: system, store: store)
     }
 
     func start() {
@@ -45,13 +51,22 @@ final class AppController {
             return
         }
         if route == .open {
-            permission.show()
+            showWindow()
             return
         }
         Task {
             let outcome = route == .arrange ? await engine.arrange() : await engine.putBack()
-            if outcome == .needsPermission { permission.show() }
-            if let text = Messages.text(for: outcome) { label.show(text) }
+            report(outcome)
         }
+    }
+
+    func showWindow() {
+        mainWindow.show()
+    }
+
+    /// Says what happened.
+    private func report(_ outcome: Outcome) {
+        if outcome == .needsPermission { permission.show() }
+        if let text = Messages.text(for: outcome) { label.show(text) }
     }
 }

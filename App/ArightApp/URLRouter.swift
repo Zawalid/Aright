@@ -17,6 +17,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Self.controller?.start()
     }
 
+    /// A click on the Dock icon brings the window back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        Self.controller?.showWindow()
+        return false
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         for route in urls.compactMap({ Route(url: $0) }) {
             Self.controller?.perform(route)

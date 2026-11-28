@@ -23,6 +23,8 @@ and moves them there.
 
 Not in this plan: menu panel, shape map and permission window restyle.
 
+Superseded in look by the fourth pass in `docs/design/audit-1.md`: no icon tint, no "In use" badge, flat desk.
+
 ## Global constraints
 
 Those of the project CLAUDE.md. Window titles are shown, never stored or logged. Never launch the app without

@@ -10,12 +10,12 @@ struct NowConsole: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let item = CGSize(width: 76, height: 52)
+    private static let item = CGSize(width: 60, height: 42)
 
     var body: some View {
         if let map = state.map {
             ZStack {
-                HStack(spacing: 12) {
+                HStack(spacing: 4) {
                     title(state, map)
                     Spacer(minLength: 0)
                     square("square.split.2x1", label: Branding.Copy.gap, on: ui.showsGap) {
@@ -24,7 +24,7 @@ struct NowConsole: View {
                     }
                     square("arrow.uturn.backward", label: Branding.Copy.putBack, action: actions.putBack)
                         .disabled(!state.canPutBack)
-                    key
+                    key.padding(.leading, 10)
                 }
                 film(map)
             }
@@ -34,52 +34,32 @@ struct NowConsole: View {
     private func title(_ state: CanvasState, _ map: ShapeMap) -> some View {
         let arranged = ui.mode == .arranged
         let current = map.entries.indices.contains(map.current) ? map.entries[map.current].shape.title : ""
+        let place = (Desk.strip(state).firstIndex(of: map.current) ?? 0) + 1
+        var detail = Branding.Copy.openWindows(state.open.count)
+        if arranged {
+            detail = Branding.Copy.shape(place, of: map.entries.count)
+            if map.groups > 1 { detail += ", " + Branding.Copy.group(map.group, of: map.groups) }
+        }
         return VStack(alignment: .leading, spacing: 2) {
             Text(arranged ? current : Branding.Copy.asItIs)
-                .font(.system(size: 19, weight: .semibold))
-                .lineLimit(1)
-            HStack(spacing: 8) {
-                Text(
-                    arranged
-                        ? Branding.Copy.shape(
-                            (Desk.strip(state).firstIndex(of: map.current) ?? 0) + 1, of: map.entries.count)
-                        : Branding.Copy.openWindows(state.open.count)
-                )
+                .font(.system(size: 15, weight: .semibold))
+            Text(detail)
+                .font(.system(size: 12))
                 .foregroundStyle(Graphite.soft)
                 .monospacedDigit()
-                .lineLimit(1)
-                if arranged, map.groups > 1 { pips(map) }
-            }
         }
+        .lineLimit(1)
         .frame(width: 230, alignment: .leading)
-    }
-
-    /// Which group of windows is seated. Many groups are said in words.
-    @ViewBuilder
-    private func pips(_ map: ShapeMap) -> some View {
-        if map.groups <= 6 {
-            HStack(spacing: 4) {
-                ForEach(1...map.groups, id: \.self) { group in
-                    Capsule()
-                        .fill(group == map.group ? Graphite.text : Graphite.high)
-                        .frame(width: group == map.group ? 14 : 5, height: 5)
-                }
-            }
-            .accessibilityElement()
-            .accessibilityLabel(Branding.Copy.windows(map.group, of: map.groups))
-        } else {
-            Text(Branding.Copy.windows(map.group, of: map.groups)).foregroundStyle(Graphite.faint).monospacedDigit()
-        }
     }
 
     private func film(_ map: ShapeMap) -> some View {
         let shown = Desk.strip(state)
         let selected = ui.mode == .arranged ? map.current : nil
-        return HStack(spacing: 0) {
+        return HStack(spacing: 2) {
             ForEach(shown, id: \.self) { index in
                 let entry = map.entries[index]
                 let on = index == selected
-                let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
                 Button {
                     ui.peek = nil
                     ui.selected = nil
@@ -88,8 +68,7 @@ struct NowConsole: View {
                 } label: {
                     ShapeThumb(seats: entry.seats, on: on, hovered: ui.peek == .shape(index))
                         .frame(width: Self.item.width, height: Self.item.height)
-                        .background(shape.fill(on ? Graphite.raise : .clear))
-                        .overlay(shape.strokeBorder(on ? Graphite.mark : .clear, lineWidth: 1.5))
+                        .background(shape.fill(on ? Graphite.chosen : .clear))
                         .contentShape(shape)
                 }
                 .buttonStyle(.plain)
@@ -106,18 +85,15 @@ struct NowConsole: View {
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: selected)
-        .padding(4)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Graphite.well))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Graphite.line))
     }
 
     private func square(
         _ symbol: String, label: String, on: Bool = false, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .medium))
+            Image(systemName: symbol).font(.system(size: 15))
         }
-        .buttonStyle(SquareButtonStyle(on: on))
+        .buttonStyle(ToolButtonStyle(on: on))
         .help(label)
         .accessibilityLabel(label)
     }
@@ -161,18 +137,19 @@ private struct ShapeThumb: View {
     var body: some View {
         GeometryReader { proxy in
             ForEach(Array(seats.enumerated()), id: \.offset) { index, seat in
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
                     .fill(fill(index))
                     .padding(1)
                     .frame(width: seat.width * proxy.size.width, height: seat.height * proxy.size.height)
                     .offset(x: seat.minX * proxy.size.width, y: seat.minY * proxy.size.height)
             }
         }
-        .frame(width: 54, height: 34)
+        .frame(width: 44, height: 28)
     }
 
     private func fill(_ index: Int) -> Color {
-        if index == 0 { return on ? Graphite.mark : Color(hex: hovered ? 0xA4A9B5 : 0x7D8391) }
-        return Color(hex: hovered ? 0x525866 : 0x3D424D)
+        if index == 0, on { return Graphite.mark }
+        let strength = index == 0 ? 0.42 : 0.2
+        return Color.white.opacity(on || hovered ? strength + 0.12 : strength)
     }
 }

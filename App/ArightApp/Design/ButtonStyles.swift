@@ -44,18 +44,29 @@ struct AccentButtonStyle: ButtonStyle {
     }
 }
 
-struct SquareButtonStyle: ButtonStyle {
+/// A toolbar button: only its symbol until the pointer is on it.
+struct ToolButtonStyle: ButtonStyle {
     var on = false
-    @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        configuration.label
-            .foregroundStyle(Graphite.text)
-            .frame(width: 44, height: 44)
-            .background(shape.fill(on ? Graphite.high : Graphite.deck))
-            .overlay(shape.strokeBorder(on ? Graphite.rim : Graphite.line))
-            .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.35)
-            .contentShape(shape)
+        Face(configuration: configuration, on: on)
+    }
+
+    private struct Face: View {
+        let configuration: Configuration
+        let on: Bool
+        @Environment(\.isEnabled) private var enabled
+        @State private var hovered = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+            configuration.label
+                .foregroundStyle(on ? Graphite.text : Graphite.soft)
+                .frame(width: 32, height: 32)
+                .background(shape.fill(on ? Graphite.chosen : (hovered && enabled ? Graphite.hover : .clear)))
+                .opacity(enabled ? (configuration.isPressed ? 0.6 : 1) : 0.35)
+                .contentShape(shape)
+                .onHover { hovered = $0 }
+        }
     }
 }

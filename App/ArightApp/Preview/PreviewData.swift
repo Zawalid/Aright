@@ -1,4 +1,3 @@
-import ArightCore
 import SwiftUI
 
 /// Drawn stand-ins for app icons, so previews do not depend on what is installed.
@@ -14,15 +13,6 @@ struct PreviewIcons: IconProviding {
     /// The installed apps' own icons when asked for, to judge the real look on this Mac.
     static func chosen() -> any IconProviding {
         ProcessInfo.processInfo.environment["ARIGHT_REAL_ICONS"] == "1" ? SystemIcons() : PreviewIcons()
-    }
-
-    func tint(for bundleID: String) -> IconTint.Color {
-        let color = Self.known[bundleID]?.0 ?? 0x6B7280
-        return IconTint.dominant([
-            IconTint.Pixel(
-                red: Double((color >> 16) & 0xFF) / 255, green: Double((color >> 8) & 0xFF) / 255,
-                blue: Double(color & 0xFF) / 255, alpha: 1)
-        ])
     }
 
     func icon(for bundleID: String) -> Image? {

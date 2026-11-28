@@ -53,7 +53,7 @@ struct NowPage: View {
         .overlay(alignment: .bottomTrailing) {
             if ui.showsGap, let state, !state.seats.isEmpty {
                 GapCard(gap: state.gap, commit: actions.setGap)
-                    .padding(.trailing, 128)
+                    .padding(.trailing, 140)
                     .padding(.bottom, Graphite.consoleHeight + 18)
             }
         }

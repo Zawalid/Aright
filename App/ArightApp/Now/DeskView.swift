@@ -40,9 +40,9 @@ struct DeskView: View {
 
     private func desk(_ screen: ScreenInfo?, size: CGSize) -> some View {
         let area = usable(screen, in: size)
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return ZStack(alignment: .topLeading) {
-            DeskSurface()
+            Graphite.desk
                 .onTapGesture {
                     ui.selected = nil
                     ui.showsGap = false
@@ -78,16 +78,19 @@ struct DeskView: View {
 
     private func menuBar(height: CGFloat) -> some View {
         let inUse = state?.open.first(where: \.isInUse)?.window.appName
-        return HStack {
-            if let inUse, height >= 12 {
-                Text(inUse).font(.system(size: 10, weight: .semibold)).foregroundStyle(Graphite.soft).lineLimit(1)
+        return HStack(spacing: 12) {
+            if height >= 12 {
+                Image(systemName: "apple.logo").font(.system(size: 10))
+                if let inUse {
+                    Text(inUse).font(.system(size: 10, weight: .semibold)).lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
         }
+        .foregroundStyle(Graphite.soft)
         .padding(.horizontal, 12)
         .frame(height: max(height, 0))
-        .background(Color.white.opacity(0.035))
-        .overlay(alignment: .bottom) { Rectangle().fill(Graphite.line).frame(height: 1) }
+        .background(Graphite.menuBar)
         .accessibilityHidden(true)
     }
 
@@ -128,7 +131,7 @@ struct DeskView: View {
         let seated = ui.mode == .arranged && tile.seat != nil
         return WindowTile(
             window: tile.window, icon: icons.icon(for: tile.window.bundleID),
-            tint: icons.tint(for: tile.window.bundleID), lead: tile.isLead, selected: ui.selected == tile.id,
+            lead: tile.isLead, selected: ui.selected == tile.id,
             dimmed: dimmed
         )
         .frame(width: max(frame.width, 1), height: max(frame.height, 1))
@@ -152,12 +155,8 @@ struct DeskView: View {
             }
         }
         .frame(width: max(frame.width, 1), height: max(frame.height, 1))
-        .background(shape.fill(ghost.isLead ? Graphite.mark.opacity(0.1) : Color.white.opacity(0.04)))
-        .overlay(
-            shape.strokeBorder(
-                ghost.isLead ? Graphite.mark : Color.white.opacity(0.55),
-                style: StrokeStyle(lineWidth: ghost.isLead ? 2 : 1.5, dash: [6, 5]))
-        )
+        .background(shape.fill(ghost.isLead ? Graphite.mark.opacity(0.12) : Color.white.opacity(0.07)))
+        .overlay(shape.strokeBorder(ghost.isLead ? Graphite.mark : Color.white.opacity(0.32), lineWidth: 1.5))
         .offset(x: frame.minX, y: frame.minY)
         .zIndex(20)
         .allowsHitTesting(false)
@@ -171,9 +170,8 @@ struct DeskView: View {
         let x = area.minX + edge * area.width
         let share = state.seats.first?.frame.width ?? 0
         return Capsule()
-            .fill(held ? Graphite.mark : Color(hex: 0xC9CCD3))
-            .frame(width: 6, height: held ? 80 : 56)
-            .background(Capsule().fill(Graphite.well).padding(-3))
+            .fill(held ? Graphite.mark : Color.white.opacity(0.5))
+            .frame(width: 4, height: held ? 64 : 40)
             .frame(width: 22, height: 96)
             .contentShape(Rectangle())
             .position(x: x, y: area.midY)
@@ -272,6 +270,7 @@ struct DeskView: View {
         }
     }
 
+    /// Said straight on the desk; there is nothing else there to set it apart from.
     private func card(_ text: String, title: String? = nil, @ViewBuilder action: () -> some View) -> some View {
         VStack(spacing: 12) {
             if let title {
@@ -281,11 +280,10 @@ struct DeskView: View {
                 .foregroundStyle(Graphite.soft)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 360)
+                .frame(maxWidth: 340)
             action()
         }
         .padding(24)
-        .modifier(Raised(radius: 14))
     }
 }
 
@@ -361,7 +359,7 @@ private struct WindowTools: View {
                         .frame(height: 28)
                         .background(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(on ? Graphite.shell : .clear)
+                                .fill(on ? Graphite.chosen : .clear)
                         )
                         .contentShape(Rectangle())
                 }
@@ -372,7 +370,7 @@ private struct WindowTools: View {
         .lineLimit(1)
         .fixedSize()
         .padding(4)
-        .modifier(Raised(radius: 12))
+        .modifier(Raised(radius: 10))
         .zIndex(35)
     }
 }
@@ -389,7 +387,7 @@ struct GapCard: View {
         )
         .padding(14)
         .frame(width: 248)
-        .modifier(Raised(radius: 14))
+        .modifier(Raised(radius: 10))
     }
 }
 
@@ -400,7 +398,7 @@ struct Raised: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
-            .background(shape.fill(Graphite.high))
+            .background(shape.fill(Graphite.card))
             .overlay(shape.strokeBorder(Graphite.rim))
             .shadow(color: .black.opacity(0.45), radius: 16, y: 10)
     }
@@ -423,30 +421,8 @@ private struct MeasureLine: View {
                 .foregroundStyle(Graphite.ink)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Graphite.mark))
+                .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Graphite.mark))
                 .fixedSize()
         }
-    }
-}
-
-/// The empty desk: a deep surface with a faint grid of dots.
-private struct DeskSurface: View {
-    var body: some View {
-        ZStack {
-            Rectangle().fill(
-                RadialGradient(
-                    colors: [Color(hex: 0x1D2334), Color(hex: 0x12151F), Color(hex: 0x0D0F15)],
-                    center: .top, startRadius: 0, endRadius: 620))
-            Canvas { context, size in
-                var dots = Path()
-                for x in stride(from: CGFloat(24), to: size.width, by: 24) {
-                    for y in stride(from: CGFloat(24), to: size.height, by: 24) {
-                        dots.addEllipse(in: CGRect(x: x - 1, y: y - 1, width: 2, height: 2))
-                    }
-                }
-                context.fill(dots, with: .color(.white.opacity(0.055)))
-            }
-        }
-        .accessibilityHidden(true)
     }
 }

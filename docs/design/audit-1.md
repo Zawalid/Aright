@@ -57,3 +57,10 @@ The owner judged `now-v3` good but wanted much better layout and elements. Built
 - Waiting windows in the header; shapes, gap, put back and a marigold Arrange key under the desk.
 - Still in the old style: menu bar panel, shape map, permission window.
 
+## Fourth pass: less decoration, 2026-11-28
+
+The owner found the third pass good to use but generated in look, apart from the Arrange key. Removed: window tiles
+tinted from icons, centred name and title blocks, the "In use" badge, the blue gradient and dot grid, bordered boxes
+around the waiting icons, shape strip and tool buttons. Windows are now drawn as windows (title line, lights, icon) in
+neutral macOS dark; marigold marks only the window in use, the chosen shape and the key.
+

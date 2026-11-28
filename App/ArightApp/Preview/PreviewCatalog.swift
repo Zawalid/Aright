@@ -81,6 +81,6 @@ private struct ComponentSheet: View {
         WindowTile(
             window: ManagedWindow(
                 id: WindowID(raw: 1), bundleID: bundleID, appName: name, title: "Window title", frame: .zero),
-            icon: icons.icon(for: bundleID), tint: icons.tint(for: bundleID), lead: lead, selected: selected)
+            icon: icons.icon(for: bundleID), lead: lead, selected: selected)
     }
 }

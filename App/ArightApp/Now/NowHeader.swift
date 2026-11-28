@@ -71,7 +71,7 @@ struct NowHeader: View {
             Text(Branding.Copy.waiting)
                 .font(.system(size: 11))
                 .foregroundStyle(Graphite.soft)
-                .padding(.trailing, 6)
+                .padding(.trailing, 8)
             ForEach(shown, id: \.id.raw) { window in
                 waitingButton(window, in: state)
             }
@@ -89,10 +89,7 @@ struct NowHeader: View {
                 }
             }
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 4)
-        .frame(height: 32)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Graphite.well))
+        .frame(height: 28)
         .fixedSize()
     }
 
@@ -136,20 +133,19 @@ struct Segments<Value: Hashable>: View {
         HStack(spacing: 2) {
             ForEach(options, id: \.0) { value, title in
                 let on = value == selection
-                let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
                 Button {
                     choose(value)
                 } label: {
                     Text(title)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 12, weight: on ? .semibold : .regular))
                         .foregroundStyle(on ? Graphite.text : Graphite.soft)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: widest)
-                        .padding(.horizontal, 14)
-                        .frame(height: 28)
-                        .background(shape.fill(on ? Graphite.high : .clear))
-                        .overlay(shape.strokeBorder(on ? Graphite.rim : .clear))
+                        .padding(.horizontal, 12)
+                        .frame(height: 20)
+                        .background(shape.fill(on ? Color.white.opacity(0.17) : .clear))
                         .contentShape(shape)
                 }
                 .buttonStyle(.plain)
@@ -157,7 +153,7 @@ struct Segments<Value: Hashable>: View {
             }
         }
         .padding(2)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Graphite.well))
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Graphite.hover))
         .fixedSize()
     }
 }

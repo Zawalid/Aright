@@ -1,18 +1,20 @@
 import SwiftUI
 
-/// The main window: solid graphite surfaces, one marigold accent for what is chosen or in use. Other colour comes
-/// only from app icons.
+/// The main window: neutral macOS dark surfaces and one marigold accent for what is chosen or in use. Other colour
+/// comes only from app icons.
 enum Graphite {
-    static let shell = Color(hex: 0x151619)
-    static let well = Color(hex: 0x0E0F12)
-    static let deck = Color(hex: 0x1C1E23)
-    static let raise = Color(hex: 0x25282F)
-    static let high = Color(hex: 0x323640)
-    static let line = Color.white.opacity(0.075)
+    static let shell = Color(hex: 0x1E1E1F)
+    static let desk = Color(hex: 0x121213)
+    static let menuBar = Color(hex: 0x1A1A1B)
+    static let window = Color(hex: 0x29292B)
+    static let titleBar = Color(hex: 0x333335)
+    static let card = Color(hex: 0x303033)
+    static let hover = Color.white.opacity(0.07)
+    static let chosen = Color.white.opacity(0.12)
+    static let line = Color.white.opacity(0.08)
     static let rim = Color.white.opacity(0.13)
-    static let text = Color(hex: 0xF1F2F4)
-    static let soft = Color(hex: 0x9EA3AE)
-    static let faint = Color(hex: 0x646975)
+    static let text = Color(hex: 0xEDEDEE)
+    static let soft = Color(hex: 0x9C9CA1)
     static let mark = Color(hex: 0xFFC247)
     static let ink = Color(hex: 0x1C1402)
 

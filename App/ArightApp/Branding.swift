@@ -34,6 +34,7 @@ enum Branding {
 
         static func shape(_ step: Int, of count: Int) -> String { "Shape \(step) of \(count)" }
         static func windows(_ group: Int, of groups: Int) -> String { "Windows \(group) of \(groups)" }
+        static func group(_ group: Int, of groups: Int) -> String { "windows \(group) of \(groups)" }
         static func openWindows(_ count: Int) -> String { count == 1 ? "1 window open" : "\(count) windows open" }
         static func percent(_ share: CGFloat) -> String { "\(Int((share * 100).rounded()))%" }
         static func points(_ value: CGFloat) -> String { "\(Int(value.rounded())) pt" }

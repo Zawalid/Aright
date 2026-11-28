@@ -47,7 +47,36 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Aright
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+  # Debug only command line tool: draws every preview scene to PNGs. It compiles the app's sources without the entry
+  # point and never launches the app.
+  ArightPreviewRender:
+    type: tool
+    platform: macOS
+    sources:
+      - path: ArightApp
+        excludes:
+          - ArightApp.swift
+          - Info.plist
+      - PreviewRender
+    dependencies:
+      - package: Aright
+        product: ArightCore
+      - package: Aright
+        product: ArightSystem
+    settings:
+      base:
+        PRODUCT_NAME: ArightPreviewRender
+        PRODUCT_MODULE_NAME: ArightPreviewRender
+        PRODUCT_BUNDLE_IDENTIFIER: com.zawalid.aright.previewrender
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_HARDENED_RUNTIME: NO
 schemes:
+  ArightPreviewRender:
+    build:
+      targets:
+        ArightPreviewRender: all
+    run:
+      config: Debug
   Aright:
     build:
       targets:

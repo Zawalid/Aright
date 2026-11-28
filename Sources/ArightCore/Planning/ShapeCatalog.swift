@@ -1,0 +1,35 @@
+import CoreGraphics
+
+public enum Orientation: String, Codable, Sendable {
+    case landscape, portrait
+
+    public init(area: CGRect) {
+        self = area.height > area.width ? .portrait : .landscape
+    }
+}
+
+public enum ShapeID: String, Codable, Sendable, CaseIterable {
+    case oneFull, oneCentered
+    case twoDefault, twoHalves, twoMirrored
+    case threeDefault, threeColumns, threeMirrored, threeTop
+    case fourDefault, fourHalf, fourTop, fourGrid
+    case portraitTop, portraitBottom, portraitBands
+}
+
+public enum ShapeCatalog {
+    /// The shapes for a number of seated windows, in the order "press again" offers them. The first is the default.
+    public static func shapes(count: Int, orientation: Orientation, preferred: ShapeID?) -> [ShapeID] {
+        var list: [ShapeID]
+        switch (count, orientation) {
+        case (...1, _): list = [.oneFull, .oneCentered]
+        case (_, .portrait): list = [.portraitTop, .portraitBottom, .portraitBands]
+        case (2, .landscape): list = [.twoDefault, .twoHalves, .twoMirrored]
+        case (3, .landscape): list = [.threeDefault, .threeColumns, .threeMirrored, .threeTop]
+        default: list = [.fourDefault, .fourHalf, .fourTop, .fourGrid]
+        }
+        if let preferred, let index = list.firstIndex(of: preferred) {
+            list.insert(list.remove(at: index), at: 0)
+        }
+        return list
+    }
+}

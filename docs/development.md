@@ -24,3 +24,7 @@ purpose, from an ordinary desktop:
 - `App/ArightApp`: the app. `Design/` holds the look; every surface uses it.
 
 Design: `docs/superpowers/specs/`. Plans: `docs/superpowers/plans/`. Look: `docs/design/`.
+
+## Try a change
+
+`scripts/relaunch.sh` rebuilds, quits the running copy and opens the new one with its window.

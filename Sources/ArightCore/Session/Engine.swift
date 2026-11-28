@@ -141,9 +141,10 @@ public actor Engine {
         return Fitting.plan(
             PlanRequest(
                 seated: seated, preferences: preferences, area: candidates.screen.usable, shape: step.shape,
-                gap: store.gap),
+                gap: store.gap, mainShare: store.mainShare(count: seated.count)),
             candidatesBeyondSeats: waiting, minimums: minimums(candidates),
-            preferredShape: { store.preferredShape(count: $0, orientation: orientation) })
+            preferredShape: { store.preferredShape(count: $0, orientation: orientation) },
+            mainShare: { self.store.mainShare(count: $0) })
     }
 
     private func minimums(_ candidates: Candidates) -> [WindowID: CGSize] {

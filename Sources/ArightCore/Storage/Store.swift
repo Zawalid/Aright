@@ -17,6 +17,9 @@ public protocol ChoiceStore: AnyObject, Sendable {
     /// Points between windows, 0 to 24.
     var gap: CGFloat { get set }
     var animates: Bool { get set }
+    /// The big seat's share of the width for a number of seated windows, 0.5 to 0.8.
+    func mainShare(count: Int) -> CGFloat
+    func setMainShare(_ share: CGFloat, count: Int)
 }
 
 /// `UserDefaults` is thread safe; the lock makes each read-then-write one step.
@@ -27,6 +30,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         static let minimums = "minimums"
         static let gap = "gap"
         static let animates = "animates"
+        static let mainShares = "mainShares"
     }
 
     private let defaults: UserDefaults
@@ -91,6 +95,23 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         set { lock.withLock { write(newValue, Key.animates) } }
     }
 
+    public func mainShare(count: Int) -> CGFloat {
+        lock.withLock { clamped(mainShares["\(count)"] ?? Planner.defaultMainShare) }
+    }
+
+    public func setMainShare(_ share: CGFloat, count: Int) {
+        lock.withLock {
+            var all = mainShares
+            all["\(count)"] = clamped(share)
+            write(all, Key.mainShares)
+        }
+    }
+
+    private func clamped(_ share: CGFloat) -> CGFloat {
+        min(max(share, 0.5), 0.8)
+    }
+
+    private var mainShares: [String: CGFloat] { read(Key.mainShares) ?? [:] }
     private var shapes: [String: ShapeID] { read(Key.shapes) ?? [:] }
     private var minimums: [String: CGSize] { read(Key.minimums) ?? [:] }
 

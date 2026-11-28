@@ -34,21 +34,25 @@ public struct PlanRequest: Sendable {
     public var area: CGRect
     public var shape: ShapeID
     public var gap: CGFloat
+    /// The big seat's share of the width, for the shapes that have a main column.
+    public var mainShare: CGFloat
 
     public init(
-        seated: [ManagedWindow], preferences: [WindowID: AppPreference], area: CGRect, shape: ShapeID, gap: CGFloat
+        seated: [ManagedWindow], preferences: [WindowID: AppPreference], area: CGRect, shape: ShapeID, gap: CGFloat,
+        mainShare: CGFloat = Planner.defaultMainShare
     ) {
         self.seated = seated
         self.preferences = preferences
         self.area = area
         self.shape = shape
         self.gap = gap
+        self.mainShare = mainShare
     }
 }
 
 /// Fixed rules from windows and a shape to frames. The same input always gives the same output.
 public enum Planner {
-    static let bigShare: CGFloat = 0.69
+    public static let defaultMainShare: CGFloat = 0.69
     /// Portrait "others" go side by side unless each would be narrower than this.
     static let narrowest: CGFloat = 480
 
@@ -95,9 +99,9 @@ public enum Planner {
         case .oneCentered:
             tree = .inset(widthFraction: 0.8, heightFraction: 0.9, 0)
         case .twoDefault, .threeDefault, .fourDefault:
-            tree = pair(.horizontal, bigShare, big, preferenceColumn())
+            tree = pair(.horizontal, request.mainShare, big, preferenceColumn())
         case .twoMirrored, .threeMirrored:
-            tree = pair(.horizontal, 1 - bigShare, preferenceColumn(), big)
+            tree = pair(.horizontal, 1 - request.mainShare, preferenceColumn(), big)
         case .twoHalves:
             tree = pair(.horizontal, 0.5, big, .seat(1))
         case .threeColumns:

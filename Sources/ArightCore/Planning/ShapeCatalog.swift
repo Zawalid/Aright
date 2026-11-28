@@ -14,6 +14,14 @@ public enum ShapeID: String, Codable, Sendable, CaseIterable {
     case threeDefault, threeColumns, threeMirrored, threeTop
     case fourDefault, fourHalf, fourTop, fourGrid
     case portraitTop, portraitBottom, portraitBands
+
+    /// Whether the person can set how wide the big seat is.
+    public var hasMainWidth: Bool {
+        switch self {
+        case .twoDefault, .twoMirrored, .threeDefault, .threeMirrored, .fourDefault: true
+        default: false
+        }
+    }
 }
 
 public enum ShapeCatalog {

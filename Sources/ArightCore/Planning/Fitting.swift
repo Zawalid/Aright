@@ -7,7 +7,7 @@ public enum Fitting {
 
     public static func plan(
         _ request: PlanRequest, candidatesBeyondSeats: [WindowID], minimums: [WindowID: CGSize],
-        preferredShape: (Int) -> ShapeID?
+        preferredShape: (Int) -> ShapeID?, mainShare: ((Int) -> CGFloat)? = nil
     ) -> Arrangement {
         var request = request
         request.seated = Array(request.seated.prefix(4))
@@ -22,6 +22,7 @@ public enum Fitting {
             }
             dropped.insert(request.seated.removeLast().id, at: 0)
             let count = request.seated.count
+            if let mainShare { request.mainShare = mainShare(count) }
             request.shape =
                 ShapeCatalog.shapes(
                     count: count, orientation: Orientation(area: request.area), preferred: preferredShape(count))[0]

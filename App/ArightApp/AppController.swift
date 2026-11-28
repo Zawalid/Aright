@@ -1,0 +1,56 @@
+import ArightCore
+import ArightSystem
+import Carbon.HIToolbox
+import Foundation
+
+/// Connects the shortcut, the menu and links to the engine.
+@MainActor
+final class AppController {
+    private let system = AXWindowSystem()
+    private let engine: Engine
+    private let hotKeys = HotKeys()
+    private let label = LabelPanel()
+    private let permission = PermissionWindow()
+    private var started = false
+    /// Links that arrived before the app finished starting.
+    private var waiting: [Route] = []
+
+    init() {
+        engine = Engine(system: system, store: DefaultsStore(defaults: .standard))
+    }
+
+    func start() {
+        guard !started else { return }
+        started = true
+        let controlOption = UInt32(controlKey | optionKey)
+        let arrange = hotKeys.register(id: 1, keyCode: UInt32(kVK_ANSI_A), modifiers: controlOption) { [weak self] in
+            self?.perform(.arrange)
+        }
+        let putBack = hotKeys.register(
+            id: 2, keyCode: UInt32(kVK_ANSI_A), modifiers: controlOption | UInt32(shiftKey)
+        ) { [weak self] in
+            self?.perform(.putBack)
+        }
+        if !(arrange && putBack) { label.show(Branding.Copy.shortcutTaken) }
+        if !system.isTrusted { permission.show() }
+        let queued = waiting
+        waiting = []
+        queued.forEach { perform($0) }
+    }
+
+    func perform(_ route: Route) {
+        guard started else {
+            waiting.append(route)
+            return
+        }
+        if route == .open {
+            permission.show()
+            return
+        }
+        Task {
+            let outcome = route == .arrange ? await engine.arrange() : await engine.putBack()
+            if outcome == .needsPermission { permission.show() }
+            if let text = Messages.text(for: outcome) { label.show(text) }
+        }
+    }
+}

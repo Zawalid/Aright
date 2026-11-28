@@ -58,9 +58,14 @@ enum WindowSelfTest {
         check("first press arranges", first == .arranged(step: 1, of: 8), "\(first)")
         let moved = windows.indices.filter { !close(windows[$0].frame, before[$0]) }
         check("four windows take a seat", moved.count == 4, "moved \(moved.map { $0 + 1 })")
-        check("the window in use is the biggest", moved.contains(0) && area(windows[0]) == moved.map {
-            area(windows[$0])
-        }.max())
+        check(
+            "the window in use is the biggest",
+            moved.contains(0)
+                && area(windows[0])
+                    == moved.map {
+                        area(windows[$0])
+                    }.max()
+        )
         check("a window keeps its minimum size", windows[1].frame.width >= minimum.width - 6)
         check("seated windows do not overlap", !overlapping(moved.map { windows[$0].frame }))
         check(

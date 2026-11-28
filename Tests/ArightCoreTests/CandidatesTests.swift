@@ -56,3 +56,9 @@ private func ids(_ c: Candidates?) -> [UInt32] { c?.ordered.map(\.id.raw) ?? [] 
     #expect(select(snapshot([raw(1, "ignored.app")], focused: 1), ignored: ["ignored.app"]) == nil)
     #expect(select(snapshot([])) == nil)
 }
+
+// A link can bring Aright forward while it has no window at all.
+@Test func noFocusFallsBackToPrevious() {
+    let s = snapshot([raw(1), raw(2, screen: sideScreen), raw(3, screen: sideScreen)], previous: 3)
+    #expect(ids(select(s)) == [3, 2])
+}

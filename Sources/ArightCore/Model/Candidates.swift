@@ -14,8 +14,10 @@ public enum CandidateSelector {
         _ snapshot: SystemSnapshot, preference: (String) -> AppPreference, screenOverride: ScreenID?
     ) -> Candidates? {
         let focusedRaw = snapshot.windows.first { $0.window.id == snapshot.focused }
-        // With our own window focused, the window the person is in is the one focused just before.
-        let leaderID = focusedRaw?.isOwn == true ? snapshot.previousFocused : snapshot.focused
+        // With our own window focused, or nothing focused because Aright itself came forward, the window the person is
+        // in is the one focused just before.
+        let useEarlier = focusedRaw?.isOwn == true || snapshot.focused == nil
+        let leaderID = useEarlier ? snapshot.previousFocused : snapshot.focused
         let leader = snapshot.windows.first { $0.window.id == leaderID }
         let screenID = screenOverride ?? leader?.screen ?? snapshot.pointerScreen
         guard let screen = snapshot.screens.first(where: { $0.id == screenID }) else { return nil }

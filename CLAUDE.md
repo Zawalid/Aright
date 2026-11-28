@@ -1,7 +1,9 @@
 # Aright
 
 Native macOS app: one shortcut organises the open windows.
-Design: `docs/superpowers/specs/2026-11-28-aright-design.md`. Plan: `docs/superpowers/plans/2026-11-28-aright-first-build.md`.
+Design: `docs/superpowers/specs/2026-11-28-aright-full-design.md` (wins) and `2026-11-28-aright-design.md`.
+Plans: `docs/superpowers/plans/` (current: `2026-11-28-aright-stage-1-look.md`). Look: `docs/design/`.
+Check UI changes with `scripts/render-previews.sh`; add a scene to `PreviewCatalog` for any new screen or state.
 
 ## Rules
 - macOS 14 or later (only macOS 26 verified). Swift 6, SwiftUI plus AppKit.

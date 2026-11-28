@@ -28,3 +28,14 @@ It uses only Aright's own windows, which share one app and behave well. It says 
 - When one window insists on a large size, the least recently used window gives up its seat first, even if it is not the
   one causing the problem (as the design says).
 - A learned minimum size applies to every window of that app.
+
+## Stage 1, to check by hand (not verified)
+
+- [ ] The window opens from the menu panel and from aright://open, closes, and Aright keeps running
+- [ ] The Dock icon shows only while the window is open
+- [ ] Glass and text stay readable over a bright wallpaper
+- [ ] The wallpaper on the stage is yours, or the drawn one, with no permission prompt
+- [ ] Dragging and the seat menus on Now do what they say
+- [ ] Arrange from the window, from the panel and from the key gives the app you were in the big seat
+- [ ] The panel closes on Escape, a click elsewhere and a second click on the icon
+- [ ] The map appears on the arranged screen and never takes focus or clicks

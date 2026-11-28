@@ -1,13 +1,25 @@
 import ArightCore
 import SwiftUI
 
-/// Where shapes are made and changed. The buttons do nothing until the behaviour is built.
+/// Where shapes are made and changed.
 struct ShapesPage: View {
     let state: ShapesScreen
     let icons: any IconProviding
-    var appName: (String) -> String = { $0 }
-    /// False when the shapes are listed in the sidebar.
-    var showsStrip = true
+    let actions: ShapesActions
+
+    @State private var ui: EditorUI
+    /// Digits typed into the name are not seat numbers.
+    @FocusState private var typing: Bool
+
+    init(
+        state: ShapesScreen, icons: any IconProviding, actions: ShapesActions = ShapesActions(),
+        ui: EditorUI = EditorUI()
+    ) {
+        self.state = state
+        self.icons = icons
+        self.actions = actions
+        _ui = State(initialValue: ui)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,10 +27,13 @@ struct ShapesPage: View {
             HStack(alignment: .top, spacing: 16) {
                 // The tools stay against the picture, and the two sit in the middle of the room.
                 VStack(spacing: 12) {
-                    EditorCanvas(state: state, icons: icons, appName: appName)
-                        .aspectRatio(state.screen.frame.width / max(state.screen.frame.height, 1), contentMode: .fit)
-                        .overlay { if state.editor == nil { welcome } }
-                        .overlay(alignment: .bottom) { note }
+                    EditorCanvas(
+                        state: state, icons: icons, appName: appName, actions: actions, ui: $ui
+                    )
+                    .aspectRatio(aspect, contentMode: .fit)
+                    .overlay { if state.editor == nil { welcome } }
+                    .overlay(alignment: .bottom) { note }
+                    .overlay { question }
                     if state.editor != nil {
                         tools
                         Text(Branding.Copy.editorHint).font(.system(size: 12)).foregroundStyle(Graphite.soft)
@@ -26,34 +41,79 @@ struct ShapesPage: View {
                 }
                 .frame(maxHeight: .infinity)
                 if let editor = state.editor {
-                    SeatInspector(editor: editor, appName: appName)
+                    SeatInspector(editor: editor, apps: state.apps, appName: appName, actions: actions) {
+                        ui.asksToDelete = true
+                    }
                 }
             }
             .padding(.horizontal, 16)
-            if showsStrip {
-                strip.padding(.horizontal, 16).padding(.vertical, 12)
-            } else {
-                Color.clear.frame(height: 16)
-            }
+            .padding(.bottom, 16)
         }
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
+        .onChange(of: state.editor?.shape.id) { ui = EditorUI(tool: ui.tool) }
+        .onChange(of: state.editor?.shape.partition) {
+            ui.gridSeat = nil
+            ui.joinFrom = nil
+            ui.preview = nil
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(characters: CharacterSet(charactersIn: "123456")) { press in
+            guard !typing, let number = Int(press.characters), let editor = state.editor,
+                editor.shape.rules.indices.contains(number - 1)
+            else { return .ignored }
+            actions.select(number - 1)
+            return .handled
+        }
+        .onExitCommand {
+            ui.gridSeat = nil
+            ui.joinFrom = nil
+            actions.select(nil)
+        }
+    }
+
+    private var aspect: CGFloat {
+        state.screen.map { $0.frame.width / max($0.frame.height, 1) } ?? 1.55
+    }
+
+    private func appName(_ bundleID: String) -> String {
+        state.apps.first { $0.bundleID == bundleID }?.name ?? Branding.Copy.appName(bundleID)
     }
 
     private var header: some View {
         ZStack {
             if let editor = state.editor {
-                Text(editor.shape.name.isEmpty ? Branding.Copy.unnamedShape : editor.shape.name)
-                    .font(.system(size: 13, weight: .semibold))
+                name(editor.shape.name)
                 HStack(spacing: 8) {
                     Spacer()
-                    Button(Branding.Copy.useMyWindows) {}.buttonStyle(QuietButtonStyle())
-                    Button(Branding.Copy.saveShape) {}.buttonStyle(AccentButtonStyle(height: 28))
+                    Button(Branding.Copy.useMyWindows, action: actions.capture).buttonStyle(QuietButtonStyle())
+                    Button(Branding.Copy.saveShape, action: actions.save)
+                        .buttonStyle(AccentButtonStyle(height: 28))
+                        .keyboardShortcut("s", modifiers: .command)
+                        .disabled(!state.unsaved)
+                        .opacity(state.unsaved ? 1 : 0.4)
                 }
                 .padding(.trailing, 12)
             } else {
                 Text(Branding.Copy.pageShapes).font(.system(size: 13, weight: .semibold))
             }
+        }
+    }
+
+    @ViewBuilder
+    private func name(_ current: String) -> some View {
+        if Theme.offscreen {
+            Text(current.isEmpty ? Branding.Copy.unnamedShape : current).font(.system(size: 13, weight: .semibold))
+        } else {
+            TextField(Branding.Copy.unnamedShape, text: Binding(get: { current }, set: actions.rename))
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.center)
+                .font(.system(size: 13, weight: .semibold))
+                .frame(width: 220)
+                .focused($typing)
+                .onSubmit(actions.save)
+                .accessibilityLabel(Branding.Copy.shapeName)
         }
     }
 
@@ -65,83 +125,106 @@ struct ShapesPage: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 380)
             HStack(spacing: 8) {
-                Button(Branding.Copy.newShape) {}.buttonStyle(AccentButtonStyle())
-                Button(Branding.Copy.useMyWindows) {}.buttonStyle(QuietButtonStyle(height: 32))
-                Button(Branding.Copy.drawOnScreen) {}.buttonStyle(QuietButtonStyle(height: 32))
+                Button(Branding.Copy.newShape, action: actions.new).buttonStyle(AccentButtonStyle())
+                Button(Branding.Copy.useMyWindows, action: actions.capture)
+                    .buttonStyle(QuietButtonStyle(height: 32))
+                Button(Branding.Copy.drawOnScreen, action: actions.drawOnScreen)
+                    .buttonStyle(QuietButtonStyle(height: 32))
             }
         }
     }
 
     @ViewBuilder
     private var note: some View {
-        let refused = state.refusal.map(Branding.Copy.refusal)
-        if let text = state.message ?? refused {
+        let text = state.message.map(Branding.Copy.message) ?? state.refusal.map(Branding.Copy.refusal)
+        if let text {
             Text(text)
+                .multilineTextAlignment(.center)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
                 .modifier(Raised(radius: 10))
-                .padding(.bottom, 14)
+                .padding(14)
+                .allowsHitTesting(false)
         }
+    }
+
+    /// Asked over the picture before anything is lost.
+    @ViewBuilder
+    private var question: some View {
+        if state.asksToDiscard {
+            ask(Branding.Copy.giveUpChanges(state.editor?.shape.name ?? "")) {
+                Button(Branding.Copy.keepEditing, action: actions.keepEditing).buttonStyle(QuietButtonStyle())
+                Button(Branding.Copy.discard, action: actions.discard).buttonStyle(AccentButtonStyle(height: 28))
+            }
+        } else if ui.asksToDelete {
+            ask(Branding.Copy.deleteShape(state.editor?.shape.name ?? "")) {
+                Button(Branding.Copy.cancel) { ui.asksToDelete = false }.buttonStyle(QuietButtonStyle())
+                Button(Branding.Copy.delete) {
+                    ui.asksToDelete = false
+                    actions.delete()
+                }
+                .buttonStyle(AccentButtonStyle(height: 28))
+            }
+        }
+    }
+
+    private func ask(_ text: String, @ViewBuilder buttons: () -> some View) -> some View {
+        VStack(spacing: 12) {
+            Text(text).font(.system(size: 14, weight: .semibold))
+            HStack(spacing: 8) { buttons() }
+        }
+        .padding(20)
+        .modifier(Raised(radius: 12))
     }
 
     private var tools: some View {
         HStack(spacing: 4) {
             ForEach(EditorTool.allCases, id: \.self) { tool in
-                let on = tool == state.tool
-                HStack(spacing: 6) {
-                    Image(systemName: tool.symbol)
-                    Text(tool.title).font(.system(size: 12, weight: on ? .semibold : .regular))
+                let on = tool == ui.tool
+                let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+                Button {
+                    ui.tool = tool
+                    ui.joinFrom = nil
+                    ui.gridSeat = tool == .grid ? state.editor?.selected : nil
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: tool.symbol)
+                        Text(tool.title).font(.system(size: 12, weight: on ? .semibold : .regular))
+                    }
+                    .foregroundStyle(on ? Graphite.text : Graphite.soft)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(shape.fill(on ? Graphite.chosen : .clear))
+                    .contentShape(shape)
                 }
-                .foregroundStyle(on ? Graphite.text : Graphite.soft)
-                .padding(.horizontal, 10)
-                .frame(height: 28)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(on ? Graphite.chosen : .clear))
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
             Rectangle().fill(Graphite.rim).frame(width: 1, height: 16).padding(.horizontal, 6)
             Button {
+                actions.edit { editor in
+                    editor.undo()
+                    return nil
+                }
             } label: {
                 Image(systemName: "arrow.uturn.backward")
             }
             .buttonStyle(ToolButtonStyle())
+            .keyboardShortcut("z", modifiers: .command)
             .disabled(state.editor?.canUndo != true)
             .accessibilityLabel(Branding.Copy.undo)
             Button {
+                actions.edit { editor in
+                    editor.redo()
+                    return nil
+                }
             } label: {
                 Image(systemName: "arrow.uturn.forward")
             }
             .buttonStyle(ToolButtonStyle())
+            .keyboardShortcut("z", modifiers: [.command, .shift])
             .disabled(state.editor?.canRedo != true)
             .accessibilityLabel(Branding.Copy.redo)
         }
-    }
-
-    private var strip: some View {
-        HStack(alignment: .top, spacing: 6) {
-            ForEach(state.shapes) { shape in
-                let on = shape.id == state.editor?.shape.id
-                VStack(spacing: 5) {
-                    ShapeThumb(seats: shape.partition.seats, on: on, hovered: false)
-                        .frame(width: 60, height: 42)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(on ? Graphite.chosen : .clear))
-                    Text(shape.name).font(.system(size: 11)).foregroundStyle(on ? Graphite.text : Graphite.soft)
-                }
-                .lineLimit(1)
-                .frame(width: 76)
-            }
-            VStack(spacing: 5) {
-                Image(systemName: "plus")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Graphite.soft)
-                    .frame(width: 60, height: 42)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(Graphite.rim, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
-                Text(Branding.Copy.newShape).font(.system(size: 11)).foregroundStyle(Graphite.soft)
-            }
-            .frame(width: 76)
-            Spacer(minLength: 0)
-        }
-        .frame(height: Graphite.consoleHeight)
     }
 }

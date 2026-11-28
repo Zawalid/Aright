@@ -7,7 +7,11 @@ enum HitTest {
     static func run() {
         _ = NSApplication.shared
         let window = MainWindowShell.make()
-        let page = NowPage(state: PreviewStates.make(seats: 3, waiting: 3), icons: PreviewIcons())
+        let page = HStack(spacing: 0) {
+            PageSidebar(selection: .now)
+            NowPage(state: PreviewStates.make(seats: 3, waiting: 3), icons: PreviewIcons())
+        }
+        .ignoresSafeArea()
         window.contentView = MainWindowShell.host(page)
         window.setContentSize(MainWindowShell.size)
         window.layoutIfNeeded()
@@ -16,8 +20,11 @@ enum HitTest {
         let height = frame.bounds.height
         // Points measured from the window's top left corner.
         let points: [(String, CGFloat, CGFloat)] = [
-            ("window button", 20, 26), ("waiting windows", width / 2, height - 108), ("screen name", width / 2, 26),
-            ("mode switch", width - 50, 26), ("mode switch top edge", width - 50, 14), ("desk", width / 2, 300),
+            ("window button", 20, 26), ("waiting windows", (PageSidebar.width + width) / 2, height - 108),
+            ("screen name", (PageSidebar.width + width) / 2, 26), ("sidebar Now", 100, 70),
+            ("sidebar Shapes", 100, 104),
+            ("mode switch", width - 50, 26), ("mode switch top edge", width - 50, 14),
+            ("desk", (PageSidebar.width + width) / 2, 300),
             ("arrange key", width - 90, height - 42),
         ]
         for (name, x, y) in points {

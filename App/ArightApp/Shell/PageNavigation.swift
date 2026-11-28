@@ -26,6 +26,8 @@ struct PageSidebar: View {
     var shapes: [UserShape] = []
     var open: UUID?
     var choose: (Page) -> Void = { _ in }
+    var openShape: (UUID) -> Void = { _ in }
+    var newShape: () -> Void = {}
 
     static let width: CGFloat = 196
 
@@ -51,7 +53,13 @@ struct PageSidebar: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
-                if page == .shapes, on { list }
+                if page == .shapes, on {
+                    if shapes.count > 14, !Theme.offscreen {
+                        ScrollView { list }
+                    } else {
+                        list
+                    }
+                }
             }
             Spacer(minLength: 0)
         }
@@ -66,15 +74,24 @@ struct PageSidebar: View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(shapes) { shape in
                 let on = shape.id == open
-                row(shape.name, on: on) {
-                    ShapeThumb(seats: shape.partition.seats, on: on, hovered: false)
-                        .scaleEffect(0.55)
-                        .frame(width: 26, height: 18)
+                Button {
+                    openShape(shape.id)
+                } label: {
+                    row(shape.name, on: on) {
+                        ShapeThumb(seats: shape.partition.seats, on: on, hovered: false)
+                            .scaleEffect(0.55)
+                            .frame(width: 26, height: 18)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+            Button(action: newShape) {
+                row(Branding.Copy.newShape, on: false) {
+                    Image(systemName: "plus").foregroundStyle(Graphite.soft).frame(width: 26, height: 18)
                 }
             }
-            row(Branding.Copy.newShape, on: false) {
-                Image(systemName: "plus").foregroundStyle(Graphite.soft).frame(width: 26, height: 18)
-            }
+            .buttonStyle(.plain)
         }
         .padding(.leading, 20)
         .padding(.top, 2)
@@ -90,5 +107,6 @@ struct PageSidebar: View {
         .padding(.horizontal, 10)
         .frame(height: 28)
         .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(on ? Graphite.hover : .clear))
+        .contentShape(Rectangle())
     }
 }

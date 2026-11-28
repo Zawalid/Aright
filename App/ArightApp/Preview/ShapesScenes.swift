@@ -4,57 +4,52 @@ import SwiftUI
 /// The stage 2 screens, drawn with fixed shapes for approval.
 extension PreviewCatalog {
     static var shapes: [PreviewScene] {
-        let names = [
-            "com.google.Chrome": "Chrome", "com.apple.finder": "Finder",
-            "com.anthropic.claudefordesktop": "Claude",
-        ]
-        let appName = { (id: String) in names[id] ?? id }
         let icons = PreviewIcons.chosen()
-        let page = { (state: ShapesScreen) in ShapesPage(state: state, icons: icons, appName: appName) }
-        let listed = { (state: ShapesScreen) in
-            ShapesPage(state: state, icons: icons, appName: appName, showsStrip: false)
-        }
         let editing = ShapesSamples.editing()
         let now = NowPage(
             state: PreviewStates.make(seats: 3, waiting: 3), icons: icons, ui: DeskUI(mode: .arranged))
-        let side = { (id: String, selection: Page, open: UUID?, content: AnyView) in
-            PreviewScene(id, width: 1200, height: MainWindowShell.size.height) {
+        let window = { (id: String, page: Page, open: UUID?, content: AnyView) in
+            PreviewScene(id, width: MainWindowShell.size.width, height: MainWindowShell.size.height) {
                 ShellWindow {
                     HStack(spacing: 0) {
-                        PageSidebar(selection: selection, shapes: editing.shapes, open: open)
+                        PageSidebar(selection: page, shapes: editing.shapes, open: open)
                         content
                     }
                 }
             }
         }
-        let top = { (id: String, content: AnyView) in
-            PreviewScene(id, width: MainWindowShell.size.width, height: MainWindowShell.size.height) {
-                ShellWindow {
-                    content.overlay(alignment: .topLeading) {
-                        Segments(options: Page.allCases.map { ($0, $0.title) }, selection: Page.shapes) { _ in }
-                            .padding(.leading, 88)
-                            .padding(.top, 14)
-                    }
-                }
-            }
+        let shapesPage = { (id: String, state: ShapesScreen, ui: EditorUI) in
+            window(
+                id, .shapes, state.editor?.shape.id, AnyView(ShapesPage(state: state, icons: icons, ui: ui)))
         }
+        var drawingUI = EditorUI()
+        drawingUI.stroke = EditorUI.Stroke(from: CGPoint(x: 0.04, y: 0.64), to: CGPoint(x: 0.52, y: 0.68))
         var refused = editing
-        refused.tool = .join
         refused.refusal = .notARectangle([0, 1])
         var failed = ShapesScreen(screen: PreviewStates.builtIn, shapes: editing.shapes)
-        failed.message = Branding.Copy.captureFailed
-        var drawing = editing
-        drawing.editor?.selected = nil
+        failed.message = .cannotCapture(.notStraightCuts)
+        var asking = editing
+        asking.asksToDiscard = true
+        var grid = EditorUI(tool: .grid)
+        grid.gridSeat = 0
+        var rules = editing
+        rules.editor?.selected = 2
+        let overlay = { (id: String, step: DrawStep) in
+            PreviewScene(id, width: 1200, height: 776) {
+                DrawOverlayView(state: editing, step: step, icons: icons)
+            }
+        }
         return [
-            side("shell-sidebar-now", .now, nil, AnyView(now)),
-            side("shell-sidebar-shapes", .shapes, editing.editor?.shape.id, AnyView(listed(editing))),
-            top("shell-switcher-shapes", AnyView(page(editing))),
-            side("shapes-empty", .shapes, nil, AnyView(listed(ShapesScreen(screen: PreviewStates.builtIn)))),
-            side("shapes-refused", .shapes, editing.editor?.shape.id, AnyView(listed(refused))),
-            side("shapes-capture-failed", .shapes, nil, AnyView(listed(failed))),
-            PreviewScene("draw-overlay", width: 1200, height: 776) {
-                DrawOverlayView(state: drawing, icons: icons, appName: appName)
-            },
+            window("shell-now", .now, nil, AnyView(now)),
+            shapesPage("shapes-editing", editing, drawingUI),
+            shapesPage("shapes-kind", rules, EditorUI()),
+            shapesPage("shapes-grid", editing, grid),
+            shapesPage("shapes-empty", ShapesScreen(screen: PreviewStates.builtIn), EditorUI()),
+            shapesPage("shapes-refused", refused, EditorUI(tool: .join)),
+            shapesPage("shapes-capture-failed", failed, EditorUI()),
+            shapesPage("shapes-asking", asking, EditorUI()),
+            overlay("draw-overlay", .drawing),
+            overlay("draw-saved", .saved),
         ]
     }
 }
@@ -79,7 +74,11 @@ private enum ShapesSamples {
         var editor = ShapeEditor(shape: desk)
         editor.selected = 1
         var state = ShapesScreen(screen: PreviewStates.builtIn, shapes: [desk, writing, review], editor: editor)
-        state.stroke = (CGPoint(x: 0.04, y: 0.64), CGPoint(x: 0.52, y: 0.68))
+        state.apps = [
+            SeatApp(bundleID: "com.google.Chrome", name: "Chrome"),
+            SeatApp(bundleID: "com.apple.finder", name: "Finder"),
+        ]
+        state.unsaved = true
         return state
     }
 }

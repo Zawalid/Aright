@@ -1,51 +1,103 @@
 import ArightCore
 import SwiftUI
 
-/// Drawing at full size, over the screen itself. Shown at the screen's own size.
+/// Where the drawing has got to.
+enum DrawStep: Equatable {
+    case drawing, naming, saved, givingUp
+}
+
+struct DrawActions {
+    var name: () -> Void = {}
+    var save: () -> Void = {}
+    var cancel: () -> Void = {}
+    var keep: () -> Void = {}
+    var close: () -> Void = {}
+    var arrange: () -> Void = {}
+}
+
+/// Drawing at full size, over the screen itself.
 struct DrawOverlayView: View {
     let state: ShapesScreen
+    var step = DrawStep.drawing
     let icons: any IconProviding
-    var appName: (String) -> String = { $0 }
+    var actions = ShapesActions()
+    var draw = DrawActions()
+
+    @State private var ui = EditorUI()
+    @FocusState private var naming: Bool
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Color.black.opacity(0.62)
-            EditorCanvasSeats(state: state, icons: icons, appName: appName).padding(12)
-            HStack(spacing: 14) {
-                Text(Branding.Copy.drawHint).foregroundStyle(Graphite.soft)
-                Button(Branding.Copy.cancelKey) {}.buttonStyle(QuietButtonStyle(height: 32))
-                Button(Branding.Copy.saveKey) {}.buttonStyle(AccentButtonStyle())
+            if let editor = state.editor {
+                SeatBoard(
+                    editor: editor, refusal: state.refusal, icons: icons, appName: appName, actions: actions, ui: $ui
+                )
+                .opacity(0.9)
+                .padding(8)
+                .allowsHitTesting(step == .drawing)
             }
-            .font(.system(size: 13))
-            .foregroundStyle(Graphite.text)
-            .padding(.leading, 16)
-            .padding(8)
-            .modifier(Raised(radius: 14))
+            VStack(spacing: 10) {
+                if let text = state.message.map(Branding.Copy.message) ?? state.refusal.map(Branding.Copy.refusal) {
+                    Text(text).padding(.horizontal, 14).padding(.vertical, 9).modifier(Raised(radius: 10))
+                }
+                bar.padding(8).modifier(Raised(radius: 14))
+            }
             .padding(.bottom, 28)
         }
+        .font(.system(size: 13))
+        .foregroundStyle(Graphite.text)
+        .environment(\.colorScheme, .dark)
     }
-}
 
-/// The seats alone, filling whatever room there is.
-private struct EditorCanvasSeats: View {
-    let state: ShapesScreen
-    let icons: any IconProviding
-    let appName: (String) -> String
+    private func appName(_ bundleID: String) -> String {
+        state.apps.first { $0.bundleID == bundleID }?.name ?? Branding.Copy.appName(bundleID)
+    }
 
-    var body: some View {
-        GeometryReader { proxy in
-            if let editor = state.editor {
-                ForEach(Array(editor.shape.partition.seats.enumerated()), id: \.offset) { index, seat in
-                    SeatPicture(
-                        number: index + 1, rule: editor.shape.rules[index], icons: icons, appName: appName
-                    )
-                    .opacity(0.88)
-                    .frame(
-                        width: max(seat.width * proxy.size.width - 8, 1),
-                        height: max(seat.height * proxy.size.height - 8, 1)
-                    )
-                    .offset(x: seat.minX * proxy.size.width + 4, y: seat.minY * proxy.size.height + 4)
+    @ViewBuilder
+    private var bar: some View {
+        HStack(spacing: 12) {
+            switch step {
+            case .drawing:
+                Text(Branding.Copy.drawHint).foregroundStyle(Graphite.soft).padding(.leading, 8)
+                Button {
+                    actions.edit { editor in
+                        editor.undo()
+                        return nil
+                    }
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
                 }
+                .buttonStyle(ToolButtonStyle())
+                .keyboardShortcut("z", modifiers: .command)
+                .disabled(state.editor?.canUndo != true)
+                .accessibilityLabel(Branding.Copy.undo)
+                Button(Branding.Copy.cancelKey, action: draw.cancel).buttonStyle(QuietButtonStyle(height: 32))
+                Button(Branding.Copy.saveKey, action: draw.name)
+                    .buttonStyle(AccentButtonStyle())
+                    .keyboardShortcut(.defaultAction)
+            case .naming:
+                TextField(
+                    Branding.Copy.shapeName,
+                    text: Binding(get: { state.editor?.shape.name ?? "" }, set: actions.rename)
+                )
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 240)
+                .focused($naming)
+                .onAppear { naming = true }
+                .onSubmit(draw.save)
+                Button(Branding.Copy.cancelKey, action: draw.keep).buttonStyle(QuietButtonStyle(height: 32))
+                Button(Branding.Copy.saveShape, action: draw.save).buttonStyle(AccentButtonStyle())
+            case .saved:
+                Text(Branding.Copy.savedShape(state.editor?.shape.name ?? "")).padding(.leading, 8)
+                Button(Branding.Copy.done, action: draw.close).buttonStyle(QuietButtonStyle(height: 32))
+                Button(Branding.Copy.arrangeWithIt, action: draw.arrange)
+                    .buttonStyle(AccentButtonStyle())
+                    .keyboardShortcut(.defaultAction)
+            case .givingUp:
+                Text(Branding.Copy.giveUpDrawing).padding(.leading, 8)
+                Button(Branding.Copy.keepEditing, action: draw.keep).buttonStyle(QuietButtonStyle(height: 32))
+                Button(Branding.Copy.discard, action: draw.close).buttonStyle(AccentButtonStyle())
             }
         }
     }

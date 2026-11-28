@@ -6,6 +6,9 @@ import SwiftUI
 @MainActor
 final class MainWindow: NSObject, NSWindowDelegate {
     private let model: CanvasModel
+    private let shapes: ShapesModel
+    private let shell = ShellModel()
+    private let drawOnScreen: () -> Void
     private let openPermission: () -> Void
     private let arranged: (Outcome) -> Void
     private let icons = SystemIcons()
@@ -13,7 +16,12 @@ final class MainWindow: NSObject, NSWindowDelegate {
     private var observers: [NSObjectProtocol] = []
     private var ticking: Task<Void, Never>?
 
-    init(model: CanvasModel, openPermission: @escaping () -> Void, arranged: @escaping (Outcome) -> Void) {
+    init(
+        model: CanvasModel, shapes: ShapesModel, drawOnScreen: @escaping () -> Void,
+        openPermission: @escaping () -> Void, arranged: @escaping (Outcome) -> Void
+    ) {
+        self.shapes = shapes
+        self.drawOnScreen = drawOnScreen
         self.model = model
         self.openPermission = openPermission
         self.arranged = arranged
@@ -57,12 +65,29 @@ final class MainWindow: NSObject, NSWindowDelegate {
         let window = MainWindowShell.make()
         window.delegate = self
         window.center()
-        window.setFrameAutosaveName("ArightWindow")
+        window.setFrameAutosaveName("ArightShell")
         return window
     }
 
     private func content() -> NSView {
-        MainWindowShell.host(MainView(model: model, icons: icons, actions: actions()))
+        var shapesActions = ShapesActions.following(shapes)
+        shapesActions.drawOnScreen = drawOnScreen
+        let open = shapesActions.open
+        let new = shapesActions.new
+        let shell = self.shell
+        // From the sidebar, choosing a shape also shows its page.
+        shapesActions.open = { (id: UUID) in
+            shell.page = .shapes
+            open(id)
+        }
+        shapesActions.new = {
+            shell.page = .shapes
+            new()
+        }
+        return MainWindowShell.host(
+            ShellView(
+                shell: shell, now: model, shapes: shapes, icons: icons, nowActions: actions(),
+                shapesActions: shapesActions))
     }
 
     private func actions() -> NowActions {
@@ -90,6 +115,14 @@ final class MainWindow: NSObject, NSWindowDelegate {
         }
         actions.putBack = { Task { _ = await model.putBack() } }
         actions.openPermission = openPermission
+        let shapes = self.shapes
+        let shell = self.shell
+        actions.duplicate = { entry in
+            Task {
+                await shapes.duplicate(entry, name: entry.title)
+                shell.page = .shapes
+            }
+        }
         return actions
     }
 
@@ -121,20 +154,5 @@ final class MainWindow: NSObject, NSWindowDelegate {
         observers = []
         ticking?.cancel()
         ticking = nil
-    }
-}
-
-/// The Now page, following the model.
-struct MainView: View {
-    let model: CanvasModel
-    let icons: any IconProviding
-    let actions: NowActions
-
-    var body: some View {
-        NowPage(state: model.state, icons: icons, actions: actions)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Graphite.shell)
-            .ignoresSafeArea()
-            .environment(\.colorScheme, .dark)
     }
 }

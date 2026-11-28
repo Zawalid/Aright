@@ -65,6 +65,37 @@ enum Branding {
         static let captureFailed =
             "These windows overlap, so they cannot become a shape. Move them apart and try again."
         static let drawHint = "Drag a line to cut. Drag a seat's number onto another to join."
+        static let splitSeat = "Split in two"
+        static let splitOtherWay = "Split the other way"
+        static let joinWith = "Join with"
+        static let divider = "Line between seats"
+        static let shapeName = "Shape name"
+        static let keepEditing = "Keep editing"
+        static let discard = "Discard"
+        static let cancel = "Cancel"
+        static let done = "Done"
+        static let arrangeWithIt = "Arrange with it"
+        static let giveUpDrawing = "Give up this drawing?"
+        static func giveUpChanges(_ name: String) -> String {
+            name.isEmpty ? "Give up this new shape?" : "Give up the changes to \(name)?"
+        }
+        static func deleteShape(_ name: String) -> String { name.isEmpty ? "Delete this shape?" : "Delete \(name)?" }
+        static func savedShape(_ name: String) -> String { "Saved \(name)." }
+        static func gridChoice(_ rows: Int, _ columns: Int) -> String { "\(rows) down, \(columns) across" }
+        static func appName(_ bundleID: String) -> String {
+            bundleID.split(separator: ".").last.map { $0.capitalized } ?? bundleID
+        }
+        static func message(_ message: ShapesMessage) -> String {
+            switch message {
+            case .cannotCapture(.notStraightCuts): captureFailed
+            case .cannotCapture(.tooMany): "A shape has at most six seats. Close or minimize some windows first."
+            case .cannotCapture(.tooSmall): "One of these windows is too small to be a seat."
+            case .library(.unreadable(let kept)):
+                "Some saved shapes could not be read. The old file is kept as \(kept.lastPathComponent)."
+            case .library(.newerVersion): "These shapes were saved by a newer Aright, so they are left as they are."
+            case .library(.cannotSave): "The shapes could not be saved."
+            }
+        }
         static let cancelKey = "Cancel (Esc)"
         static let saveKey = "Save (Return)"
         static func seatHeading(_ number: Int) -> String { "Seat \(number)" }

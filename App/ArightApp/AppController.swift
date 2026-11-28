@@ -16,10 +16,15 @@ final class AppController {
     /// The panel follows the focused window's screen, whatever the app window is showing.
     private let menuModel: CanvasModel
     private let map = MapPanel()
+    private let shapes: ShapesModel
+    private let drawing: ShapesModel
     private var statusItem: StatusItem?
+    private lazy var overlay = DrawOverlay(model: drawing, system: system) { [weak self] screen, shape in
+        self?.arrange(screen: screen, shape: shape)
+    }
     private lazy var mainWindow = MainWindow(
-        model: model, openPermission: { [weak self] in self?.permission.show() },
-        arranged: { [weak self] in self?.report($0) })
+        model: model, shapes: shapes, drawOnScreen: { [weak self] in self?.draw() },
+        openPermission: { [weak self] in self?.permission.show() }, arranged: { [weak self] in self?.report($0) })
     private var started = false
     /// Links that arrived before the app finished starting.
     private var waiting: [Route] = []
@@ -27,9 +32,21 @@ final class AppController {
     init() {
         let pressLog = PressLog()
         let store = DefaultsStore(defaults: .standard)
-        engine = Engine(system: system, store: store) { pressLog.write($0) }
-        model = CanvasModel(engine: engine, system: system, store: store)
-        menuModel = CanvasModel(engine: engine, system: system, store: store)
+        let library = ShapeLibrary(
+            file: URL.applicationSupportDirectory.appendingPathComponent("Aright/shapes.json"))
+        let engine = Engine(system: system, store: store, shapes: library) { pressLog.write($0) }
+        self.engine = engine
+        let model = CanvasModel(engine: engine, system: system, store: store)
+        let menuModel = CanvasModel(engine: engine, system: system, store: store)
+        self.model = model
+        self.menuModel = menuModel
+        let changed: @Sendable () async -> Void = {
+            await model.shapesChanged()
+            await menuModel.shapesChanged()
+        }
+        let preference = { @Sendable (bundleID: String) in store.preference(for: bundleID) }
+        shapes = ShapesModel(library: library, system: system, preference: preference, changed: changed)
+        drawing = ShapesModel(library: library, system: system, preference: preference, changed: changed)
     }
 
     func start() {
@@ -44,7 +61,10 @@ final class AppController {
         ) { [weak self] in
             self?.perform(.putBack)
         }
-        if !(arrange && putBack) { label.show(Branding.Copy.shortcutTaken) }
+        let draw = hotKeys.register(id: 3, keyCode: UInt32(kVK_ANSI_D), modifiers: controlOption) { [weak self] in
+            self?.draw()
+        }
+        if !(arrange && putBack && draw) { label.show(Branding.Copy.shortcutTaken) }
         statusItem = StatusItem(panel: MenuPanel(model: menuModel, actions: menuActions()))
         if !system.isTrusted { permission.show() }
         let queued = waiting
@@ -65,6 +85,18 @@ final class AppController {
             let outcome = route == .arrange ? await engine.arrange() : await engine.putBack()
             report(outcome)
         }
+    }
+
+    private func draw() {
+        guard system.isTrusted else {
+            permission.show()
+            return
+        }
+        overlay.show()
+    }
+
+    private func arrange(screen: ScreenID, shape: UUID) {
+        Task { report(await engine.arrange(screen: screen, shape: shape)) }
     }
 
     func showWindow() {

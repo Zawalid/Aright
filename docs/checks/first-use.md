@@ -39,3 +39,8 @@ It uses only Aright's own windows, which share one app and behave well. It says 
 - [ ] Arrange from the window, from the panel and from the key gives the app you were in the big seat
 - [ ] The panel closes on Escape, a click elsewhere and a second click on the icon
 - [ ] The map appears on the arranged screen and never takes focus or clicks
+
+## Self test after stage 1 and the review fixes, 2026-11-28 (usable 1728 x 1084)
+
+All 11 checks passed. Slowest press 350 ms, above the 300 ms target; a press that meets a refusing window now waits
+80 ms to read sizes again.

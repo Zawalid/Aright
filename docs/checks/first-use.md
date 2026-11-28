@@ -54,3 +54,18 @@ All 11 checks passed. Slowest press 350 ms, above the 300 ms target; a press tha
 - [ ] The gap card opens, changes the gap and closes
 - [ ] Opening the window asks for no new permission
 - [ ] With Reduce Motion nothing flies
+
+## Stage 2, to check by hand (not verified)
+
+- [ ] The sidebar switches between Now and Shapes, and lists your shapes
+- [ ] Five and six windows per screen arrange real windows without overlap
+- [ ] Draw, Split, Join and Grid do what they say; Command turns snapping off; Option splits the other way
+- [ ] Dragging a seat's number onto another joins them; dragging a line resizes
+- [ ] Typing digits in a shape's name types them, and number keys otherwise select seats
+- [ ] Use my windows as they are makes a shape, and says why when it cannot
+- [ ] A shape that asks for an app which is closed takes the next window, or stays empty, as chosen
+- [ ] Your shape comes up when pressing again, and not on a screen turned the other way
+- [ ] Control-Option-D draws on the screen under the pointer; Return names, Escape cancels, Arrange with it works
+- [ ] Control-Option-D does not clash with another app
+- [ ] Shapes survive quitting and reopening
+

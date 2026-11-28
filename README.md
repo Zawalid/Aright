@@ -10,10 +10,13 @@ Status: in development, not released. Verified only on macOS 26; the minimum is 
   Tall or Small preference places the others. Press again for the next arrangement.
 - **Control-Option-Shift-A** puts everything back.
 - The menu bar icon opens a panel with the same actions and **Open Aright**, whose Now page shows what the key will do.
-  Drag one app onto another to swap them, pick a shape, set the main width and the gap.
+  Drag one app onto another to swap them, pick a shape, set the main width, the gap and the windows per screen.
+- **Shapes** in the window's sidebar: make your own by cutting, joining and resizing, or from your windows as they are,
+  and say who sits in each seat. **Control-Option-D** draws one on the screen itself.
 - Links: `aright://arrange`, `aright://putback`, `aright://open`.
 
-At most four windows per screen get a seat; the rest wait behind. Aright needs the Accessibility permission. It uses no
+Three to six windows per screen get a seat (four by default); the rest wait behind. Your shapes are kept in
+`~/Library/Application Support/Aright/shapes.json`. Aright needs the Accessibility permission. It uses no
 network, and nothing leaves the Mac. A log of each press (app names and positions, never window titles) is kept in
 `~/Library/Logs/Aright/aright.log`.
 

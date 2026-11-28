@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aright design</title>
+<style>
+:root{--ink:#14161a;--text:#f4f5f7;--soft:rgba(244,245,247,.62);--faint:rgba(244,245,247,.38);--line:rgba(255,255,255,.10);--rim:rgba(255,255,255,.18);--smoke:rgba(26,28,34,.66);--tile:rgba(255,255,255,.065);--mark:#ffc53d;--lit:#f4f6f8;--page:#101216}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page);color:var(--text);font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased;padding:48px 20px 120px}
+main{width:1200px;margin:0 auto}
+.fit{zoom:var(--zoom,1)}
+h1{font:700 44px/1.05 -apple-system,"SF Pro Display",sans-serif;letter-spacing:-.02em}
+h2{font:700 26px/1.2 -apple-system,"SF Pro Display",sans-serif;letter-spacing:-.015em;margin:84px 0 6px}
+.lead{color:var(--soft);font-size:15px;max-width:640px;margin:8px 0 22px}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:20px}
+nav.toc a{color:var(--soft);text-decoration:none;border-bottom:1px solid var(--line)}
+/* desktop wallpaper behind every window */
+.desk{position:relative;border-radius:18px;overflow:hidden;padding:36px 30px;isolation:isolate}
+.wall{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+.win{height:740px;border-radius:22px;background:var(--smoke);backdrop-filter:blur(46px) saturate(1.5);-webkit-backdrop-filter:blur(46px) saturate(1.5);border:1px solid var(--rim);box-shadow:0 40px 90px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);display:grid;grid-template-rows:62px 1fr;overflow:hidden}
+.top{display:flex;align-items:center;padding:0 18px;position:relative}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.tabs{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:4px;border-radius:14px;background:rgba(0,0,0,.24);border:1px solid var(--line)}
+.tabs span{display:flex;align-items:center;gap:7px;padding:7px 13px;border-radius:10px;color:var(--soft);font-weight:500}
+.tabs span.on{background:rgba(255,255,255,.14);color:var(--text);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.end{margin-left:auto;display:flex;gap:8px;align-items:center;color:var(--soft)}
+svg.i{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cols{display:grid;grid-template-columns:1fr 316px;min-height:0}
+.main{display:flex;flex-direction:column;min-width:0;padding:4px 18px 18px;gap:14px;min-height:0}
+.side{border-left:1px solid var(--line);padding:6px 16px 16px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.title{display:flex;align-items:baseline;gap:12px}.title b{font-size:19px;letter-spacing:-.01em}.title span{color:var(--soft)}.title .r{margin-left:auto;display:flex;gap:8px;align-self:center}
+.btn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:10px;background:var(--tile);border:1px solid var(--line);font-weight:600;white-space:nowrap}
+.btn.go{background:var(--lit);color:var(--ink);border-color:transparent}
+.btn.go kbd,.tile.lit kbd{background:rgba(20,22,26,.09);border-color:rgba(20,22,26,.16);color:var(--ink)}
+kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:rgba(255,255,255,.10);border:1px solid var(--line);border-bottom-color:rgba(255,255,255,.22);font:600 11px -apple-system,sans-serif}
+/* the screen stage */
+.stage{position:relative;aspect-ratio:1728/1117;width:100%;max-width:var(--sw,820px);margin:0 auto;border-radius:14px;overflow:hidden;border:6px solid #07080a;box-shadow:0 18px 44px rgba(0,0,0,.4)}
+.stage .wall{z-index:0}
+.mbar{position:absolute;inset:0 0 auto 0;height:3.4%;background:rgba(0,0,0,.28);z-index:1}
+.area{position:absolute;inset:3.4% 0 0 0;z-index:2}
+.seat{position:absolute;padding:3px}
+.pane{position:relative;width:100%;height:100%;border-radius:10px;background:rgba(18,20,26,.58);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.22);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;overflow:hidden}
+.pane b{font-size:13px}.pane small{color:var(--soft);font-size:11px;max-width:92%}
+.pane.lit{background:rgba(244,246,248,.93);color:var(--ink);border-color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.pane.lit small{color:rgba(20,22,26,.58)}
+.pane.pick{border:2px solid var(--mark)}
+.app{width:var(--s,34px);height:var(--s,34px);border-radius:27%;display:grid;place-items:center;flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 3px 8px rgba(0,0,0,.28)}
+.app svg{width:68%;height:68%}
+.waiting{display:flex;align-items:center;gap:10px;color:var(--soft)}
+.chip{display:flex;align-items:center;gap:7px;padding:5px 10px 5px 6px;border-radius:10px;background:var(--tile);border:1px solid var(--line);color:var(--text)}
+.strip{display:flex;gap:10px;margin-top:auto;border-top:1px solid var(--line);padding-top:14px}
+.shape{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--soft);font-size:11.5px;width:112px}
+.mini{position:relative;width:112px;height:72px;border-radius:10px;background:rgba(0,0,0,.26);border:1px solid var(--line);padding:3px}
+.mini .in{position:relative;width:100%;height:100%}
+.mini i{position:absolute;padding:1.5px}.mini i::after{content:"";display:block;width:100%;height:100%;border-radius:4px;background:rgba(255,255,255,.22)}
+.mini i.big::after{background:var(--lit)}
+.shape.on{color:var(--text);font-weight:600}.shape.on .mini{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark)}
+.mini.new{display:grid;place-items:center;border-style:dashed;background:none}
+.card{background:var(--tile);border:1px solid var(--line);border-radius:14px;padding:12px}
+.row{display:flex;align-items:center;gap:10px;min-height:34px}.row + .row{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.row .r{margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--soft)}
+.row small,.sub{color:var(--soft);font-size:11.5px;display:block;line-height:1.35}
+.h{font-weight:700;font-size:13px}
+.seg{display:flex;padding:3px;border-radius:10px;background:rgba(0,0,0,.26);border:1px solid var(--line)}
+.seg span{flex:1;text-align:center;padding:4px 9px;border-radius:7px;color:var(--soft);font-size:12px;white-space:nowrap}
+.seg span.on{background:rgba(255,255,255,.16);color:var(--text);font-weight:600}
+.sw{width:38px;height:22px;border-radius:11px;background:rgba(255,255,255,.18);position:relative}.sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff}.sw.on{background:var(--mark)}.sw.on::after{left:18px}
+.slider{position:relative;width:120px;height:4px;border-radius:2px;background:rgba(255,255,255,.16)}.slider i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--mark)}.slider b{position:absolute;top:-7px;width:18px;height:18px;border-radius:50%;background:#fff;margin-left:-9px}
+.tools{align-self:center;display:flex;gap:3px;padding:5px;border-radius:15px;background:rgba(16,18,24,.82);border:1px solid var(--rim);box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.tools span{display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:11px;color:var(--soft);font-weight:600}
+.tools span.on{background:var(--mark);color:var(--ink)}
+.ink{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
+.tag{position:absolute;z-index:6;background:var(--mark);color:var(--ink);font-weight:700;font-size:11px;border-radius:6px;padding:2px 7px}
+/* list pages */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.lay{padding:10px}.lay .mini{width:100%;height:132px;margin-bottom:10px}.lay .mini i::after{border-radius:7px}
+.lay .foot{display:flex;align-items:center;gap:8px}.lay .foot .r{margin-left:auto;display:flex;gap:4px}
+.stack{display:flex}.stack .app{margin-right:-6px}
+.flow{display:flex;flex-direction:column}
+.node{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--tile);border:1px solid var(--line);border-radius:14px}
+.node .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.1)}
+.node.when .ic{background:var(--mark);color:var(--ink)}
+.node .r{margin-left:auto}
+.wire{width:2px;height:16px;background:rgba(255,255,255,.22);margin-left:30px}
+/* surfaces over the real desktop */
+.over{position:relative;aspect-ratio:1728/1000;border-radius:18px;overflow:hidden}
+.over .wall{z-index:0}
+.dim{position:absolute;inset:0;background:rgba(6,8,12,.46);z-index:1}
+.glass{background:rgba(20,22,28,.72);backdrop-filter:blur(40px) saturate(1.5);-webkit-backdrop-filter:blur(40px) saturate(1.5);border:1px solid var(--rim);box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08)}
+.float{position:absolute;z-index:7;left:50%;transform:translateX(-50%);border-radius:20px}
+.menu{width:316px;display:flex;flex-direction:column;gap:8px}
+.tile{border-radius:22px;padding:12px 14px;display:flex;align-items:center;gap:12px}
+.tile.lit{background:rgba(245,247,249,.92);color:var(--ink);border-color:#fff}.tile.lit .sub{color:rgba(20,22,26,.6)}
+.round{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--mark);color:var(--ink);flex:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.dirs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.dir figcaption{margin-top:10px}.dir figcaption b{display:block;font-size:15px}.dir figcaption span{color:var(--soft)}
+.dir .box{border-radius:16px;overflow:hidden;position:relative;height:280px;padding:18px;isolation:isolate}
+.dir .m{height:100%;border-radius:14px;padding:10px;display:grid;grid-template-columns:69fr 31fr;grid-template-rows:30fr 70fr;gap:6px}
+.dir .m div{border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.dir .m div:first-child{grid-row:span 2}
+.a .m{background:var(--smoke);backdrop-filter:blur(30px) saturate(1.5);border:1px solid var(--rim)}.a .m div{background:var(--tile);border:1px solid var(--rim)}.a .m div:first-child{background:var(--lit);color:var(--ink)}
+.b{background:#0f2142}.b .m{background:#0f2142;border:1px solid #4d6fb3;background-image:linear-gradient(#ffffff10 1px,transparent 1px),linear-gradient(90deg,#ffffff10 1px,transparent 1px);background-size:18px 18px}.b .m div{border:1.5px solid #8fb0f5;color:#d7e4ff}.b .m div:first-child{background:#d7e4ff;color:#0f2142}
+.c{background:#dfe3ea}.c .m{background:#fbfbfc;border:1px solid #cfd3da;box-shadow:0 18px 40px #00000026}.c .m div{background:#eceef2;color:#1b1d22}.c .m div:first-child{background:#2457d6;color:#fff}
+.icons{display:flex;gap:30px;align-items:center}
+.icon{width:128px;height:128px;border-radius:30px;padding:20px;display:grid;grid-template-columns:62fr 38fr;grid-template-rows:38fr 62fr;gap:7px;background:linear-gradient(#3a3f4b,#16181e);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 18px 36px rgba(0,0,0,.5)}
+.icon i{border-radius:9px;background:linear-gradient(rgba(255,255,255,.38),rgba(255,255,255,.18));box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.icon i:first-child{grid-row:span 2;background:linear-gradient(#fff,#dfe3ea)}.icon i:nth-child(2){background:linear-gradient(#ffd466,#f5b312)}
+.icon.s{width:64px;height:64px;border-radius:15px;padding:10px;gap:3.5px}.icon.s i{border-radius:4px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="fit">
+<h1>Aright, designed as one piece</h1>
+<p class="lead">One idea runs through every screen: your screen is a pane of glass, cut into seats. The window you are in is the lit pane. Marigold appears only where you are cutting or choosing. Everything shown here is a design, not yet built.</p>
+<nav class="toc"><a href="#dir">Directions</a><a href="#now">Now</a><a href="#shapes">Shapes</a><a href="#draw">Draw on screen</a><a href="#aim">Aim and preview</a><a href="#layouts">Layouts</a><a href="#auto">Automations</a><a href="#apps">Apps and settings</a><a href="#menu">Menu bar and first run</a><a href="#icon">Icon</a></nav>
+<div id="root"></div>
+</main>
+<script>
+const P={now:'M3 5h18v14H3zM15 5v14M15 10h6',shapes:'M4 4h16v16H4zM4 11h16M12 11v9',layouts:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',auto:'M13 3L5 14h6l-1 7 8-11h-6z',apps:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',set:'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',pen:'M4 20l4-1L20 7l-3-3L5 16z',cut:'M4 20L20 4M4 4h4M16 20h4',join:'M8 6v12M16 6v12M3 12h5M16 12h5',grid:'M4 4h16v16H4zM4 12h16M12 4v16',gap:'M5 4v16M19 4v16M9 12h6',plus:'M12 5v14M5 12h14',back:'M9 7L4 12l5 5M4 12h11a5 5 0 015 5',display:'M3 4h18v12H3zM9 20h6M12 16v4',open:'M4 6h6l2 2h8v11H4z',hide:'M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zM4 4l16 16',clock:'M12 7v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z',play:'M7 5l12 7-12 7z',power:'M12 3v9M7 6a8 8 0 1010 0',check:'M5 12l5 5 9-10',more:'M5 12h.01M12 12h.01M19 12h.01'};
+const I=n=>`<svg class="i" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`;
+const APPS={Claude:['#d9825f','<path d="M12 3v18M3 12h18M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>'],Finder:['#3d9df6','<path d="M7 8v2M17 8v2M6 15q6 4 12 0M12 3q-3 7-1 10h2" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/>'],Chrome:['#f4f4f4','<circle cx="12" cy="12" r="9" fill="none" stroke="#e0483c" stroke-width="4" stroke-dasharray="19 38"/><circle cx="12" cy="12" r="9" fill="none" stroke="#2f9e58" stroke-width="4" stroke-dasharray="19 38" stroke-dashoffset="-19"/><circle cx="12" cy="12" r="9" fill="none" stroke="#f3b51d" stroke-width="4" stroke-dasharray="19 38" stroke-dashoffset="-38"/><circle cx="12" cy="12" r="4" fill="#3d7ff0"/>'],Terminal:['#23262d','<path d="M5 8l5 4-5 4M12 17h7" stroke="#e8eaee" stroke-width="2" fill="none" stroke-linecap="round"/>'],Notes:['#f7d354','<path d="M6 8h12M6 12h12M6 16h8" stroke="#6b5512" stroke-width="1.8" stroke-linecap="round"/>'],WhatsApp:['#36c26a','<path d="M5 19l1-4a8 8 0 113 3z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>'],Xcode:['#2b7de0','<path d="M7 18L17 6M7 6l10 12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>'],Music:['#ee4560','<path d="M10 17V7l8-2v10M10 17a2.5 2 0 11-5 0 2.5 2 0 015 0zM18 15a2.5 2 0 11-5 0 2.5 2 0 015 0z" stroke="#fff" stroke-width="1.7" fill="none"/>']};
+const A=(n,s=34)=>`<span class="app" style="--s:${s}px;background:${APPS[n][0]}"><svg viewBox="0 0 24 24">${APPS[n][1]}</svg></span>`;
+let w=0;
+const wall=(v=0)=>{w++;const c=[['#1f3b73','#7a4f9e','#e7826a','#f4c177','#2b5f8f'],['#0f4c5c','#2f8f83','#e9c46a','#f4a261','#264653']][v];return `<svg class="wall" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g${w}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset=".5" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient></defs><rect width="1200" height="800" fill="url(#g${w})"/><path d="M0 520C220 380 380 640 640 470S1000 260 1200 360V800H0z" fill="${c[3]}" opacity=".75"/><path d="M0 660C260 520 520 760 780 620S1080 520 1200 590V800H0z" fill="${c[4]}" opacity=".9"/></svg>`};
+const mini=(r,cls='')=>`<div class="mini ${cls}"><div class="in">${r.map((s,i)=>`<i class="${i==0?'big':''}" style="left:${s[0]}%;top:${s[1]}%;width:${s[2]}%;height:${s[3]}%"></i>`).join('')}</div></div>`;
+const R={ref:[[0,0,69,100],[69,0,31,30],[69,30,31,70]],cols:[[0,0,50,100],[50,0,25,100],[75,0,25,100]],mir:[[31,0,69,100],[0,0,31,30],[0,30,31,70]],top:[[0,0,100,65],[0,65,50,35],[50,65,50,35]],grid:[[0,0,50,50],[50,0,50,50],[0,50,50,50],[50,50,50,50]],desk:[[22,0,56,100],[0,0,22,100],[78,0,22,55],[78,55,22,45]]};
+const seat=(r,inner,cls='')=>`<div class="seat" style="left:${r[0]}%;top:${r[1]}%;width:${r[2]}%;height:${r[3]}%"><div class="pane ${cls}">${inner}</div></div>`;
+const occupant=(n,t,s=34)=>`${A(n,s)}<b>${n}</b><small>${t}</small>`;
+const refSeats=(s=34)=>seat(R.ref[0],occupant('Claude','The window you are in',s+8),'lit')+seat(R.ref[1],occupant('Finder','Likes small',s-6))+seat(R.ref[2],occupant('Chrome','Likes tall',s));
+const stage=(inner,extra='',sw=820)=>`<div class="stage" style="--sw:${sw}px">${wall()}<div class="mbar"></div><div class="area">${inner}</div>${extra}</div>`;
+const TABS=[['now','Now'],['shapes','Shapes'],['layouts','Layouts'],['auto','Automations'],['apps','Apps'],['set','Settings']];
+const win=(tab,body,end='')=>`<div class="desk">${wall()}<div class="win"><div class="top"><div class="lights"><i></i><i></i><i></i></div><div class="tabs">${TABS.map(t=>`<span class="${t[0]==tab?'on':''}">${I(t[0])}${t[1]}</span>`).join('')}</div><div class="end">${end}</div></div>${body}</div></div>`;
+const shapeTile=(n,r,on)=>`<div class="shape ${on?'on':''}">${mini(r)}<span>${n}</span></div>`;
+const strip=on=>`<div class="strip">${[['Main and two','ref'],['Columns','cols'],['Mirrored','mir'],['Main on top','top'],['Desk, yours','desk']].map(s=>shapeTile(s[0],R[s[1]],s[1]==on)).join('')}<div class="shape"><div class="mini new">${I('plus')}</div><span>New shape</span></div></div>`;
+const row=(t,s,r,l='')=>`<div class="row">${l}<div><span>${t}</span>${s?`<small>${s}</small>`:''}</div><div class="r">${r}</div></div>`;
+const keys=k=>k.map(x=>`<kbd>${x}</kbd>`).join('');
+const sec=(id,t,lead,html)=>`<h2 id="${id}">${t}</h2><p class="lead">${lead}</p>${html}`;
+let out='';
+
+out+=sec('dir','Three directions, one layout','A is what the rest of this page uses. B and C show the same seats in another material.',
+`<div class="dirs"><figure class="dir"><div class="box a">${wall()}<div class="m"><div>Claude</div><div>Finder</div><div>Chrome</div></div></div><figcaption><b>A. Smoked glass</b><span>Your desktop shows through. The seat in use is lit. My pick.</span></figcaption></figure><figure class="dir"><div class="box b"><div class="m"><div>Claude</div><div>Finder</div><div>Chrome</div></div></div><figcaption><b>B. Drafting table</b><span>Blueprint ink and a measured grid. Drawing feels like drafting.</span></figcaption></figure><figure class="dir"><div class="box c"><div class="m"><div>Claude</div><div>Finder</div><div>Chrome</div></div></div><figcaption><b>C. Porcelain</b><span>Flat, light Mac chrome with cobalt, close to Rimline.</span></figcaption></figure></div>`);
+
+out+=sec('now','Now','The home page is your real screen: what the key will do, who waits behind, and the shapes it will cycle through. Drag one app onto another to swap them.',
+win('now',`<div class="cols"><div class="main"><div class="title"><b>Built-in display</b><span>Shape 1 of 7</span><div class="r"><span class="btn">${I('back')}Put back</span><span class="btn go">Arrange ${keys(['⌃','⌥','A'])}</span></div></div>${stage(refSeats())}<div class="waiting">Waiting behind<span class="chip">${A('Terminal',20)}Terminal</span><span class="chip">${A('WhatsApp',20)}WhatsApp</span><span class="chip">${A('Notes',20)}Notes</span></div>${strip('ref')}</div><div class="side"><div class="h">Seats</div><div class="card">${row('Claude','Main, 69% wide',I('more'),A('Claude',28))}${row('Finder','Small, top right',I('more'),A('Finder',28))}${row('Chrome','Tall, bottom right',I('more'),A('Chrome',28))}</div><div class="h">This shape</div><div class="card">${row('Main width','','<div class="slider"><i style="width:69%"></i><b style="left:69%"></b></div>')}${row('Gap between windows','','<div class="slider"><i style="width:18%"></i><b style="left:18%"></b></div>')}</div><div class="card">${row('Keep as a layout','Same apps, same seats, one shortcut','<span class="btn">Save</span>')}</div></div></div>`,'<span>Accessibility on</span>'));
+
+out+=sec('shapes','Shapes: draw, cut, join','Drag a line across a pane and it splits there. Drag across two panes to join them. Edges catch halves, thirds and the 69% line. Each seat says who may sit in it, and your shape joins the press-again cycle.',
+win('shapes',`<div class="cols"><div class="main"><div class="title"><b>Desk, yours</b><span>4 seats</span><div class="r"><span class="btn">Use my windows as they are</span><span class="btn go">Save shape</span></div></div>${stage(seat(R.desk[0],'<b>1</b><small>The window you are in</small>','lit')+seat(R.desk[1],'<b>2</b><small>Terminal</small>')+seat(R.desk[2],'<b>3</b><small>Any browser</small>','pick')+seat(R.desk[3],'<b>4</b><small>Anything small</small>'),`<svg class="ink" viewBox="0 0 800 517" preserveAspectRatio="none"><path d="M628 392C668 388 714 396 796 390" stroke="#ffc53d" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-dasharray="1 0"/><circle cx="796" cy="390" r="6" fill="#ffc53d"/></svg><span class="tag" style="left:80%;top:68%">Cut at 72%</span>`,740)}<div class="tools"><span class="on">${I('pen')}Draw</span><span>${I('cut')}Split</span><span>${I('join')}Join</span><span>${I('grid')}Grid</span><span>${I('gap')}Gap</span><span>${I('back')}Undo</span></div>${strip('desk')}</div><div class="side"><div class="h">Seat 3</div><div class="card"><div class="sub" style="margin-bottom:8px">Who sits here</div><div class="seg" style="margin-bottom:10px"><span>In use</span><span>An app</span><span class="on">A kind</span><span>Empty</span></div>${row('Browser','Chrome, Arc, Safari and others',I('check'))}${row('Editor','','')}${row('AI chat','','')}${row('Terminal','','')}${row('Files and notes','','')}</div><div class="card">${row('Size','22% by 55%','')}${row('If nobody fits','',`<div class="seg"><span class="on">Next window</span><span>Stay empty</span></div>`)}</div><div class="card">${row('In the press-again cycle','','<div class="sw on"></div>')}${row('Shortcut','',keys(['⌃','⌥','4']))}</div></div></div>`));
+
+const guides=`<svg class="ink" viewBox="0 0 1728 1000"><g stroke="#ffc53d" stroke-width="5" stroke-linecap="round" fill="none"><path d="M1150 40V962"/><path d="M1150 330H1690"/><path d="M360 44C356 260 366 480 358 640" stroke-dasharray="14 12"/></g><circle cx="358" cy="640" r="11" fill="#ffc53d"/></svg>`;
+out+=sec('draw','Draw on the screen itself','The same drawing, full size, over your desktop. No window in the way. A rough stroke straightens and snaps as you let go.',
+`<div class="over">${wall()}<div class="dim"></div>${guides}<span class="tag" style="left:22%;top:66%;font-size:13px">Left 21%</span><span class="tag" style="left:67.4%;top:8%;font-size:13px">66.6%, two thirds</span><div class="float glass" style="bottom:28px;padding:10px 12px;display:flex;gap:16px;align-items:center;white-space:nowrap"><span>Drag a line to cut. Drag across two seats to join.</span><span class="btn">Cancel ${keys(['esc'])}</span><span class="btn go">Save shape ${keys(['↩'])}</span></div></div>`);
+
+out+=sec('aim','Hold to aim','Tap the shortcut to arrange at once. Hold it to see where everything will land first: arrows change the shape, numbers pick who gets the big seat, letting go applies it. The small map replaces today’s text label.',
+`<div class="over">${wall()}<div class="dim"></div><div style="position:absolute;inset:14px 14px 150px;z-index:3">${seat(R.ref[0],occupant('Claude','1',56),'lit')}${seat(R.ref[1],occupant('Finder','2',34),'pick')}${seat(R.ref[2],occupant('Chrome','3',44))}</div><div class="float glass" style="bottom:20px;padding:12px 14px 8px"><div style="display:flex;gap:10px">${[['Main and two','ref'],['Columns','cols'],['Mirrored','mir'],['Main on top','top'],['Desk, yours','desk']].map((s,i)=>shapeTile(s[0],R[s[1]],i==0)).join('')}</div><div style="display:flex;justify-content:center;gap:18px;margin-top:8px;color:var(--soft)"><span>${keys(['←','→'])} shape</span><span>${keys(['1','4'])} big seat</span><span>${keys(['esc'])} leave as is</span></div></div></div>`);
+
+const lay=(n,r,apps,k,s)=>`<div class="card lay">${mini(R[r])}<div class="foot"><div><b>${n}</b><span class="sub">${s}</span></div><div class="r">${keys(k)}</div></div><div class="stack" style="margin-top:10px">${apps.map(a=>A(a,24)).join('')}</div></div>`;
+out+=sec('layouts','Layouts','A shape plus the apps in it, and anything they should open. For the days you want exactly the same desk again.',
+win('layouts',`<div class="main"><div class="title"><b>Your layouts</b><span>Saved on this Mac</span><div class="r"><span class="btn">Import</span><span class="btn go">${I('plus')}Save current screen</span></div></div><div class="grid3">${lay('Finareo','ref',['Claude','Terminal','Chrome'],['⌃','⌥','1'],'Opens the project folder and localhost')}${lay('Studies','cols',['Chrome','Notes','Finder'],['⌃','⌥','2'],'Opens the course folder')}${lay('Shipping','desk',['Xcode','Terminal','Chrome','Claude'],['⌃','⌥','3'],'Runs a start command in Terminal')}${lay('Calls','top',['Chrome','Notes','WhatsApp'],['⌃','⌥','4'],'Hides everything else')}${lay('Writing','mir',['Notes','Chrome','Finder'],['⌃','⌥','5'],'Blurs the rest with Veil')}<div class="card lay" style="display:grid;place-items:center;border-style:dashed;background:none;color:var(--soft);text-align:center"><div>${I('plus')}<div style="margin-top:8px">Arrange your windows,<br>then save them here</div></div></div></div></div>`));
+
+const node=(ic,t,s,r='',cls='')=>`<div class="node ${cls}"><span class="ic">${I(ic)}</span><div><b>${t}</b><span class="sub">${s}</span></div><span class="r">${r}</span></div>`;
+out+=sec('auto','Automations','When something happens, apply a layout and do what goes with it. Leaving the moment puts things back.',
+win('auto',`<div class="cols" style="grid-template-columns:316px 1fr"><div class="side" style="border-left:0;border-right:1px solid var(--line)"><div class="title"><b>Automations</b></div><div class="card" style="border-color:var(--mark)">${row('At my desk','When Studio Display connects','<div class="sw on"></div>')}</div><div class="card">${row('Morning','Weekdays at 9:00','<div class="sw on"></div>')}</div><div class="card">${row('On a call','When screen sharing starts','<div class="sw"></div>')}</div><span class="btn" style="justify-content:center">${I('plus')}New automation</span></div><div class="main" style="padding-left:34px;padding-right:80px"><div class="title"><b>At my desk</b><span>Last ran today at 09:12</span><div class="r"><span class="btn">${I('play')}Try it</span></div></div><div class="flow">${node('display','When Studio Display connects','Also on wake while it is connected','<span class="btn">Change</span>','when')}<div class="wire"></div>${node('layouts','Apply Shipping','4 seats on Studio Display',mini(R.desk))}<div class="wire"></div>${node('open','Open what is missing','Xcode, then the project folder')}<div class="wire"></div>${node('hide','Hide everything else','Music stays')}<div class="wire"></div>${node('plus','Add a step','Open a page, run a Shortcut, change sound output, start Veil')}<div class="wire"></div>${node('back','When it disconnects, put things back','Windows and hidden apps return','<div class="sw on"></div>')}</div></div></div>`));
+
+const pref=(n,s,on)=>row(n,s,`<div class="seg" style="width:300px">${['Tall','Small','Either','Ignore'].map(o=>`<span class="${o==on?'on':''}">${o}</span>`).join('')}</div>`,A(n,30));
+out+=sec('apps','Apps and settings','What each app likes, and the few things to set.',
+win('apps',`<div class="main" style="padding:4px 160px 18px"><div class="title"><b>Where each app likes to sit</b><span>Used when it is not the window you are in</span></div><div class="card">${pref('Chrome','Browser','Tall')}${pref('Finder','Files','Small')}${pref('Claude','AI chat','Either')}${pref('Terminal','Terminal','Small')}${pref('Xcode','Editor','Either')}${pref('WhatsApp','Chat','Small')}${pref('Music','','Ignore')}</div></div>`)+'<div style="height:22px"></div>'+
+win('set',`<div class="main" style="padding:4px 160px 18px;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:12px"><div class="card"><div class="h" style="margin-bottom:8px">Shortcuts</div>${row('Arrange','Hold it to aim',keys(['⌃','⌥','A']))}${row('Put back','',keys(['⌃','⌥','⇧','A']))}${row('Draw a shape','',keys(['⌃','⌥','D']))}</div><div class="card"><div class="h" style="margin-bottom:8px">Arranging</div>${row('Windows per screen','',`<div class="seg"><span>3</span><span class="on">4</span><span>5</span><span>6</span></div>`)}${row('Gap','','<div class="slider"><i style="width:18%"></i><b style="left:18%"></b></div>')}${row('Hold before aiming','','<div class="slider"><i style="width:35%"></i><b style="left:35%"></b></div>')}</div><div class="card"><div class="h" style="margin-bottom:8px">Look and motion</div>${row('Glass','',`<div class="seg"><span class="on">Smoked</span><span>Clear</span><span>Solid</span></div>`)}${row('Windows glide into place','Off follows Reduce Motion','<div class="sw on"></div>')}${row('Show the small map','','<div class="sw on"></div>')}</div><div class="card"><div class="h" style="margin-bottom:8px">This Mac</div>${row('Open at login','','<div class="sw on"></div>')}${row('Show in the Dock','','<div class="sw"></div>')}${row('Accessibility','Needed to move windows',I('check')+'Allowed')}${row('Press log','App names and positions, never titles','<span class="btn">Show</span>')}</div></div>`));
+
+out+=sec('menu','Menu bar and first run','The menu bar panel is a column of glass tiles. First run teaches by having you press the key on your own windows.',
+`<div class="two"><div class="desk" style="display:flex;justify-content:center;height:640px">${wall()}<div class="menu"><div class="tile glass lit"><span class="round">${I('play')}</span><div><b>Arrange</b><span class="sub">Hold to aim first</span></div><span style="margin-left:auto">${keys(['⌃','⌥','A'])}</span></div><div class="tile glass">${mini(R.ref)}<div><b>Main and two</b><span class="sub">Shape 1 of 7</span></div></div><div class="glass" style="border-radius:22px;padding:12px"><div class="h" style="margin:0 4px 8px">Layouts</div>${row('Finareo','',keys(['⌃','⌥','1']),mini(R.ref).replace('class="mini ','style="width:52px;height:34px" class="mini '))}${row('Shipping','',keys(['⌃','⌥','3']),mini(R.desk).replace('class="mini ','style="width:52px;height:34px" class="mini '))}</div><div class="tile glass">${I('back')}<b>Put back</b></div><div class="tile glass">${I('pen')}<b>Draw a shape</b></div><div style="display:flex;gap:8px;justify-content:center"><span class="btn glass">Open Aright</span><span class="btn glass">${I('power')}</span></div></div></div><div class="desk" style="height:640px;display:grid;place-items:center">${wall(1)}<div class="glass" style="border-radius:24px;padding:26px;width:100%"><div style="font:700 28px/1.15 -apple-system,sans-serif;letter-spacing:-.02em">Open a few windows.<br>Then press the key.</div><p style="color:var(--soft);margin:10px 0 20px">Click into the app you are working in first. It gets the big seat.</p><div style="position:relative;aspect-ratio:16/10;margin-bottom:20px">${refSeats(26)}</div><div style="display:flex;align-items:center;gap:10px">${keys(['⌃','⌥','A'])}<span style="color:var(--soft)">Waiting for your press</span><span class="btn" style="margin-left:auto">Skip</span></div></div></div></div>`);
+
+out+=sec('icon','Icon','Three seats, as in your own desk: the lit one, the marigold one being chosen, and the third.',`<div class="icons"><div class="icon"><i></i><i></i><i></i></div><div class="icon s"><i></i><i></i><i></i></div></div>`);
+document.getElementById('root').innerHTML=out;
+const fit=()=>document.documentElement.style.setProperty('--zoom',Math.min(1,(innerWidth-40)/1200));
+addEventListener('resize',fit);fit();
+</script>
+</body>
+</html>

@@ -5,8 +5,6 @@ import ArightSystem
 /// Arranges windows of its own on the real desktop and reports what happened. It never touches another app's window.
 @MainActor
 enum WindowSelfTest {
-    private static let minimum = CGSize(width: 700, height: 600)
-
     static func run(report: @escaping (String) -> Void) async -> Bool {
         var passed = true
         func check(_ name: String, _ ok: Bool, _ detail: String = "") {
@@ -26,6 +24,11 @@ enum WindowSelfTest {
         let engine = Engine(system: system, store: DefaultsStore(defaults: defaults))
 
         NSApp.setActivationPolicy(.regular)
+        let usable = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1200, height: 800)
+        // Wider than its seat would be. Minimums are remembered per app and all six windows are one app, so three of
+        // these must still fit one column.
+        let minimum = CGSize(width: (usable.width * 0.4).rounded(), height: (usable.height * 0.3).rounded())
+        report("info usable screen \(Int(usable.width)) x \(Int(usable.height))")
         let windows = (1...6).map { number -> NSWindow in
             let offset = CGFloat(number) * 28
             let window = NSWindow(
@@ -33,6 +36,7 @@ enum WindowSelfTest {
                 styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
             window.title = "Aright self test \(number)"
             window.isReleasedWhenClosed = false
+            window.collectionBehavior = [.moveToActiveSpace]
             return window
         }
         windows[1].minSize = minimum
@@ -40,10 +44,16 @@ enum WindowSelfTest {
         defer { for window in windows { window.close() } }
         // Last ordered is frontmost: window 1 leads, window 2 follows it.
         for window in windows.reversed() { window.orderFrontRegardless() }
-        NSApp.activate()
+        NSApp.activate(ignoringOtherApps: true)
         windows[0].makeKeyAndOrderFront(nil)
         await pause()
         let before = windows.map(\.frame)
+        guard windows.allSatisfy(\.isOnActiveSpace) else {
+            check(
+                "test windows are on the current desktop", false,
+                "run it from an ordinary desktop, not a full screen app")
+            return false
+        }
 
         var times: [Double] = []
         func timed() async -> Outcome {

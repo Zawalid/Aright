@@ -70,7 +70,7 @@ struct LayoutsHost: View {
             Task { await model.saveScreen(name: Branding.Copy.layoutName) }
         }
         actions.importFile = {
-            if let file = choose(directories: false, files: true, types: [.json]) { model.read(file) }
+            if let file = FileChooser.choose(directories: false, files: true, types: [.json]) { model.read(file) }
         }
         actions.exportFile = {
             let panel = NSSavePanel()
@@ -103,36 +103,6 @@ struct LayoutsHost: View {
     }
 
     private func add(_ kind: OpenItemKind) {
-        switch kind {
-        case .app:
-            let applications = URL(fileURLWithPath: "/Applications")
-            guard
-                let file = choose(directories: false, files: true, types: [.application], start: applications),
-                let bundleID = Bundle(url: file)?.bundleIdentifier
-            else { return }
-            model.add(.app(bundleID))
-        case .folder:
-            if let folder = choose(directories: true, files: false) { model.add(.folder(short(folder))) }
-        case .file:
-            if let file = choose(directories: false, files: true) { model.add(.file(short(file))) }
-        // Typed into the row itself.
-        case .web, .command:
-            break
-        }
-    }
-
-    /// With "~" for the home folder, so that a shared file does not name the person.
-    private func short(_ url: URL) -> String {
-        (url.path as NSString).abbreviatingWithTildeInPath
-    }
-
-    private func choose(directories: Bool, files: Bool, types: [UTType] = [], start: URL? = nil) -> URL? {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = directories
-        panel.canChooseFiles = files
-        panel.allowsMultipleSelection = false
-        if !types.isEmpty { panel.allowedContentTypes = types }
-        if let start { panel.directoryURL = start }
-        return panel.runModal() == .OK ? panel.url : nil
+        if let item = FileChooser.item(kind) { model.add(item) }
     }
 }

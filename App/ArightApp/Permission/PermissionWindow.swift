@@ -51,6 +51,10 @@ struct PermissionView: View {
     }
 
     private func openSettings() {
+        Self.openAccessibility()
+    }
+
+    static func openAccessibility() {
         // Asking once also adds Aright to the list in System Settings.
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"

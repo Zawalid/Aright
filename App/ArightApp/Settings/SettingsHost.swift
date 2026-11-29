@@ -7,6 +7,7 @@ struct SettingsHost: View {
     let allowed: () -> Bool
     let openPermission: () -> Void
     let showLog: () -> Void
+    let showWelcome: () -> Void
 
     @State private var recorder = ShortcutRecorder()
 
@@ -64,6 +65,7 @@ struct SettingsHost: View {
         actions.setShowsDockIcon = model.setShowsDockIcon
         actions.openPermission = openPermission
         actions.showLog = showLog
+        actions.showWelcome = showWelcome
         return actions
     }
 }

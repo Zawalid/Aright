@@ -43,11 +43,32 @@ final class AppController {
         preference: { [store] in store.preference(for: $0) },
         name: { AppController.appName($0) },
         changed: { [weak self] in self?.settings.refresh() })
+    private let automationLibrary: AutomationLibrary
+    private let launcher: SystemLauncher
+    private let sound = SystemSound()
+    private lazy var runner = AutomationRunner(
+        engine: engine, library: automationLibrary, layouts: layoutLibrary, shapes: library, system: system,
+        launcher: launcher, sound: sound)
+    private lazy var automations: AutomationsModel = AutomationsModel(
+        library: automationLibrary, layouts: layoutLibrary, shapes: library, system: system, sound: sound,
+        runner: runner, name: { AppController.appName($0) },
+        changed: { [weak self] in
+            guard let self else { return }
+            watch.start(times: automations.times)
+        })
+    private var triggers = Triggers(displays: [])
+    private lazy var watch: TriggerWatch = TriggerWatch { [weak self] event in self?.happened(event) }
+    private lazy var welcome = WelcomeModel(store: store, system: system)
+    private lazy var welcomeWindow = WelcomeWindow(
+        welcome: welcome, desktop: CanvasModel(engine: engine, system: system, store: store),
+        keys: { [weak self] in self?.settings.shortcut(for: $0)?.display ?? [] },
+        openApp: { [weak self] in self?.showWindow() })
     private lazy var mainWindow = MainWindow(
         model: model, shapes: shapes, drawOnScreen: { [weak self] in self?.draw() },
         openPermission: { [weak self] in self?.permission.show() }, arranged: { [weak self] in self?.report($0) },
         apps: appsModel, settings: settings, system: systemPages(), layouts: layouts,
-        apply: { [weak self] id in await self?.apply(id) ?? .superseded },
+        apply: { [weak self] id in await self?.apply(id) ?? .superseded }, automations: automations,
+        trying: { [weak self] id in await self?.tryAutomation(id) },
         staysInDock: { [store] in store.showsDockIcon })
     private var started = false
     /// Links that arrived before the app finished starting.
@@ -66,6 +87,9 @@ final class AppController {
         self.afterShapes = afterShapes
         let launcher = SystemLauncher(
             commands: URL.applicationSupportDirectory.appendingPathComponent("Aright/commands"))
+        self.launcher = launcher
+        automationLibrary = AutomationLibrary(
+            file: URL.applicationSupportDirectory.appendingPathComponent("Aright/automations.json"))
         let engine = Engine(system: system, store: store, shapes: library, launcher: launcher) { pressLog.write($0) }
         self.engine = engine
         let model = CanvasModel(engine: engine, system: system, store: store)
@@ -104,7 +128,14 @@ final class AppController {
                 keys: { [weak self] in self?.settings.shortcut(for: .arrange)?.display ?? [] },
                 layouts: { [weak self] in self?.menuLayouts() ?? [] },
                 drawKeys: { [weak self] in self?.settings.shortcut(for: .draw)?.display ?? [] }))
-        if !system.isTrusted { permission.show() }
+        // What is already connected or open does not start anything.
+        triggers = Triggers(displays: TriggerWatch.screenNames)
+        watch.start(times: automations.times)
+        if welcome.isNeeded {
+            welcomeWindow.show()
+        } else if !system.isTrusted {
+            permission.show()
+        }
         let queued = waiting
         waiting = []
         for route in queued { perform(route) }
@@ -146,6 +177,45 @@ final class AppController {
         return await engine.apply(layout)
     }
 
+    /// Something happened that automations may be waiting for.
+    private func happened(_ event: MacEvent) {
+        let firing = triggers.firing(for: event, in: automationLibrary.automations, now: Date())
+        guard !firing.starts.isEmpty || !firing.ends.isEmpty else { return }
+        let runner = self.runner
+        Task {
+            for report in await runner.handle(firing) { ran(report) }
+        }
+    }
+
+    private func tryAutomation(_ id: UUID) async {
+        aim.interrupt()
+        if let report = await automations.tryIt(id) { ran(report) }
+    }
+
+    /// Says what an automation did. Its name and what it opens stay out of the log.
+    private func ran(_ report: RunReport) {
+        automations.note(report)
+        pressLog.write(
+            "automation: \(report.outcome == .restored ? "ended" : "ran"), skipped \(report.skipped.count)"
+                + (report.stopped ? ", stopped" : ""))
+        let name =
+            automationLibrary.automations.first { $0.id == report.automation }?.name
+            ?? Branding.Copy.automationName
+        let words = Branding.Copy.ran(name, report) { AppController.appName($0) ?? Branding.Copy.appName($0) }
+        guard let words else { return }
+        let shapes: ShapeMap? =
+            switch report.outcome {
+            case .arranged(let map): map
+            case .laidOut(let done): done.map
+            default: nil
+            }
+        if let shapes, store.showsMap {
+            map.show(shapes, note: words)
+        } else {
+            label.show(words, seconds: 4)
+        }
+    }
+
     private func menuLayouts() -> [MenuLayout] {
         layoutLibrary.layouts.map {
             MenuLayout(
@@ -158,7 +228,11 @@ final class AppController {
         SystemPages(
             allowed: { [system] in system.isTrusted },
             openPermission: { [weak self] in self?.permission.show() },
-            showLog: { [pressLog] in NSWorkspace.shared.activateFileViewerSelecting([pressLog.file]) })
+            showLog: { [pressLog] in NSWorkspace.shared.activateFileViewerSelecting([pressLog.file]) },
+            showWelcome: { [weak self] in
+                self?.welcome.again()
+                self?.welcomeWindow.show()
+            })
     }
 
     /// The name of an installed app, for one that is not open.
@@ -190,7 +264,9 @@ final class AppController {
     private func report(_ outcome: Outcome) {
         // The request that took over reports for itself.
         if outcome == .superseded { return }
-        if outcome == .needsPermission { permission.show() }
+        welcomeWindow.pressed(outcome)
+        // The welcome explains the permission itself.
+        if outcome == .needsPermission, !welcomeWindow.isOpen { permission.show() }
         if case .laidOut(let done) = outcome {
             report(done)
             return

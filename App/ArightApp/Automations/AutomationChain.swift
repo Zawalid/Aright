@@ -8,6 +8,9 @@ struct AutomationChain: View {
     let icons: any IconProviding
     let actions: AutomationsActions
     let adding: Bool
+    var typing: OpenItemKind?
+
+    @State private var text = ""
 
     private static let lead: CGFloat = 44
     private static let days = ["S", "M", "T", "W", "T", "F", "S"]
@@ -26,7 +29,11 @@ struct AutomationChain: View {
                 }
                 note(for: step)
             }
-            line(automation.steps.isEmpty ? Branding.Copy.then : "", symbol: nil) { add }
+            if let typing {
+                entry(typing)
+            } else {
+                line(automation.steps.isEmpty ? Branding.Copy.then : "", symbol: nil) { add }
+            }
             if adding { menu }
             if automation.trigger.canEnd {
                 divider
@@ -267,9 +274,7 @@ struct AutomationChain: View {
             if let shape = state.shapes.first { kind(.shape(shape.id)) }
             openRow
             kind(.hideOthers(kept: []))
-            row("link", Branding.Copy.stepKind(.link(URL(fileURLWithPath: "/")))) {
-                actions.chooseToOpen(automation.id, .web)
-            }
+            row("link", Branding.Copy.stepKind(.link(URL(fileURLWithPath: "/")))) { start(.web) }
             if let output = state.outputs.first { kind(.sound(uid: output.uid, name: output.name)) }
         }
         .padding(6)
@@ -287,7 +292,12 @@ struct AutomationChain: View {
             Spacer(minLength: 4)
             ForEach([OpenItemKind.app, .folder, .file, .command], id: \.self) { kind in
                 Button {
-                    actions.chooseToOpen(automation.id, kind)
+                    if kind == .command {
+                        start(kind)
+                    } else {
+                        actions.openSteps(nil)
+                        actions.chooseToOpen(automation.id, kind)
+                    }
                 } label: {
                     Image(systemName: kind.symbol).frame(width: 24, height: 24)
                 }
@@ -298,6 +308,39 @@ struct AutomationChain: View {
         }
         .padding(.horizontal, 8)
         .frame(height: 30)
+    }
+
+    private func start(_ kind: OpenItemKind) {
+        text = ""
+        actions.openSteps(nil)
+        actions.type(AutomationsUI.Typing(automation: automation.id, kind: kind))
+    }
+
+    private func entry(_ kind: OpenItemKind) -> some View {
+        let command = kind == .command
+        let example = command ? Branding.Copy.commandExample : Branding.Copy.linkExample
+        return line("", symbol: command ? "terminal" : "link") {
+            TextField(example, text: $text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12, design: command ? .monospaced : .default))
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Graphite.desk))
+                .onSubmit { submit(kind) }
+            Button(Branding.Copy.cancel) { actions.type(nil) }.buttonStyle(QuietButtonStyle(height: 26))
+            Button(Branding.Copy.addLabel) { submit(kind) }.buttonStyle(AccentButtonStyle(height: 26))
+        }
+    }
+
+    private func submit(_ kind: OpenItemKind) {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return }
+        if kind == .command {
+            actions.add(.open(.command(words)), automation.id)
+        } else if let address = URL(string: words.contains(":") ? words : "https://" + words) {
+            actions.add(.link(address), automation.id)
+        }
+        actions.type(nil)
     }
 
     private func kind(_ step: AutomationStep) -> some View {

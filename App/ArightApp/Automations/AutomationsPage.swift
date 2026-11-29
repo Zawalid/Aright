@@ -5,6 +5,9 @@ struct AutomationsActions {
     /// Starts a new one from a kind of trigger.
     var create: (Trigger) -> Void = { _ in }
     var change: (Automation) -> Void = { _ in }
+    var add: (AutomationStep, Automation.ID) -> Void = { _, _ in }
+    /// Opens the field where a link or a command is typed, or closes it.
+    var type: (AutomationsUI.Typing?) -> Void = { _ in }
     var delete: (Automation.ID) -> Void = { _ in }
     var undoDelete: () -> Void = {}
     var tryIt: (Automation.ID) -> Void = { _ in }
@@ -17,8 +20,15 @@ struct AutomationsActions {
 
 /// What is open on the page, which the model need not know.
 struct AutomationsUI: Equatable {
+    struct Typing: Equatable {
+        let automation: Automation.ID
+        /// A web page or a command.
+        let kind: OpenItemKind
+    }
+
     /// The automation whose step menu is open.
     var adding: Automation.ID?
+    var typing: Typing?
 }
 
 /// Each automation as one chain read from top to bottom: what starts it, then what it does.
@@ -88,7 +98,8 @@ struct AutomationsPage: View {
             ForEach(state.automations) { automation in
                 AutomationChain(
                     automation: automation, state: state, icons: icons, actions: actions,
-                    adding: ui.adding == automation.id)
+                    adding: ui.adding == automation.id,
+                    typing: ui.typing?.automation == automation.id ? ui.typing?.kind : nil)
             }
         }
         .frame(width: 680)
@@ -118,6 +129,17 @@ struct AutomationsPage: View {
             }
             .padding(.leading, 14)
             .padding(6)
+            .modifier(Raised(radius: 10))
+            .padding(.bottom, 24)
+        } else if let message = state.message {
+            Button(action: actions.dismiss) {
+                Text(Branding.Copy.message(message))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             .modifier(Raised(radius: 10))
             .padding(.bottom, 24)
         }

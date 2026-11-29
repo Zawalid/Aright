@@ -17,6 +17,9 @@ final class MainWindow: NSObject, NSWindowDelegate {
     private let layouts: LayoutsModel
     /// Applies a saved layout.
     private let apply: (UUID) async -> Outcome
+    private let automations: AutomationsModel
+    /// Tries an automation and says what came of it.
+    private let trying: (UUID) async -> Void
     /// Whether Aright stays in the Dock with its window closed.
     private let staysInDock: () -> Bool
     private let icons = SystemIcons()
@@ -28,8 +31,11 @@ final class MainWindow: NSObject, NSWindowDelegate {
         model: CanvasModel, shapes: ShapesModel, drawOnScreen: @escaping () -> Void,
         openPermission: @escaping () -> Void, arranged: @escaping (Outcome) -> Void, apps: AppsModel,
         settings: SettingsModel, system: SystemPages, layouts: LayoutsModel,
-        apply: @escaping (UUID) async -> Outcome, staysInDock: @escaping () -> Bool
+        apply: @escaping (UUID) async -> Outcome, automations: AutomationsModel,
+        trying: @escaping (UUID) async -> Void, staysInDock: @escaping () -> Bool
     ) {
+        self.automations = automations
+        self.trying = trying
         self.layouts = layouts
         self.apply = apply
         self.apps = apps
@@ -64,7 +70,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
         stepAsideAndRun { await press(model) }
     }
 
-    private func stepAsideAndRun(_ work: @escaping @MainActor () async -> Outcome) {
+    private func stepAsideAndRun(_ work: @escaping @MainActor () async -> Outcome?) {
         // Closed or minimized while the seats were being shown: the press is withdrawn.
         guard window?.isVisible == true else { return }
         // Out of the way first, so the result can be seen. Aright stays the app in front until the desktop has been
@@ -73,7 +79,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
         Task { [weak self] in
             let outcome = await work()
             self?.leaveDock()
-            self?.arranged(outcome)
+            if let outcome { self?.arranged(outcome) }
         }
     }
 
@@ -134,6 +140,13 @@ final class MainWindow: NSObject, NSWindowDelegate {
                 openLayout: { [weak self] id in
                     guard let apply = self?.apply else { return }
                     self?.stepAsideAndRun { await apply(id) }
+                }, automations: automations,
+                tryAutomation: { [weak self] id in
+                    guard let trying = self?.trying else { return }
+                    self?.stepAsideAndRun {
+                        await trying(id)
+                        return nil
+                    }
                 }))
     }
 
@@ -190,10 +203,12 @@ final class MainWindow: NSObject, NSWindowDelegate {
         // Windows that open, close or move without an app changing are picked up by this slower look.
         let shell = self.shell
         let layouts = self.layouts
+        let automations = self.automations
         ticking = Task {
             while !Task.isCancelled {
                 await model.refresh()
                 if shell.page == .layouts { await layouts.appear() }
+                if shell.page == .automations { await automations.appear() }
                 try? await Task.sleep(for: .seconds(2))
             }
         }

@@ -27,15 +27,10 @@ enum Page: CaseIterable, Hashable {
     }
 }
 
-extension Page {
-    /// The pages the app offers. Automations joins once its screens are approved and connected.
-    static let ready: [Page] = [.now, .shapes, .layouts, .apps, .settings]
-}
-
 /// Pages down the left side.
 struct PageSidebar: View {
     let selection: Page
-    var pages = Page.ready
+    var pages = Page.allCases
     /// The person's shapes, listed under the Shapes page.
     var shapes: [UserShape] = []
     var open: UUID?

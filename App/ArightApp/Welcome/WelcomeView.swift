@@ -1,10 +1,6 @@
 import ArightCore
 import SwiftUI
 
-enum WelcomeStep {
-    case permission, firstPress, done
-}
-
 struct WelcomeActions {
     var openSettings: () -> Void = {}
     var skip: () -> Void = {}

@@ -14,6 +14,7 @@ struct SystemPages {
     var allowed: () -> Bool = { true }
     var openPermission: () -> Void = {}
     var showLog: () -> Void = {}
+    var showWelcome: () -> Void = {}
 }
 
 /// The window's content: the pages down the side, and the chosen one.
@@ -29,11 +30,13 @@ struct ShellView: View {
     let system: SystemPages
     let layouts: LayoutsModel
     let openLayout: (UUID) -> Void
+    let automations: AutomationsModel
+    let tryAutomation: (UUID) -> Void
 
     var body: some View {
         HStack(spacing: 0) {
             PageSidebar(
-                selection: shell.page, pages: Page.ready, shapes: shapes.shapes, open: shapes.editor?.shape.id,
+                selection: shell.page, pages: Page.allCases, shapes: shapes.shapes, open: shapes.editor?.shape.id,
                 choosing: shapes.isChoosing,
                 choose: { shell.page = $0 }, openShape: shapesActions.open, newShape: shapesActions.new)
             Group {
@@ -50,14 +53,14 @@ struct ShellView: View {
                         model: layouts, settings: settings, icons: icons, open: openLayout,
                         openPermission: system.openPermission, allowed: system.allowed)
                 case .automations:
-                    EmptyView()
+                    AutomationsHost(model: automations, icons: icons, tryIt: tryAutomation)
                 case .apps:
                     AppsPage(rows: apps.rows, icons: icons, actions: AppsActions.following(apps))
                         .task { await apps.refresh() }
                 case .settings:
                     SettingsHost(
                         model: settings, allowed: system.allowed, openPermission: system.openPermission,
-                        showLog: system.showLog)
+                        showLog: system.showLog, showWelcome: system.showWelcome)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

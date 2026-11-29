@@ -153,6 +153,39 @@ enum Branding {
         static let chooseOne = "Choose"
         static let deleteAutomation = "Delete"
 
+        static let refusedLink = "That is not a link Aright will open. Files cannot be opened this way."
+
+        static func message(_ message: AutomationsMessage) -> String {
+            switch message {
+            case .library(.unreadable(let kept)):
+                "Some saved automations could not be read. The old file is kept as \(kept.lastPathComponent)."
+            case .library(.newerVersion):
+                "These automations were saved by a newer Aright, so they are left as they are."
+            case .library(.cannotSave): "The automations could not be saved."
+            case .refusedItem: refusedItem
+            case .refusedLink: refusedLink
+            }
+        }
+
+        /// What to say after an automation ran, nil when there is nothing to say.
+        static func ran(_ name: String, _ report: RunReport, appName: (String) -> String) -> String? {
+            if report.outcome == .needsPermission { return "\(name) needs the Accessibility permission" }
+            // Whoever stopped it knows.
+            if report.stopped { return nil }
+            if report.outcome == .restored { return "\(name): put back" }
+            var parts: [String] = []
+            if !report.skipped.isEmpty {
+                parts.append(report.skipped.count == 1 ? "1 step skipped" : "\(report.skipped.count) steps skipped")
+            }
+            if case .laidOut(let done) = report.outcome, let note = layoutNote(done, appName: appName) {
+                parts.append(note)
+            }
+            return parts.isEmpty ? name : "\(name): \(parts.joined(separator: ". "))"
+        }
+
+        static let showWelcome = "Welcome screen"
+        static let showWelcomeNote = "The permission and the first press, again."
+
         static func putsBack(_ trigger: Trigger) -> String {
             if case .display = trigger { return "Put things back when the screen is disconnected" }
             return "Put things back when the app quits"

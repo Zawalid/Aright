@@ -39,6 +39,7 @@ struct SettingsActions {
     var setShowsDockIcon: (Bool) -> Void = { _ in }
     var openPermission: () -> Void = {}
     var showLog: () -> Void = {}
+    var showWelcome: () -> Void = {}
 }
 
 struct SettingsPage: View {
@@ -173,6 +174,10 @@ struct SettingsPage: View {
                     Button(Branding.Copy.openSettings, action: actions.openPermission)
                         .buttonStyle(AccentButtonStyle(height: 26))
                 }
+            }
+            divider
+            row(Branding.Copy.showWelcome, note: Branding.Copy.showWelcomeNote) {
+                Button(Branding.Copy.show, action: actions.showWelcome).buttonStyle(QuietButtonStyle(height: 26))
             }
             divider
             row(Branding.Copy.pressLog, note: Branding.Copy.pressLogNote) {

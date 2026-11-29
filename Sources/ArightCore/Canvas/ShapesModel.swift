@@ -20,45 +20,47 @@ public enum ShapesMessage: Equatable, Sendable {
     case library(LibraryProblem)
 }
 
-/// The state behind the Shapes page and the drawing overlay: the shapes, the one being edited, and what stops it.
+/// The state behind the Shapes page and the drawing overlay. On the page every change is saved as it is made; a drawing
+/// is kept only when the person saves it.
 @MainActor
 @Observable
 public final class ShapesModel {
     public private(set) var shapes: [UserShape] = []
     public private(set) var editor: ShapeEditor?
+    /// True while the starting points are on show.
+    public private(set) var isChoosing = false
     /// Why the last edit did nothing.
     public private(set) var refusal: EditRefusal?
     public private(set) var message: ShapesMessage?
     public private(set) var screen: ScreenInfo?
     /// The apps with a window open on that screen.
     public private(set) var apps: [SeatApp] = []
-    /// True while a change of shape waits for the person to give up their changes.
-    public private(set) var isAskingToDiscard = false
+    /// The windows on that screen as a shape, when they can be one.
+    public private(set) var captured: UserShape?
+    public private(set) var captureProblem: Capture.Failure?
+    /// The shape just deleted, which can be brought back.
+    public private(set) var deleted: UserShape?
 
     private let library: ShapeLibrary
     private let system: any WindowSystem
     private let preference: @Sendable (String) -> AppPreference
+    private let autosaves: Bool
     private let changed: @Sendable () async -> Void
-    private var waiting: ShapeEditor?
+    private var telling: Task<Void, Never>?
     /// The shape as it was opened, to tell whether anything was done to it.
     private var opened: UserShape?
 
     public init(
         library: ShapeLibrary, system: any WindowSystem,
-        preference: @escaping @Sendable (String) -> AppPreference,
+        preference: @escaping @Sendable (String) -> AppPreference, autosaves: Bool = true,
         changed: @escaping @Sendable () async -> Void = {}
     ) {
         self.library = library
         self.system = system
         self.preference = preference
+        self.autosaves = autosaves
         self.changed = changed
         shapes = library.shapes
-    }
-
-    /// A new shape, or one that differs from what is saved.
-    public var hasUnsavedChanges: Bool {
-        guard let editor else { return false }
-        return !shapes.contains(editor.shape)
     }
 
     /// Whether anything was done since the shape was opened.
@@ -69,7 +71,8 @@ public final class ShapesModel {
         await look(screen: nil)
         shapes = library.shapes
         message = library.problem.map { .library($0) }
-        if editor == nil, let first = shapes.first { show(ShapeEditor(shape: first)) }
+        if editor == nil, !isChoosing, let first = shapes.first { show(ShapeEditor(shape: first)) }
+        if editor == nil { isChoosing = true }
     }
 
     /// Lists the shapes again, after they were saved from somewhere else.
@@ -77,52 +80,65 @@ public final class ShapesModel {
         shapes = library.shapes
     }
 
-    public func new() async {
+    public func startChoosing() async {
         await look(screen: nil)
-        switchTo(ShapeEditor.new(orientation: orientation))
+        isChoosing = true
+        editor = nil
+        refusal = nil
+        message = nil
     }
 
-    /// A fresh shape for drawing over that screen. Whatever was being edited is given up.
+    public func open(_ id: UUID) async {
+        guard id != editor?.shape.id, let shape = library.shapes.first(where: { $0.id == id }) else { return }
+        show(ShapeEditor(shape: shape))
+    }
+
+    public func create(_ template: ShapeTemplate, name: String) async {
+        await look(screen: nil)
+        add(template.shape(name: unused(name), orientation: orientation))
+    }
+
+    /// A shape from where the windows are: each seat asks for that window's app, the focused one is "in use".
+    public func createFromWindows(name: String) async {
+        await look(screen: nil)
+        guard let captured else {
+            message = .cannotCapture(captureProblem ?? .notStraightCuts)
+            return
+        }
+        add(copy(captured, name: unused(name)))
+    }
+
+    public func duplicate() async {
+        guard let shape = editor?.shape else { return }
+        add(copy(shape, name: unused("\(shape.name) copy")))
+    }
+
+    /// A shape drawn like a built in one.
+    public func duplicate(_ entry: MapEntry, name: String) async {
+        await look(screen: nil)
+        let drawn = Partition(seats: entry.seats) ?? (try? Capture.partition(entry.seats).get())
+        guard let partition = drawn else { return }
+        let rules = partition.seats.indices.map { $0 == 0 ? SeatRule.inUse : .next }
+        add(
+            UserShape(
+                id: UUID(), name: unused(name), partition: partition, rules: rules, inCycle: true,
+                orientation: orientation))
+    }
+
+    /// A fresh shape for drawing over that screen. Nothing is saved until `save`.
     public func drawNew(screen id: ScreenID) async {
         await look(screen: id)
         shapes = library.shapes
         show(ShapeEditor.new(orientation: orientation))
     }
 
-    public func open(_ id: UUID) async {
-        guard id != editor?.shape.id, let shape = library.shapes.first(where: { $0.id == id }) else { return }
-        switchTo(ShapeEditor(shape: shape))
-    }
-
-    /// An unsaved copy of the open shape.
-    public func duplicate() async {
-        guard var copy = editor?.shape else { return }
-        let name = copy.name.isEmpty ? nextName() : "\(copy.name) copy"
-        copy = UserShape(
-            id: UUID(), name: name, partition: copy.partition, rules: copy.rules, inCycle: copy.inCycle,
-            orientation: copy.orientation)
-        // The original's changes live on in the copy, so nothing is lost.
-        show(ShapeEditor(shape: copy))
-    }
-
-    /// An unsaved shape drawn like a built in one.
-    public func duplicate(_ entry: MapEntry, name: String) async {
-        await look(screen: nil)
-        let drawn = Partition(seats: entry.seats) ?? (try? Capture.partition(entry.seats).get())
-        guard let partition = drawn else { return }
-        let rules = partition.seats.indices.map { $0 == 0 ? SeatRule.inUse : .next }
-        switchTo(
-            ShapeEditor(
-                shape: UserShape(
-                    id: UUID(), name: name, partition: partition, rules: rules, inCycle: true,
-                    orientation: orientation)))
-    }
-
     public func edit(_ change: (inout ShapeEditor) -> EditRefusal?) {
         guard var next = editor else { return }
         refusal = change(&next)
         message = nil
+        let altered = next.shape != editor?.shape
         editor = next
+        if altered { keep() }
     }
 
     public func select(_ seat: Int?) {
@@ -138,113 +154,109 @@ public final class ShapesModel {
         update { $0.inCycle = inCycle }
     }
 
-    /// A shape from where the windows are: each seat asks for that window's app, the focused one is "in use".
-    public func captureWindows() async {
-        await look(screen: nil)
-        let snapshot = await system.snapshot()
-        let preference = self.preference
-        guard
-            let candidates = CandidateSelector.select(snapshot, preference: preference, screenOverride: screen?.id)
-        else {
-            message = .cannotCapture(.notStraightCuts)
-            return
-        }
-        let area = candidates.screen.usable
-        let frames = candidates.ordered.map { window in
-            CGRect(
-                x: (window.frame.minX - area.minX) / max(area.width, 1),
-                y: (window.frame.minY - area.minY) / max(area.height, 1),
-                width: window.frame.width / max(area.width, 1), height: window.frame.height / max(area.height, 1))
-        }
-        switch Capture.partition(frames) {
-        case .failure(let failure):
-            message = .cannotCapture(failure)
-        case .success(let partition):
-            let rules = candidates.ordered.enumerated().map { index, window in
-                index == 0 ? SeatRule.inUse : .app(window.bundleID, orNext: true)
-            }
-            switchTo(
-                ShapeEditor(
-                    shape: UserShape(
-                        id: UUID(), name: nextName(), partition: partition, rules: rules, inCycle: true,
-                        orientation: orientation)))
-        }
-    }
-
-    /// False when it could not be kept, with the reason in `message`.
+    /// Keeps a drawing. False when it could not be kept, with the reason in `message`.
     public func save() async -> Bool {
         guard var shape = editor?.shape else { return false }
         let name = shape.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        shape.name = name.isEmpty ? nextName() : name
+        shape.name = name.isEmpty ? unusedNumbered() : name
         guard library.save(shape) else {
             message = .library(library.problem ?? .cannotSave)
             return false
         }
-        var kept = ShapeEditor(shape: shape)
-        kept.selected = editor?.selected
-        show(kept)
+        show(ShapeEditor(shape: shape))
         shapes = library.shapes
         await changed()
         return true
     }
 
-    /// Removes the open shape. The page asks the person before calling this.
     public func delete() async {
-        guard let id = editor?.shape.id else { return }
-        if shapes.contains(where: { $0.id == id }) {
-            guard library.delete(id) else {
-                message = .library(library.problem ?? .cannotSave)
-                return
-            }
-            shapes = library.shapes
-            await changed()
+        guard let shape = editor?.shape else { return }
+        guard library.delete(shape.id) else {
+            message = .library(library.problem ?? .cannotSave)
+            return
         }
+        shapes = library.shapes
         editor = nil
-        if let first = shapes.first { show(ShapeEditor(shape: first)) }
+        if let first = shapes.first {
+            show(ShapeEditor(shape: first))
+        } else {
+            isChoosing = true
+        }
+        deleted = shape
+        await changed()
     }
 
-    public func discard() {
-        let next = waiting ?? shapes.first.map { ShapeEditor(shape: $0) }
-        editor = nil
-        if let next { show(next) } else { clearAsking() }
+    public func undoDelete() async {
+        guard let shape = deleted else { return }
+        deleted = nil
+        add(shape)
     }
 
-    public func keepEditing() {
-        clearAsking()
+    /// Waits until everyone has been told of the last change.
+    public func settled() async {
+        await telling?.value
     }
 
     private var orientation: Orientation { screen.map { Orientation(area: $0.usable) } ?? .landscape }
 
-    private func switchTo(_ next: ShapeEditor) {
-        // Only a blank new shape, or one already saved, can be left without asking.
-        if hasUnsavedChanges, hasDrawn || editor?.shape.partition != .whole {
-            waiting = next
-            isAskingToDiscard = true
-        } else {
-            show(next)
-        }
+    private func add(_ shape: UserShape) {
+        show(ShapeEditor(shape: shape))
+        keep()
     }
 
     private func show(_ next: ShapeEditor) {
         editor = next
         opened = next.shape
+        isChoosing = false
         refusal = nil
         message = nil
-        clearAsking()
-    }
-
-    private func clearAsking() {
-        waiting = nil
-        isAskingToDiscard = false
+        deleted = nil
     }
 
     private func update(_ change: (inout UserShape) -> Void) {
         guard var shape = editor?.shape else { return }
         change(&shape)
+        guard shape != editor?.shape else { return }
         editor?.shape = shape
+        keep()
     }
 
-    private func nextName() -> String {
+    /// Saves the open shape on the page, where there is no Save button.
+    private func keep() {
+        guard autosaves, var shape = editor?.shape else { return }
+        // A name being retyped is empty for a moment; the old one stays on disk meanwhile.
+        if shape.name.trimmingCharacters(in: .whitespaces).isEmpty {
+            shape.name = library.shapes.first { $0.id == shape.id }?.name ?? unusedNumbered()
+        }
+        guard library.save(shape) else {
+            message = .library(library.problem ?? .cannotSave)
+            return
+        }
+        shapes = library.shapes
+        let changed = self.changed
+        let before = telling
+        telling = Task {
+            await before?.value
+            await changed()
+        }
+    }
+
+    private func copy(_ shape: UserShape, name: String) -> UserShape {
+        UserShape(
+            id: UUID(), name: name, partition: shape.partition, rules: shape.rules, inCycle: shape.inCycle,
+            orientation: shape.orientation)
+    }
+
+    /// The name, numbered if another shape has it.
+    private func unused(_ name: String) -> String {
+        let used = Set(library.shapes.map(\.name))
+        guard used.contains(name) else { return name }
+        var number = 2
+        while used.contains("\(name) \(number)") { number += 1 }
+        return "\(name) \(number)"
+    }
+
+    private func unusedNumbered() -> String {
         let used = Set(library.shapes.map(\.name))
         var number = library.shapes.count + 1
         while used.contains("Shape \(number)") { number += 1 }
@@ -258,9 +270,32 @@ public final class ShapesModel {
         let candidates = CandidateSelector.select(snapshot, preference: preference, screenOverride: id)
         let wanted = id ?? candidates?.screen.id ?? snapshot.pointerScreen
         screen = snapshot.screens.first { $0.id == wanted } ?? snapshot.screens.first
-        var seen: Set<String> = []
         let windows = candidates?.screen.id == screen?.id ? candidates?.ordered ?? [] : []
+        var seen: Set<String> = []
         apps = windows.filter { seen.insert($0.bundleID).inserted }
             .map { SeatApp(bundleID: $0.bundleID, name: $0.appName) }
+        capture(windows)
+    }
+
+    private func capture(_ windows: [ManagedWindow]) {
+        captured = nil
+        captureProblem = nil
+        guard let area = screen?.usable, !windows.isEmpty else { return }
+        let frames = windows.map { window in
+            CGRect(
+                x: (window.frame.minX - area.minX) / max(area.width, 1),
+                y: (window.frame.minY - area.minY) / max(area.height, 1),
+                width: window.frame.width / max(area.width, 1), height: window.frame.height / max(area.height, 1))
+        }
+        switch Capture.partition(frames) {
+        case .failure(let failure):
+            captureProblem = failure
+        case .success(let partition):
+            let rules = windows.enumerated().map { index, window in
+                index == 0 ? SeatRule.inUse : .app(window.bundleID, orNext: true)
+            }
+            captured = UserShape(
+                id: UUID(), name: "", partition: partition, rules: rules, inCycle: true, orientation: orientation)
+        }
     }
 }

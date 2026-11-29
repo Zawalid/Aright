@@ -2,40 +2,22 @@ import ArightCore
 import CoreGraphics
 import Foundation
 
-enum EditorTool: CaseIterable, Hashable {
-    case draw, split, join, grid
-
-    var title: String {
-        switch self {
-        case .draw: Branding.Copy.toolDraw
-        case .split: Branding.Copy.toolSplit
-        case .join: Branding.Copy.toolJoin
-        case .grid: Branding.Copy.toolGrid
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .draw: "pencil.line"
-        case .split: "rectangle.split.2x1"
-        case .join: "arrow.right.and.line.vertical.and.arrow.left"
-        case .grid: "square.grid.2x2"
-        }
-    }
-}
-
 /// Everything the Shapes page shows that the model knows.
 struct ShapesScreen {
     var screen: ScreenInfo?
     var shapes: [UserShape] = []
     var apps: [SeatApp] = []
     var editor: ShapeEditor?
+    /// True while the starting points are on show.
+    var isChoosing = false
+    /// The windows as a shape, when they can be one, and why not otherwise.
+    var captured: UserShape?
+    var captureProblem: Capture.Failure?
     /// Why the last edit did nothing.
     var refusal: EditRefusal?
     /// Capture and file problems.
     var message: ShapesMessage?
-    var unsaved = false
-    var asksToDiscard = false
+    var deleted: UserShape?
 
     @MainActor
     init(model: ShapesModel) {
@@ -43,40 +25,41 @@ struct ShapesScreen {
         shapes = model.shapes
         apps = model.apps
         editor = model.editor
+        isChoosing = model.isChoosing
+        captured = model.captured
+        captureProblem = model.captureProblem
         refusal = model.refusal
         message = model.message
-        unsaved = model.hasUnsavedChanges
-        asksToDiscard = model.isAskingToDiscard
+        deleted = model.deleted
     }
 
     init(screen: ScreenInfo, shapes: [UserShape] = [], editor: ShapeEditor? = nil) {
         self.screen = screen
         self.shapes = shapes
         self.editor = editor
+        isChoosing = editor == nil
     }
 }
 
-/// What the person is doing with the pointer, which the model need not know.
+/// What the person is pointing at, which the model need not know.
 struct EditorUI: Equatable {
-    var tool = EditorTool.draw
-    /// The cut being drawn, in fractions of the board.
-    var stroke: Stroke?
-    /// The line from a seat's number while joining by drag.
-    var joining: Stroke?
-    /// The first seat picked with the Join tool.
-    var joinFrom: Int?
-    /// The seat whose grid is being chosen.
-    var gridSeat: Int?
-    /// The shape as a dragged line would leave it.
+    var hovered: Int?
+    /// The box whose choices are open.
+    var menu: Int?
+    /// The split a button under the pointer would make.
+    var split: Split?
+    /// The shape as a dragged handle would leave it, and where that handle is.
     var preview: ShapeEditor?
-    var grab: CanvasHit?
-    /// Where the drag that made `grab` began, so that one cut short leaves nothing behind for the next.
-    var grabbedAt: CGPoint?
-    var asksToDelete = false
+    var dragged: Drag?
 
-    struct Stroke: Equatable {
-        var from: CGPoint
-        var to: CGPoint
+    struct Split: Equatable {
+        var seat: Int
+        var sideBySide: Bool
+    }
+
+    struct Drag: Equatable {
+        var at: CGPoint
+        var share: CGFloat
     }
 }
 
@@ -88,13 +71,13 @@ struct ShapesActions {
     var setInCycle: (Bool) -> Void = { _ in }
     var new: () -> Void = {}
     var open: (UUID) -> Void = { _ in }
+    var create: (ShapeTemplate) -> Void = { _ in }
+    var createFromWindows: () -> Void = {}
     var duplicate: () -> Void = {}
     var delete: () -> Void = {}
-    var save: () -> Void = {}
-    var capture: () -> Void = {}
+    var undoDelete: () -> Void = {}
+    var tryIt: (UUID) -> Void = { _ in }
     var drawOnScreen: () -> Void = {}
-    var discard: () -> Void = {}
-    var keepEditing: () -> Void = {}
 
     /// Connected to a model.
     @MainActor
@@ -104,14 +87,13 @@ struct ShapesActions {
         actions.select = { model.select($0) }
         actions.rename = { model.rename($0) }
         actions.setInCycle = { model.setInCycle($0) }
-        actions.new = { Task { await model.new() } }
+        actions.new = { Task { await model.startChoosing() } }
         actions.open = { id in Task { await model.open(id) } }
+        actions.create = { template in Task { await model.create(template, name: template.title) } }
+        actions.createFromWindows = { Task { await model.createFromWindows(name: Branding.Copy.myDesk) } }
         actions.duplicate = { Task { await model.duplicate() } }
         actions.delete = { Task { await model.delete() } }
-        actions.save = { Task { _ = await model.save() } }
-        actions.capture = { Task { await model.captureWindows() } }
-        actions.discard = { model.discard() }
-        actions.keepEditing = { model.keepEditing() }
+        actions.undoDelete = { Task { await model.undoDelete() } }
         return actions
     }
 }

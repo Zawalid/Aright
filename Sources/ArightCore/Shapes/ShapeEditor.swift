@@ -13,9 +13,7 @@ public struct Divider: Equatable, Sendable {
 }
 
 public enum EditRefusal: Equatable, Sendable {
-    case tooSmall, tooMany, nothingCrossed
-    /// These two do not make a rectangle that straight cuts could make.
-    case notARectangle([Int])
+    case tooSmall, tooMany, lastSeat
 }
 
 /// Changes to one shape, each either whole or refused. Positions are fractions of the screen's usable area; `size` is
@@ -52,88 +50,94 @@ public struct ShapeEditor: Equatable, Sendable {
         return nearest
     }
 
-    /// A drag cuts every seat it crosses by at least half of that seat, along the drag's main direction.
-    public mutating func cut(from: CGPoint, to: CGPoint, size: CGSize, snapping: Bool) -> EditRefusal? {
-        let level = abs(to.x - from.x) * size.width >= abs(to.y - from.y) * size.height
-        let axis: LayoutNode.Axis = level ? .vertical : .horizontal
-        var position = level ? (from.y + to.y) / 2 : (from.x + to.x) / 2
-        if snapping {
-            position = Self.snapped(position, to: dividers.filter { $0.axis == axis }.map(\.position))
-        }
-        let stroke = level ? (min(from.x, to.x), max(from.x, to.x)) : (min(from.y, to.y), max(from.y, to.y))
-        var seats = shape.partition.seats
-        var rules = shape.rules
-        var crossed = false
-        var cuts = 0
-        for (index, seat) in shape.partition.seats.enumerated() {
-            let along = level ? (seat.minX, seat.maxX) : (seat.minY, seat.maxY)
-            let across = level ? (seat.minY, seat.maxY) : (seat.minX, seat.maxX)
-            let covered = min(stroke.1, along.1) - max(stroke.0, along.0)
-            guard covered >= (along.1 - along.0) / 2 - Partition.tolerance,
-                position > across.0 + Partition.tolerance, position < across.1 - Partition.tolerance
-            else { continue }
-            crossed = true
-            let smallest = Partition.smallestSide - Partition.tolerance
-            guard position - across.0 >= smallest, across.1 - position >= smallest else { continue }
-            let (first, second) = Self.halves(of: seat, axis: axis, at: position)
-            seats[index] = first
-            seats.append(second)
-            rules.append(.next)
-            cuts += 1
-        }
-        guard cuts > 0 else { return crossed ? .tooSmall : .nothingCrossed }
-        guard seats.count <= Partition.maximumSeats else { return .tooMany }
-        return commit(seats, rules)
-    }
-
-    /// Two equal halves across the longer side, or the other way.
-    public mutating func split(_ seat: Int, other: Bool, size: CGSize) -> EditRefusal? {
-        guard shape.partition.seats.indices.contains(seat) else { return .nothingCrossed }
-        let rect = shape.partition.seats[seat]
-        let wide = rect.width * size.width >= rect.height * size.height
-        return grid(seat, rows: wide == other ? 2 : 1, columns: wide == other ? 1 : 2)
-    }
-
-    public mutating func grid(_ seat: Int, rows: Int, columns: Int) -> EditRefusal? {
-        guard shape.partition.seats.indices.contains(seat), rows >= 1, columns >= 1 else { return .nothingCrossed }
-        guard rows * columns > 1 else { return nil }
-        guard shape.partition.seats.count - 1 + rows * columns <= Partition.maximumSeats else { return .tooMany }
-        let rect = shape.partition.seats[seat]
-        let width = rect.width / CGFloat(columns)
-        let height = rect.height / CGFloat(rows)
-        let cells = (0..<rows).flatMap { row in
-            (0..<columns).map { column in
-                CGRect(
-                    x: rect.minX + width * CGFloat(column), y: rect.minY + height * CGFloat(row), width: width,
-                    height: height)
-            }
-        }
-        var seats = shape.partition.seats
-        var rules = shape.rules
-        seats[seat] = cells[0]
-        seats += cells.dropFirst()
-        rules += cells.dropFirst().map { _ in .next }
-        return commit(seats, rules)
-    }
-
-    public mutating func join(_ first: Int, _ second: Int) -> EditRefusal? {
+    public func canSplit(_ seat: Int, sideBySide: Bool) -> Bool {
         let seats = shape.partition.seats
-        let refusal = EditRefusal.notARectangle([first, second])
-        guard first != second, seats.indices.contains(first), seats.indices.contains(second) else { return refusal }
-        let both = seats[first].union(seats[second])
-        let area = { (rect: CGRect) in rect.width * rect.height }
-        guard abs(area(both) - area(seats[first]) - area(seats[second])) < Partition.tolerance else { return refusal }
-        var joined = seats
+        guard seats.indices.contains(seat), seats.count < Partition.maximumSeats else { return false }
+        let side = sideBySide ? seats[seat].width : seats[seat].height
+        return side / 2 >= Partition.smallestSide - Partition.tolerance
+    }
+
+    /// Two equal halves. The first keeps the seat's rule; the new one takes the next window.
+    public mutating func split(_ seat: Int, sideBySide: Bool) -> EditRefusal? {
+        guard shape.partition.seats.indices.contains(seat) else { return nil }
+        guard shape.partition.seats.count < Partition.maximumSeats else { return .tooMany }
+        guard canSplit(seat, sideBySide: sideBySide) else { return .tooSmall }
+        let rect = shape.partition.seats[seat]
+        let axis: LayoutNode.Axis = sideBySide ? .horizontal : .vertical
+        let (first, second) = Self.halves(of: rect, axis: axis, at: sideBySide ? rect.midX : rect.midY)
+        var seats = shape.partition.seats
+        seats[seat] = first
+        seats.insert(second, at: seat + 1)
         var rules = shape.rules
-        joined[first] = both
-        if rules[second] == .inUse { rules[first] = .inUse }
-        joined.remove(at: second)
-        rules.remove(at: second)
-        let picked = selected != nil
-        guard commit(joined, rules) == nil else { return refusal }
-        // The selection follows the seat that grew.
-        if picked { selected = second < first ? first - 1 : first }
-        return nil
+        rules.insert(.next, at: seat + 1)
+        return commit(seats, rules)
+    }
+
+    /// The neighbours along one whole side of the seat grow over it.
+    public mutating func remove(_ seat: Int) -> EditRefusal? {
+        let seats = shape.partition.seats
+        guard seats.indices.contains(seat) else { return nil }
+        guard seats.count > 1 else { return .lastSeat }
+        for grown in Self.grownOver(seat, of: seats) {
+            var next = grown
+            next.remove(at: seat)
+            guard Partition(seats: next) != nil else { continue }
+            var rules = shape.rules
+            let wasInUse = rules.remove(at: seat) == .inUse
+            if wasInUse {
+                let area = { (rect: CGRect) in rect.width * rect.height }
+                if let largest = next.indices.max(by: { area(next[$0]) < area(next[$1]) }) {
+                    rules[largest] = .inUse
+                }
+            }
+            let picked = selected
+            let refusal = commit(next, rules)
+            selected = picked.flatMap { $0 == seat ? nil : ($0 > seat ? $0 - 1 : $0) }
+            return refusal
+        }
+        return .tooSmall
+    }
+
+    /// For each side of the seat that its neighbours cover exactly, the seats with those neighbours grown over it.
+    private static func grownOver(_ seat: Int, of seats: [CGRect]) -> [[CGRect]] {
+        let gone = seats[seat]
+        let near = { (a: CGFloat, b: CGFloat) in abs(a - b) <= Partition.tolerance }
+        let within = { (low: CGFloat, high: CGFloat, from: CGFloat, to: CGFloat) in
+            low >= from - Partition.tolerance && high <= to + Partition.tolerance
+        }
+        return [0, 1, 2, 3].compactMap { side in
+            let across = side < 2
+            let neighbours = seats.indices.filter { index in
+                guard index != seat else { return false }
+                let other = seats[index]
+                let touches =
+                    switch side {
+                    case 0: near(other.maxX, gone.minX)
+                    case 1: near(other.minX, gone.maxX)
+                    case 2: near(other.maxY, gone.minY)
+                    default: near(other.minY, gone.maxY)
+                    }
+                return touches
+                    && (across
+                        ? within(other.minY, other.maxY, gone.minY, gone.maxY)
+                        : within(other.minX, other.maxX, gone.minX, gone.maxX))
+            }
+            let covered = neighbours.reduce(CGFloat(0)) { $0 + (across ? seats[$1].height : seats[$1].width) }
+            guard !neighbours.isEmpty, near(covered, across ? gone.height : gone.width) else { return nil }
+            var grown = seats
+            for index in neighbours {
+                let other = seats[index]
+                grown[index] =
+                    across
+                    ? CGRect(
+                        x: min(other.minX, gone.minX), y: other.minY, width: other.width + gone.width,
+                        height: other.height)
+                    : CGRect(
+                        x: other.minX, y: min(other.minY, gone.minY), width: other.width,
+                        height: other.height + gone.height)
+            }
+            return grown
+        }
     }
 
     public var dividers: [Divider] {

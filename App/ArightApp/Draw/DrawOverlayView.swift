@@ -31,9 +31,9 @@ struct DrawOverlayView: View {
             Color.black.opacity(0.62)
             if let editor = state.editor {
                 SeatBoard(
-                    editor: editor, refusal: state.refusal, icons: icons, appName: appName, actions: actions, ui: $ui
+                    editor: editor, apps: state.apps, icons: icons, appName: appName, actions: actions, ui: $ui
                 )
-                .opacity(0.9)
+                .opacity(0.92)
                 .padding(8)
                 .allowsHitTesting(step == .drawing)
             }

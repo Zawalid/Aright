@@ -43,6 +43,20 @@ final class MainWindow: NSObject, NSWindowDelegate {
         window?.orderOut(nil)
     }
 
+    private func arrange(_ press: @escaping @MainActor (CanvasModel) async -> Outcome) {
+        // Closed or minimized while the seats were being shown: the press is withdrawn.
+        guard window?.isVisible == true else { return }
+        // Out of the way first, so the result can be seen. Aright stays the app in front until the desktop has been
+        // read, so the window used before it still leads.
+        stepAside()
+        let model = self.model
+        Task { [weak self] in
+            let outcome = await press(model)
+            self?.leaveDock()
+            self?.arranged(outcome)
+        }
+    }
+
     private func leaveDock() {
         guard window?.isVisible != true else { return }
         NSApp.setActivationPolicy(.accessory)
@@ -72,6 +86,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
     private func content() -> NSView {
         var shapesActions = ShapesActions.following(shapes)
         shapesActions.drawOnScreen = drawOnScreen
+        shapesActions.tryIt = { [weak self] id in self?.arrange { await $0.arrange(shape: id) } }
         let open = shapesActions.open
         let new = shapesActions.new
         let shell = self.shell
@@ -101,18 +116,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
         actions.setWindowsPerScreen = { count in Task { await model.setWindowsPerScreen(count) } }
         actions.setPreference = { preference, window in Task { await model.setPreference(preference, of: window) } }
         actions.chooseScreen = { screen in Task { await model.choose(screen: screen) } }
-        actions.arrange = { [weak self] in
-            // Closed or minimized while the seats were being shown: the press is withdrawn.
-            guard self?.window?.isVisible == true else { return }
-            // Out of the way first, so the result can be seen. Aright stays the app in front until the desktop has
-            // been read, so the window used before it still leads.
-            self?.stepAside()
-            Task { [weak self] in
-                let outcome = await model.arrange()
-                self?.leaveDock()
-                self?.arranged(outcome)
-            }
-        }
+        actions.arrange = { [weak self] in self?.arrange { await $0.arrange() } }
         actions.putBack = { Task { _ = await model.putBack() } }
         actions.openPermission = openPermission
         let shapes = self.shapes

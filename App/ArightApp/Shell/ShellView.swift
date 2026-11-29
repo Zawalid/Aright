@@ -22,6 +22,7 @@ struct ShellView: View {
         HStack(spacing: 0) {
             PageSidebar(
                 selection: shell.page, shapes: shapes.shapes, open: shapes.editor?.shape.id,
+                choosing: shapes.isChoosing,
                 choose: { shell.page = $0 }, openShape: shapesActions.open, newShape: shapesActions.new)
             Group {
                 switch shell.page {

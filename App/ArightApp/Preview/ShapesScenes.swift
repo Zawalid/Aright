@@ -22,18 +22,20 @@ extension PreviewCatalog {
             window(
                 id, .shapes, state.editor?.shape.id, AnyView(ShapesPage(state: state, icons: icons, ui: ui)))
         }
-        var drawingUI = EditorUI()
-        drawingUI.stroke = EditorUI.Stroke(from: CGPoint(x: 0.04, y: 0.64), to: CGPoint(x: 0.52, y: 0.68))
-        var refused = editing
-        refused.refusal = .notARectangle([0, 1])
-        var failed = ShapesScreen(screen: PreviewStates.builtIn, shapes: editing.shapes)
-        failed.message = .cannotCapture(.notStraightCuts)
-        var asking = editing
-        asking.asksToDiscard = true
-        var grid = EditorUI(tool: .grid)
-        grid.gridSeat = 0
-        var rules = editing
-        rules.editor?.selected = 2
+        var starting = ShapesScreen(screen: PreviewStates.builtIn, shapes: editing.shapes)
+        starting.apps = editing.apps
+        starting.captured = editing.shapes.first
+        var hover = EditorUI()
+        hover.hovered = 2
+        hover.split = EditorUI.Split(seat: 2, sideBySide: true)
+        var wide = EditorUI()
+        wide.hovered = 0
+        var menu = EditorUI()
+        menu.menu = 1
+        var gone = editing
+        gone.deleted = editing.shapes.last
+        var upright = ShapesScreen(screen: PreviewStates.upright)
+        upright.captureProblem = .notStraightCuts
         let overlay = { (id: String, step: DrawStep) in
             PreviewScene(id, width: 1200, height: 776) {
                 DrawOverlayView(state: editing, step: step, icons: icons)
@@ -41,13 +43,13 @@ extension PreviewCatalog {
         }
         return [
             window("shell-now", .now, nil, AnyView(now)),
-            shapesPage("shapes-editing", editing, drawingUI),
-            shapesPage("shapes-kind", rules, EditorUI()),
-            shapesPage("shapes-grid", editing, grid),
-            shapesPage("shapes-empty", ShapesScreen(screen: PreviewStates.builtIn), EditorUI()),
-            shapesPage("shapes-refused", refused, EditorUI(tool: .join)),
-            shapesPage("shapes-capture-failed", failed, EditorUI()),
-            shapesPage("shapes-asking", asking, EditorUI()),
+            shapesPage("shapes-start", starting, EditorUI()),
+            shapesPage("shapes-start-upright", upright, EditorUI()),
+            shapesPage("shapes-editing", editing, EditorUI()),
+            shapesPage("shapes-hover", editing, hover),
+            shapesPage("shapes-hover-wide", editing, wide),
+            shapesPage("shapes-menu", editing, menu),
+            shapesPage("shapes-deleted", gone, EditorUI()),
             overlay("draw-overlay", .drawing),
             overlay("draw-saved", .saved),
         ]
@@ -78,7 +80,6 @@ private enum ShapesSamples {
             SeatApp(bundleID: "com.google.Chrome", name: "Chrome"),
             SeatApp(bundleID: "com.apple.finder", name: "Finder"),
         ]
-        state.unsaved = true
         return state
     }
 }

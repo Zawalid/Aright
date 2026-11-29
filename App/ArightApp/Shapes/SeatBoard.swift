@@ -2,11 +2,11 @@ import AppKit
 import ArightCore
 import SwiftUI
 
-/// The seats of the shape being edited, filling the room it is given, with every pointer gesture on them. Used inside
-/// the page's picture of the screen and over the screen itself.
+/// The boxes of the shape being edited, filling the room given. Point at a box to split or remove it, click it to say
+/// what goes in it, drag a handle to resize. Used inside the page's picture of the screen and over the screen itself.
 struct SeatBoard: View {
     let editor: ShapeEditor
-    var refusal: EditRefusal?
+    let apps: [SeatApp]
     let icons: any IconProviding
     let appName: (String) -> String
     let actions: ShapesActions
@@ -14,10 +14,6 @@ struct SeatBoard: View {
 
     private static let inset: CGFloat = 4
     private static let space = "board"
-    /// Rows then columns, as the seat menu offers them.
-    private static let grids = [[1, 3], [3, 1], [2, 2], [2, 3], [3, 2]]
-    /// A drag shorter than this is a click.
-    private static let still: CGFloat = 6
 
     private var shown: ShapeEditor { ui.preview ?? editor }
 
@@ -26,213 +22,171 @@ struct SeatBoard: View {
             let size = proxy.size
             ZStack(alignment: .topLeading) {
                 ForEach(Array(shown.shape.partition.seats.enumerated()), id: \.offset) { index, seat in
-                    place(index, seat, in: size)
+                    box(index, frame(seat, in: size))
                 }
-                if let stroke = ui.stroke { cutLine(stroke, in: size) }
-                if let joining = ui.joining { line(joining, in: size) }
-                ForEach(Array(shown.dividers.enumerated()), id: \.offset) { _, divider in
-                    handle(divider, in: size)
+                if let split = ui.split { splitLine(split, in: size) }
+                ForEach(Array(shown.dividers.enumerated()), id: \.offset) { index, divider in
+                    handle(
+                        divider, original: editor.dividers.indices.contains(index) ? editor.dividers[index] : nil,
+                        in: size)
                 }
-                if let seat = ui.gridSeat, shown.shape.partition.seats.indices.contains(seat) {
-                    gridCard(seat, in: size)
-                }
+                if let drag = ui.dragged { tag(drag, in: size) }
+                if let menu = ui.menu, shown.shape.rules.indices.contains(menu) { card(menu, in: size) }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
-            .contentShape(Rectangle())
             .coordinateSpace(name: Self.space)
-            .gesture(pointer(size))
         }
     }
 
-    private func place(_ index: Int, _ seat: CGRect, in size: CGSize) -> some View {
-        let refused: [Int] = if case .notARectangle(let seats) = refusal { seats } else { [] }
-        let frame = CGRect(
-            x: seat.minX * size.width, y: seat.minY * size.height, width: seat.width * size.width,
-            height: seat.height * size.height
+    private func frame(_ unit: CGRect, in size: CGSize) -> CGRect {
+        CGRect(
+            x: unit.minX * size.width, y: unit.minY * size.height, width: unit.width * size.width,
+            height: unit.height * size.height
         ).insetBy(dx: Self.inset, dy: Self.inset)
+    }
+
+    private func box(_ index: Int, _ frame: CGRect) -> some View {
+        let rule = shown.shape.rules[index]
+        let hovered = ui.hovered == index
         return SeatPicture(
-            number: index + 1, rule: shown.shape.rules[index], icons: icons, appName: appName,
-            selected: shown.selected == index || ui.joinFrom == index, refused: refused.contains(index)
+            rule: rule, icons: icons, appName: appName, selected: ui.menu == index, hovered: hovered
         )
+        .onTapGesture { open(index) }
+        .overlay(alignment: .bottom) {
+            if hovered, ui.menu != index, ui.dragged == nil { tools(index, size: frame.size) }
+        }
         .frame(width: max(frame.width, 1), height: max(frame.height, 1))
-        .contextMenu { menu(index, size: size) }
-        .accessibilityAction { actions.select(index) }
-        .accessibilityAction(named: Branding.Copy.splitSeat) { split(index, other: false, size: size) }
+        .onHover { over in
+            if over {
+                ui.hovered = index
+            } else if ui.hovered == index {
+                ui.hovered = nil
+                ui.split = nil
+            }
+        }
+        .contextMenu {
+            Button(Branding.Copy.whatGoesHere) { open(index) }
+            Button(Branding.Copy.sideBySide) { split(index, true) }.disabled(!editor.canSplit(index, sideBySide: true))
+            Button(Branding.Copy.topAndBottom) { split(index, false) }
+                .disabled(!editor.canSplit(index, sideBySide: false))
+            Button(Branding.Copy.remove) { remove(index) }.disabled(editor.shape.partition.seats.count < 2)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Branding.Copy.box(index + 1, Branding.Copy.who(rule, appName: appName)))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open(index) }
+        .accessibilityAction(named: Branding.Copy.sideBySide) { split(index, true) }
+        .accessibilityAction(named: Branding.Copy.topAndBottom) { split(index, false) }
+        .accessibilityAction(named: Branding.Copy.remove) { remove(index) }
         .offset(x: frame.minX, y: frame.minY)
     }
 
-    /// Everything a drag does, for the keyboard and the menu.
-    @ViewBuilder
-    private func menu(_ index: Int, size: CGSize) -> some View {
-        Button(Branding.Copy.splitSeat) { split(index, other: false, size: size) }
-        Button(Branding.Copy.splitOtherWay) { split(index, other: true, size: size) }
-        Menu(Branding.Copy.toolGrid) {
-            ForEach(Self.grids, id: \.self) { choice in
-                let (rows, columns) = (choice[0], choice[1])
-                Button(Branding.Copy.gridChoice(rows, columns)) {
-                    actions.edit { $0.grid(index, rows: rows, columns: columns) }
-                }
-            }
+    private func open(_ index: Int) {
+        let next = ui.menu == index ? nil : index
+        ui.menu = next
+        ui.split = nil
+        actions.select(next)
+    }
+
+    private func split(_ index: Int, _ sideBySide: Bool) {
+        ui.menu = nil
+        ui.split = nil
+        actions.edit { $0.split(index, sideBySide: sideBySide) }
+    }
+
+    private func remove(_ index: Int) {
+        ui.menu = nil
+        ui.split = nil
+        ui.hovered = nil
+        actions.edit { $0.remove(index) }
+    }
+
+    /// Split and remove, on the box under the pointer. Stacked when the box is narrow.
+    private func tools(_ index: Int, size: CGSize) -> some View {
+        let narrow = size.width < 340
+        let short = size.height < 170
+        let layout =
+            narrow && !short
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
+        let words = !short || size.width >= 360
+        return layout {
+            tool("rectangle.split.2x1", Branding.Copy.sideBySide, words: words, index: index, sideBySide: true)
+            tool("rectangle.split.1x2", Branding.Copy.topAndBottom, words: words, index: index, sideBySide: false)
+            ToolPill(symbol: "xmark", title: Branding.Copy.remove, words: words, warns: true) { remove(index) }
+                .disabled(editor.shape.partition.seats.count < 2)
         }
-        Menu(Branding.Copy.joinWith) {
-            ForEach(editor.shape.partition.seats.indices.filter { $0 != index }, id: \.self) { other in
-                Button(Branding.Copy.seatHeading(other + 1)) { actions.edit { $0.join(index, other) } }
-            }
+        .padding(4)
+        .modifier(Raised(radius: 10))
+        .fixedSize()
+        .padding(.bottom, short ? 4 : 12)
+    }
+
+    private func tool(
+        _ symbol: String, _ title: String, words: Bool, index: Int, sideBySide: Bool
+    ) -> some View {
+        ToolPill(symbol: symbol, title: title, words: words) {
+            split(index, sideBySide)
         }
-    }
-
-    private func split(_ seat: Int, other: Bool, size: CGSize) {
-        actions.edit { $0.split(seat, other: other, size: size) }
-    }
-
-    private var snapping: Bool { !NSEvent.modifierFlags.contains(.command) }
-
-    private func unit(_ point: CGPoint, _ size: CGSize) -> CGPoint {
-        CGPoint(x: point.x / max(size.width, 1), y: point.y / max(size.height, 1))
-    }
-
-    private func pointer(_ size: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
-            .onChanged { drag in
-                if ui.grabbedAt != drag.startLocation {
-                    ui.grab = nil
-                    ui.joining = nil
-                    ui.stroke = nil
-                    ui.preview = nil
-                }
-                ui.grabbedAt = drag.startLocation
-                let grab = ui.grab ?? CanvasHit.at(drag.startLocation, editor: editor, size: size)
-                ui.grab = grab
-                let moved = hypot(drag.translation.width, drag.translation.height) > Self.still
-                guard moved else { return }
-                let stroke = EditorUI.Stroke(from: unit(drag.startLocation, size), to: unit(drag.location, size))
-                switch grab {
-                case .badge: ui.joining = stroke
-                case .divider(let divider):
-                    var next = editor
-                    _ = next.move(divider, to: position(divider, drag.location, size), snapping: snapping)
-                    ui.preview = next
-                case .seat:
-                    if ui.tool == .draw {
-                        ui.stroke = stroke
-                        ui.gridSeat = nil
-                    }
-                case .nothing: break
-                }
-            }
-            .onEnded { drag in
-                let grab = ui.grab ?? CanvasHit.at(drag.startLocation, editor: editor, size: size)
-                ui.grabbedAt = nil
-                let moved = hypot(drag.translation.width, drag.translation.height) > Self.still
-                ui.grab = nil
-                ui.stroke = nil
-                ui.joining = nil
-                ui.preview = nil
-                switch grab {
-                case .badge(let seat):
-                    if moved, case let end = CanvasHit.at(drag.location, editor: editor, size: size),
-                        let other = end.seatNumber
-                    {
-                        actions.edit { $0.join(seat, other) }
-                    } else if !moved {
-                        click(seat, size: size)
-                    }
-                case .divider(let divider):
-                    guard moved else { return }
-                    let target = position(divider, drag.location, size)
-                    let snapping = self.snapping
-                    actions.edit { $0.move(divider, to: target, snapping: snapping) }
-                case .seat(let seat):
-                    if !moved {
-                        click(seat, size: size)
-                    } else if ui.tool == .draw {
-                        let from = unit(drag.startLocation, size)
-                        let to = unit(drag.location, size)
-                        let snapping = self.snapping
-                        actions.edit { $0.cut(from: from, to: to, size: size, snapping: snapping) }
-                    }
-                case .nothing: break
-                }
-            }
-    }
-
-    private func position(_ divider: ArightCore.Divider, _ point: CGPoint, _ size: CGSize) -> CGFloat {
-        let at = unit(point, size)
-        return divider.axis == .horizontal ? at.x : at.y
-    }
-
-    private func click(_ seat: Int, size: CGSize) {
-        switch ui.tool {
-        case .draw:
-            actions.select(seat)
-        case .split:
-            split(seat, other: NSEvent.modifierFlags.contains(.option), size: size)
-        case .join:
-            if let first = ui.joinFrom, first != seat {
-                ui.joinFrom = nil
-                actions.edit { $0.join(first, seat) }
+        .disabled(!editor.canSplit(index, sideBySide: sideBySide))
+        .onHover { over in
+            if over, editor.canSplit(index, sideBySide: sideBySide) {
+                ui.split = EditorUI.Split(seat: index, sideBySide: sideBySide)
             } else {
-                ui.joinFrom = seat
-                actions.select(seat)
+                ui.split = nil
             }
-        case .grid:
-            actions.select(seat)
-            ui.gridSeat = seat
         }
     }
 
-    private func point(_ unit: CGPoint, _ size: CGSize) -> CGPoint {
-        CGPoint(x: unit.x * size.width, y: unit.y * size.height)
-    }
-
-    private func line(_ stroke: EditorUI.Stroke, in size: CGSize) -> some View {
-        let to = point(stroke.to, size)
-        return ZStack(alignment: .topLeading) {
+    /// Where the split under the pointer would fall.
+    @ViewBuilder
+    private func splitLine(_ split: EditorUI.Split, in size: CGSize) -> some View {
+        if shown.shape.partition.seats.indices.contains(split.seat) {
+            let box = frame(shown.shape.partition.seats[split.seat], in: size)
             Path { path in
-                path.move(to: point(stroke.from, size))
-                path.addLine(to: to)
+                if split.sideBySide {
+                    path.move(to: CGPoint(x: box.midX, y: box.minY + 8))
+                    path.addLine(to: CGPoint(x: box.midX, y: box.maxY - 8))
+                } else {
+                    path.move(to: CGPoint(x: box.minX + 8, y: box.midY))
+                    path.addLine(to: CGPoint(x: box.maxX - 8, y: box.midY))
+                }
             }
-            .stroke(Graphite.mark, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-            Circle().fill(Graphite.mark).frame(width: 10, height: 10).position(to)
-        }
-        .allowsHitTesting(false)
-    }
-
-    /// The line being drawn and where it will cut.
-    private func cutLine(_ stroke: EditorUI.Stroke, in size: CGSize) -> some View {
-        let level =
-            abs(stroke.to.x - stroke.from.x) * size.width >= abs(stroke.to.y - stroke.from.y) * size.height
-        let middle = level ? (stroke.from.y + stroke.to.y) / 2 : (stroke.from.x + stroke.to.x) / 2
-        let axis: LayoutNode.Axis = level ? .vertical : .horizontal
-        let others = editor.dividers.filter { $0.axis == axis }.map(\.position)
-        let share = snapping ? ShapeEditor.snapped(middle, to: others) : middle
-        let end = point(stroke.to, size)
-        return ZStack(alignment: .topLeading) {
-            line(stroke, in: size)
-            Text(Branding.Copy.cutAt(share))
-                .font(.system(size: 11, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(Graphite.ink)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Graphite.mark))
-                .fixedSize()
-                .position(x: min(max(end.x, 36), size.width - 36), y: max(end.y - 20, 12))
-        }
-        .allowsHitTesting(false)
-    }
-
-    /// A line between seats: it shows itself under the pointer, and steps with the accessibility actions.
-    private func handle(_ divider: ArightCore.Divider, in size: CGSize) -> some View {
-        let across = divider.axis == .horizontal
-        let middle = (divider.span.lowerBound + divider.span.upperBound) / 2
-        let center = point(
-            across ? CGPoint(x: divider.position, y: middle) : CGPoint(x: middle, y: divider.position), size)
-        return Capsule()
-            .fill(ui.preview == nil ? Color.white.opacity(0.4) : Graphite.mark)
-            .frame(width: across ? 4 : 32, height: across ? 32 : 4)
-            .position(center)
+            .stroke(Graphite.mark, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
             .allowsHitTesting(false)
+        }
+    }
+
+    private func handle(_ divider: ArightCore.Divider, original: ArightCore.Divider?, in size: CGSize) -> some View {
+        DividerHandle(divider: divider, size: size, held: ui.dragged != nil && divider.position == ui.dragged?.share)
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .named(Self.space))
+                    .onChanged { drag in
+                        // The line being held is the one the saved shape has, whatever the preview now shows.
+                        guard let held = original else { return }
+                        ui.menu = nil
+                        var next = editor
+                        let across = held.axis == .horizontal
+                        let to = across ? drag.location.x / size.width : drag.location.y / size.height
+                        let snapping = !NSEvent.modifierFlags.contains(.command)
+                        guard next.move(held, to: to, snapping: snapping) == nil else { return }
+                        let share =
+                            snapping
+                            ? ShapeEditor.snapped(
+                                to,
+                                to: editor.dividers.filter { $0.axis == held.axis && $0 != held }.map(\.position))
+                            : to
+                        ui.preview = next
+                        ui.dragged = EditorUI.Drag(at: drag.location, share: share)
+                    }
+                    .onEnded { _ in
+                        let result = ui.preview
+                        let share = ui.dragged?.share
+                        ui.preview = nil
+                        ui.dragged = nil
+                        guard result != nil, let held = original, let share else { return }
+                        actions.edit { $0.move(held, to: share, snapping: false) }
+                    }
+            )
             .accessibilityElement()
             .accessibilityLabel(Branding.Copy.divider)
             .accessibilityValue(Branding.Copy.percent(divider.position))
@@ -242,63 +196,105 @@ struct SeatBoard: View {
             }
     }
 
-    private func gridCard(_ seat: Int, in size: CGSize) -> some View {
-        let frame = shown.shape.partition.seats[seat]
-        return GridPicker { rows, columns in
-            ui.gridSeat = nil
-            actions.edit { $0.grid(seat, rows: rows, columns: columns) }
-        }
+    private func tag(_ drag: EditorUI.Drag, in size: CGSize) -> some View {
+        Text(Branding.Copy.percent(drag.share))
+            .font(.system(size: 11, weight: .bold))
+            .monospacedDigit()
+            .foregroundStyle(Graphite.ink)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Graphite.mark))
+            .fixedSize()
+            .position(x: min(max(drag.at.x, 28), size.width - 28), y: max(drag.at.y - 24, 12))
+            .allowsHitTesting(false)
+    }
+
+    private func card(_ seat: Int, in size: CGSize) -> some View {
+        let box = frame(shown.shape.partition.seats[seat], in: size)
+        let rule = shown.shape.rules[seat]
+        let half = ChoiceCard.width / 2
+        let tall = ChoiceCard.height(for: rule) / 2
+        return ChoiceCard(
+            rule: rule, apps: apps, icons: icons, appName: appName,
+            choose: { next in
+                actions.edit { editor in
+                    editor.setRule(next, for: seat)
+                    return nil
+                }
+            },
+            close: { open(seat) }
+        )
         .position(
-            x: min(max(frame.midX * size.width, 90), size.width - 90),
-            y: min(max(frame.midY * size.height, 100), size.height - 100))
+            x: min(max(box.midX, half + 4), max(size.width - half - 4, half)),
+            y: min(max(box.midY, tall + 4), max(size.height - tall - 4, tall)))
     }
 }
 
-/// Rows and columns for one seat, picked from a small square.
-private struct GridPicker: View {
-    let choose: (Int, Int) -> Void
+/// A handle in the middle of a line between boxes; the whole line can be dragged.
+private struct DividerHandle: View {
+    let divider: ArightCore.Divider
+    let size: CGSize
+    let held: Bool
 
-    @State private var over: (rows: Int, columns: Int)?
+    @State private var hovered = false
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text(Branding.Copy.gridChoice(over?.rows ?? 1, over?.columns ?? 1)).font(.system(size: 12))
-            VStack(spacing: 4) {
-                ForEach(1...4, id: \.self) { row in
-                    HStack(spacing: 4) {
-                        ForEach(1...4, id: \.self) { column in
-                            cell(row, column)
-                        }
-                    }
+        let across = divider.axis == .horizontal
+        let length = (divider.span.upperBound - divider.span.lowerBound) * (across ? size.height : size.width)
+        let middle = (divider.span.lowerBound + divider.span.upperBound) / 2
+        let center =
+            across
+            ? CGPoint(x: divider.position * size.width, y: middle * size.height)
+            : CGPoint(x: middle * size.width, y: divider.position * size.height)
+        let long = min(44, length * 0.7)
+        Capsule()
+            .fill(hovered || held ? Graphite.mark : Color.white.opacity(0.55))
+            .frame(width: across ? 5 : long, height: across ? long : 5)
+            // Short of the ends, so that two lines meeting do not cover each other.
+            .frame(width: across ? 16 : max(length - 32, 20), height: across ? max(length - 32, 20) : 16)
+            .contentShape(Rectangle())
+            .onHover { over in
+                hovered = over
+                if over {
+                    (across ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push()
+                } else {
+                    NSCursor.pop()
                 }
             }
-        }
-        .foregroundStyle(Graphite.text)
-        .padding(12)
-        .modifier(Raised(radius: 10))
-    }
-
-    private func cell(_ row: Int, _ column: Int) -> some View {
-        let lit = over.map { row <= $0.rows && column <= $0.columns } ?? false
-        return Button {
-            choose(row, column)
-        } label: {
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(lit ? Graphite.mark : Color.white.opacity(0.16))
-                .frame(width: 26, height: 20)
-        }
-        .buttonStyle(.plain)
-        .onHover { if $0 { over = (row, column) } }
-        .accessibilityLabel(Branding.Copy.gridChoice(row, column))
+            .onDisappear { if hovered { NSCursor.pop() } }
+            .position(center)
     }
 }
 
-extension CanvasHit {
-    /// The seat under the pointer, whether on its number or elsewhere on it.
-    var seatNumber: Int? {
-        switch self {
-        case .badge(let seat), .seat(let seat): seat
-        case .divider, .nothing: nil
+private struct ToolPill: View {
+    let symbol: String
+    let title: String
+    let words: Bool
+    var warns = false
+    let action: () -> Void
+
+    @State private var hovered = false
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: symbol)
+                if words { Text(title).font(.system(size: 12, weight: .semibold)) }
+            }
+            .foregroundStyle(Graphite.text)
+            .padding(.horizontal, 9)
+            .frame(height: 30)
+            .background(
+                shape.fill(hovered && enabled ? (warns ? Color(hex: 0xFF6455).opacity(0.28) : Graphite.chosen) : .clear)
+            )
+            .opacity(enabled ? 1 : 0.3)
+            .contentShape(shape)
         }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(title)
+        .accessibilityLabel(title)
     }
 }

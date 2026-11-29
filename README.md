@@ -11,8 +11,8 @@ Status: in development, not released. Verified only on macOS 26; the minimum is 
 - **Control-Option-Shift-A** puts everything back.
 - The menu bar icon opens a panel with the same actions and **Open Aright**, whose Now page shows what the key will do.
   Drag one app onto another to swap them, pick a shape, set the main width, the gap and the windows per screen.
-- **Shapes** in the window's sidebar: make your own by cutting, joining and resizing, or from your windows as they are,
-  and say who sits in each seat. **Control-Option-D** draws one on the screen itself.
+- **Shapes** in the window's sidebar: start from a ready made shape or your windows as they are, split, remove and
+  resize boxes, and say what goes in each. **Control-Option-D** draws one on the screen itself.
 - Links: `aright://arrange`, `aright://putback`, `aright://open`.
 
 Three to six windows per screen get a seat (four by default); the rest wait behind. Your shapes are kept in

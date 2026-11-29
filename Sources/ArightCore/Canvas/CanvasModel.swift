@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Observation
 
 /// The state behind the desktop picture: what the key will do, and the ways to change it.
@@ -110,6 +111,14 @@ public final class CanvasModel {
             self.chosen = nil
         }
         let outcome = await engine.arrange(screen: chosen)
+        edit = nil
+        await refresh()
+        return outcome
+    }
+
+    /// Arranges with one of the person's shapes now.
+    public func arrange(shape: UUID) async -> Outcome {
+        let outcome = await engine.arrange(screen: chosen, shape: shape)
         edit = nil
         await refresh()
         return outcome

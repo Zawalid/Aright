@@ -1,50 +1,55 @@
 import ArightCore
 import SwiftUI
 
-/// One seat of a shape being edited: its number, and who sits there.
+/// One box of a shape: what goes in it, said large.
 struct SeatPicture: View {
-    let number: Int
     let rule: SeatRule
     let icons: any IconProviding
-    var appName: (String) -> String = { $0 }
+    let appName: (String) -> String
     var selected = false
-    var refused = false
+    var hovered = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: WindowTile.radius, style: .continuous)
         GeometryReader { proxy in
-            let roomy = proxy.size.height >= 110 && proxy.size.width >= 110
-            ZStack(alignment: .topLeading) {
-                VStack(spacing: 8) {
-                    if roomy { mark.frame(width: 44, height: 44) }
+            let size = proxy.size
+            let low = size.height < 170 && size.width >= 240
+            let layout =
+                low ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 8))
+            let side = min(56, max(20, min(size.width, size.height) * (low ? 0.4 : 0.22)))
+            layout {
+                if size.height >= 56 { mark.frame(width: side, height: side) }
+                VStack(alignment: low ? .leading : .center, spacing: 2) {
                     Text(Branding.Copy.who(rule, appName: appName))
-                        .font(.system(size: roomy ? 14 : 11, weight: .semibold))
-                    if roomy, let fallback = Branding.Copy.fallback(rule) {
-                        Text(fallback).font(.system(size: 11)).foregroundStyle(Graphite.soft)
+                        .font(.system(size: size.width < 180 ? 12 : 15, weight: .semibold))
+                    if size.width >= 150, low || size.height >= 150 {
+                        Text(Branding.Copy.detail(rule)).font(.system(size: 12)).foregroundStyle(Graphite.soft)
+                    }
+                    if size.height >= 190, size.width >= 150 {
+                        Text(Branding.Copy.clickToChange)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Graphite.mark)
+                            .padding(.top, 4)
+                            .opacity(hovered ? 1 : 0)
                     }
                 }
                 .lineLimit(1)
-                .padding(.horizontal, 8)
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                Text("\(number)")
-                    .font(.system(size: 11, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(rule == .inUse ? Graphite.ink : Graphite.text)
-                    .frame(width: 22, height: 22)
-                    .background(Circle().fill(rule == .inUse ? Graphite.mark : Graphite.chosen))
-                    .padding(8)
             }
+            .padding(.horizontal, 8)
+            .frame(width: size.width, height: size.height)
         }
-        .background(shape.fill(rule == .empty ? Color.white.opacity(0.02) : Graphite.window))
+        .background(shape.fill(rule == .empty ? Color.white.opacity(0.015) : Graphite.window))
         .overlay(
             shape.strokeBorder(
-                refused ? Color(hex: 0xFF6B5E) : (selected ? Graphite.text : Graphite.rim),
-                style: StrokeStyle(
-                    lineWidth: selected || refused ? 2 : 1, dash: rule == .empty || refused ? [6, 5] : []))
+                border, style: StrokeStyle(lineWidth: selected ? 2 : 1.5, dash: rule == .empty ? [6, 5] : []))
         )
         .contentShape(shape)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Branding.Copy.seat(number, Branding.Copy.who(rule, appName: appName)))
+    }
+
+    private var border: Color {
+        if selected { return Graphite.text }
+        if rule == .inUse { return Graphite.mark }
+        return hovered ? Color.white.opacity(0.4) : Graphite.rim
     }
 
     @ViewBuilder
@@ -56,7 +61,7 @@ struct SeatPicture: View {
             } else {
                 symbol("app.dashed")
             }
-        case .inUse: symbol("cursorarrow.rays", color: Graphite.mark)
+        case .inUse: symbol("star", color: Graphite.mark)
         case .next: symbol("macwindow")
         case .empty: symbol("minus")
         case .kind(let kind, _): symbol(kind.symbol)
@@ -64,7 +69,7 @@ struct SeatPicture: View {
     }
 
     private func symbol(_ name: String, color: Color = Graphite.soft) -> some View {
-        Image(systemName: name).font(.system(size: 28, weight: .light)).foregroundStyle(color)
+        Image(systemName: name).resizable().scaledToFit().fontWeight(.light).foregroundStyle(color).padding(6)
     }
 }
 

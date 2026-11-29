@@ -46,7 +46,8 @@ final class AppController {
         }
         let preference = { @Sendable (bundleID: String) in store.preference(for: bundleID) }
         shapes = ShapesModel(library: library, system: system, preference: preference, changed: changed)
-        drawing = ShapesModel(library: library, system: system, preference: preference, changed: changed)
+        drawing = ShapesModel(
+            library: library, system: system, preference: preference, autosaves: false, changed: changed)
     }
 
     func start() {

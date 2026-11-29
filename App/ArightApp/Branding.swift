@@ -34,94 +34,96 @@ enum Branding {
         static let spacing = "Windows per screen and gap"
         static let duplicateAsMine = "Duplicate as my shape"
         static let pageShapes = "Shapes"
-        static let toolDraw = "Draw"
-        static let toolSplit = "Split"
-        static let toolJoin = "Join"
-        static let toolGrid = "Grid"
         static let undo = "Undo"
         static let redo = "Redo"
-        static let editorHint = "Drag a line to cut. Drag a seat's number onto another to join."
-        static let useMyWindows = "Use my windows as they are"
-        static let saveShape = "Save shape"
+        static let editorHint =
+            "Click a box to choose what goes in it. Point at it to split or remove it. Drag a handle to resize."
         static let newShape = "New shape"
-        static let unnamedShape = "New shape"
-        static let drawOnScreen = "Draw on screen"
-        static let firstShapeTitle = "Make your first shape"
-        static let firstShapeBody =
-            "Cut the screen into seats and say who sits in each. Your shapes join the ones the key cycles through."
-        static let pickASeat = "Click a seat to say who sits there."
-        static let whoSitsHere = "Who sits here"
-        static let choiceInUse = "The window in use"
-        static let choiceNext = "The next window"
-        static let choiceApp = "An app"
-        static let choiceKind = "A kind of app"
-        static let choiceEmpty = "Nobody"
-        static let ifNobody = "If there is none open"
-        static let takeNext = "Next window"
-        static let stayEmpty = "Stay empty"
-        static let inCycle = "In the press again cycle"
-        static let duplicate = "Duplicate"
-        static let delete = "Delete"
-        static let captureFailed =
-            "These windows overlap, so they cannot become a shape. Move them apart and try again."
-        static let drawHint = "Drag a line to cut. Drag a seat's number onto another to join."
-        static let splitSeat = "Split in two"
-        static let splitOtherWay = "Split the other way"
-        static let joinWith = "Join with"
-        static let divider = "Line between seats"
         static let shapeName = "Shape name"
+        static let saveShape = "Save shape"
+        static let drawOnScreen = "Draw on the screen instead"
+        static let pickClosest = "Pick the closest one. You can change everything after."
+        static let windowsNow = "My windows right now"
+        static let copied = "Copied from your screen"
+        static let myDesk = "My desk"
+        static let yourScreen = "Your screen"
+        static let saved = "Saved"
+        static let useWhenArranging = "Use when I press Arrange"
+        static let tryIt = "Try it now"
+        static let delete = "Delete"
+        static let close = "Close"
+        static let sideBySide = "Side by side"
+        static let topAndBottom = "Top and bottom"
+        static let remove = "Remove"
+        static let divider = "Line between boxes"
+        static let whatGoesHere = "What goes here?"
+        static let clickToChange = "Click to change"
+        static let choiceInUse = "Your current window"
+        static let choiceNext = "Any window"
+        static let choiceApp = "A certain app"
+        static let choiceKind = "A kind of app"
+        static let choiceEmpty = "Keep empty"
+        static let moveCurrentWindow =
+            "The window you are working in goes here. To move it, choose it on another box."
+        static let elseAnyWindow = "If none is open, use any window"
+        static let drawHint = "Point at a box to split or remove it. Click it to choose what goes there."
         static let keepEditing = "Keep editing"
         static let discard = "Discard"
         static let cancel = "Cancel"
         static let done = "Done"
+        static let cancelKey = "Cancel (Esc)"
+        static let saveKey = "Save (Return)"
         static let arrangeWithIt = "Arrange with it"
         static let giveUpDrawing = "Give up this drawing?"
-        static func giveUpChanges(_ name: String) -> String {
-            name.isEmpty ? "Give up this new shape?" : "Give up the changes to \(name)?"
-        }
-        static func deleteShape(_ name: String) -> String { name.isEmpty ? "Delete this shape?" : "Delete \(name)?" }
         static func savedShape(_ name: String) -> String { "Saved \(name)." }
-        static func gridChoice(_ rows: Int, _ columns: Int) -> String { "\(rows) down, \(columns) across" }
+        static func deleted(_ name: String) -> String { "Deleted \(name)" }
+        static func box(_ number: Int, _ who: String) -> String { "Box \(number), \(who)" }
         static func appName(_ bundleID: String) -> String {
             bundleID.split(separator: ".").last.map { $0.capitalized } ?? bundleID
         }
+        static func cannotUse(_ failure: Capture.Failure?) -> String {
+            switch failure {
+            case .tooMany: "More than six windows are open"
+            case .tooSmall: "A window is too small"
+            case .notStraightCuts: "Your windows overlap"
+            case nil: "No windows are open"
+            }
+        }
         static func message(_ message: ShapesMessage) -> String {
             switch message {
-            case .cannotCapture(.notStraightCuts): captureFailed
-            case .cannotCapture(.tooMany): "A shape has at most six seats. Close or minimize some windows first."
-            case .cannotCapture(.tooSmall): "One of these windows is too small to be a seat."
+            case .cannotCapture(.notStraightCuts):
+                "These windows overlap, so they cannot become a shape. Move them apart and try again."
+            case .cannotCapture(.tooMany): "A shape has at most six boxes. Close or minimize some windows first."
+            case .cannotCapture(.tooSmall): "One of these windows is too small to be a box."
             case .library(.unreadable(let kept)):
                 "Some saved shapes could not be read. The old file is kept as \(kept.lastPathComponent)."
             case .library(.newerVersion): "These shapes were saved by a newer Aright, so they are left as they are."
             case .library(.cannotSave): "The shapes could not be saved."
             }
         }
-        static let cancelKey = "Cancel (Esc)"
-        static let saveKey = "Save (Return)"
-        static func seatHeading(_ number: Int) -> String { "Seat \(number)" }
-        static func seat(_ number: Int, _ who: String) -> String { "Seat \(number), \(who)" }
-        static func cutAt(_ share: CGFloat) -> String { "Cut at \(percent(share))" }
         static func who(_ rule: SeatRule, appName: (String) -> String) -> String {
             switch rule {
-            case .inUse: "Window in use"
-            case .next: "Next window"
-            case .empty: "Empty"
+            case .inUse: choiceInUse
+            case .next: choiceNext
+            case .empty: "Kept empty"
             case .app(let bundleID, _): appName(bundleID)
-            case .kind(let kind, _): kind.title
+            case .kind(let kind, _): "Any \(kind.title.lowercased())"
             }
         }
-        static func fallback(_ rule: SeatRule) -> String? {
+        static func detail(_ rule: SeatRule) -> String {
             switch rule {
-            case .app(_, let orNext), .kind(_, let orNext): orNext ? "Else the next window" : "Else stays empty"
-            case .inUse, .next, .empty: nil
+            case .inUse: "The one you are working in"
+            case .next: "Your next most recent"
+            case .empty: "Nothing goes here"
+            case .app(_, let orNext): orNext ? "Or any window if closed" : "Empty if closed"
+            case .kind(_, let orNext): orNext ? "Or any window if none" : "Empty if none"
             }
         }
         static func refusal(_ refusal: EditRefusal) -> String {
             switch refusal {
-            case .tooSmall: "That would make a seat smaller than a tenth of the screen."
-            case .tooMany: "A shape has at most six seats."
-            case .nothingCrossed: "Draw across at least half of a seat to cut it."
-            case .notARectangle: "These two do not make a rectangle."
+            case .tooSmall: "That would make a box smaller than a tenth of the screen."
+            case .tooMany: "A shape has at most six boxes."
+            case .lastSeat: "A shape needs at least one box."
             }
         }
         static let emptyDesktop = "Open a window and it appears here."
@@ -185,6 +187,32 @@ extension AppKind {
         case .aiChat: "AI chat"
         case .terminal: "Terminal"
         case .filesAndNotes: "Files and notes"
+        }
+    }
+}
+
+extension ShapeTemplate {
+    var title: String {
+        switch self {
+        case .halves: "Two halves"
+        case .side: "Main and side"
+        case .mainAndTwo: "Main and two"
+        case .columns: "Three parts"
+        case .mainOnTop: "Main on top"
+        case .corners: "Four corners"
+        case .blank: "Start empty"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .halves: "Two equal parts"
+        case .side: "One big, one small"
+        case .mainAndTwo: "One big, two stacked"
+        case .columns: "Big in the middle"
+        case .mainOnTop: "Two underneath"
+        case .corners: "All the same size"
+        case .blank: "One box, split it yourself"
         }
     }
 }

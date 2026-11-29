@@ -25,6 +25,7 @@ struct PageSidebar: View {
     /// The person's shapes, listed under the Shapes page.
     var shapes: [UserShape] = []
     var open: UUID?
+    var choosing = false
     var choose: (Page) -> Void = { _ in }
     var openShape: (UUID) -> Void = { _ in }
     var newShape: () -> Void = {}
@@ -87,7 +88,7 @@ struct PageSidebar: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
             Button(action: newShape) {
-                row(Branding.Copy.newShape, on: false) {
+                row(Branding.Copy.newShape, on: choosing) {
                     Image(systemName: "plus").foregroundStyle(Graphite.soft).frame(width: 26, height: 18)
                 }
             }

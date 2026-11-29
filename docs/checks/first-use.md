@@ -59,10 +59,12 @@ All 11 checks passed. Slowest press 350 ms, above the 300 ms target; a press tha
 
 - [ ] The sidebar switches between Now and Shapes, and lists your shapes
 - [ ] Five and six windows per screen arrange real windows without overlap
-- [ ] Draw, Split, Join and Grid do what they say; Command turns snapping off; Option splits the other way
-- [ ] Dragging a seat's number onto another joins them; dragging a line resizes
-- [ ] Typing digits in a shape's name types them, and number keys otherwise select seats
-- [ ] Use my windows as they are makes a shape, and says why when it cannot
+- [ ] A starting shape opens in one click; "My windows right now" copies the screen
+- [ ] Pointing at a box shows Side by side, Top and bottom and Remove, with the split previewed
+- [ ] Clicking a box opens "What goes here?"; each choice takes at once; Escape and the cross close it
+- [ ] Dragging a handle resizes and snaps; Command turns snapping off
+- [ ] Typing digits in a shape's name types them, and number keys otherwise open a box
+- [ ] Changes are still there after quitting; Delete can be undone; Try it now arranges with the shape
 - [ ] A shape that asks for an app which is closed takes the next window, or stays empty, as chosen
 - [ ] Your shape comes up when pressing again, and not on a screen turned the other way
 - [ ] Control-Option-D draws on the screen under the pointer; Return names, Escape cancels, Arrange with it works

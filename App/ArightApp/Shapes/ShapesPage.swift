@@ -1,14 +1,14 @@
 import ArightCore
 import SwiftUI
 
-/// Where shapes are made and changed.
+/// Where shapes are made and changed. Everything is saved as it is done.
 struct ShapesPage: View {
     let state: ShapesScreen
     let icons: any IconProviding
     let actions: ShapesActions
 
     @State private var ui: EditorUI
-    /// Digits typed into the name are not seat numbers.
+    /// Digits typed into the name are not box numbers.
     @FocusState private var typing: Bool
 
     init(
@@ -23,210 +23,152 @@ struct ShapesPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header.frame(height: Graphite.headerHeight)
-            HStack(alignment: .top, spacing: 16) {
-                // The tools stay against the picture, and the two sit in the middle of the room.
-                VStack(spacing: 12) {
-                    EditorCanvas(
-                        state: state, icons: icons, appName: appName, actions: actions, ui: $ui
-                    )
-                    .aspectRatio(aspect, contentMode: .fit)
-                    .overlay { if state.editor == nil { welcome } }
-                    .overlay(alignment: .bottom) { note }
-                    .overlay { question }
-                    if state.editor != nil {
-                        tools
-                        Text(Branding.Copy.editorHint).font(.system(size: 12)).foregroundStyle(Graphite.soft)
-                    }
-                }
-                .frame(maxHeight: .infinity)
-                if let editor = state.editor {
-                    SeatInspector(editor: editor, apps: state.apps, appName: appName, actions: actions) {
-                        ui.asksToDelete = true
-                    }
-                }
+            header.frame(height: Graphite.headerHeight).padding(.horizontal, 16)
+            if let editor = state.editor, !state.isChoosing {
+                canvas(editor)
+            } else {
+                ShapePicker(state: state, icons: icons, actions: actions)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
         }
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
-        .onChange(of: state.editor?.shape.id) { ui = EditorUI(tool: ui.tool) }
-        .onChange(of: state.editor?.shape.partition) {
-            ui.gridSeat = nil
-            ui.joinFrom = nil
-            ui.preview = nil
-            ui.grab = nil
-            ui.grabbedAt = nil
-        }
+        .overlay(alignment: .bottom) { toast }
+        .onChange(of: state.editor?.shape.id) { ui = EditorUI() }
         .focusable()
         .focusEffectDisabled()
         .onKeyPress(characters: CharacterSet(charactersIn: "123456")) { press in
             guard !typing, let number = Int(press.characters), let editor = state.editor,
                 editor.shape.rules.indices.contains(number - 1)
             else { return .ignored }
+            ui.menu = number - 1
             actions.select(number - 1)
             return .handled
         }
-        .onExitCommand {
-            ui.gridSeat = nil
-            ui.joinFrom = nil
-            actions.select(nil)
-        }
+        .onExitCommand(perform: closeMenu)
     }
 
-    private var aspect: CGFloat {
-        state.screen.map { $0.frame.width / max($0.frame.height, 1) } ?? 1.55
+    private func closeMenu() {
+        ui.menu = nil
+        actions.select(nil)
     }
 
     private func appName(_ bundleID: String) -> String {
         state.apps.first { $0.bundleID == bundleID }?.name ?? Branding.Copy.appName(bundleID)
     }
 
+    @ViewBuilder
     private var header: some View {
-        ZStack {
-            if let editor = state.editor {
+        HStack(spacing: 12) {
+            if let editor = state.editor, !state.isChoosing {
                 name(editor.shape.name)
-                HStack(spacing: 8) {
-                    Spacer()
-                    Button(Branding.Copy.useMyWindows, action: actions.capture).buttonStyle(QuietButtonStyle())
-                    Button(Branding.Copy.saveShape, action: actions.save)
-                        .buttonStyle(AccentButtonStyle(height: 28))
-                        .keyboardShortcut("s", modifiers: .command)
-                        .disabled(!state.unsaved)
-                        .opacity(state.unsaved ? 1 : 0.4)
+                if state.message == nil {
+                    Label(Branding.Copy.saved, systemImage: "checkmark")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Graphite.soft)
                 }
-                .padding(.trailing, 12)
+                Spacer(minLength: 8)
+                Button {
+                    actions.setInCycle(!editor.shape.inCycle)
+                } label: {
+                    HStack(spacing: 8) {
+                        OnOff(on: editor.shape.inCycle)
+                        Text(Branding.Copy.useWhenArranging)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(editor.shape.inCycle ? .isSelected : [])
+                .padding(.trailing, 4)
+                Button(Branding.Copy.delete, action: actions.delete).buttonStyle(QuietButtonStyle(height: 30))
+                Button(Branding.Copy.tryIt) { actions.tryIt(editor.shape.id) }
+                    .buttonStyle(AccentButtonStyle(height: 30))
             } else {
-                Text(Branding.Copy.pageShapes).font(.system(size: 13, weight: .semibold))
+                Text(Branding.Copy.newShape).font(.system(size: 17, weight: .semibold))
+                Spacer()
             }
         }
+        .lineLimit(1)
     }
 
     @ViewBuilder
     private func name(_ current: String) -> some View {
         if Theme.offscreen {
-            Text(current.isEmpty ? Branding.Copy.unnamedShape : current).font(.system(size: 13, weight: .semibold))
+            Text(current).font(.system(size: 17, weight: .semibold))
         } else {
-            TextField(Branding.Copy.unnamedShape, text: Binding(get: { current }, set: actions.rename))
+            TextField(Branding.Copy.shapeName, text: Binding(get: { current }, set: actions.rename))
                 .textFieldStyle(.plain)
-                .multilineTextAlignment(.center)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold))
                 .frame(width: 220)
                 .focused($typing)
-                .onSubmit(actions.save)
+                .onSubmit { typing = false }
                 .accessibilityLabel(Branding.Copy.shapeName)
         }
     }
 
-    private var welcome: some View {
-        VStack(spacing: 12) {
-            Text(Branding.Copy.firstShapeTitle).font(.system(size: 17, weight: .semibold))
-            Text(Branding.Copy.firstShapeBody)
-                .foregroundStyle(Graphite.soft)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 380)
-            HStack(spacing: 8) {
-                Button(Branding.Copy.newShape, action: actions.new).buttonStyle(AccentButtonStyle())
-                Button(Branding.Copy.useMyWindows, action: actions.capture)
-                    .buttonStyle(QuietButtonStyle(height: 32))
-                Button(Branding.Copy.drawOnScreen, action: actions.drawOnScreen)
-                    .buttonStyle(QuietButtonStyle(height: 32))
+    private func canvas(_ editor: ShapeEditor) -> some View {
+        VStack(spacing: 14) {
+            EditorCanvas(state: state, icons: icons, appName: appName, actions: actions, ui: $ui)
+                .aspectRatio(
+                    state.screen.map { $0.frame.width / max($0.frame.height, 1) } ?? 1.55, contentMode: .fit)
+            HStack(spacing: 4) {
+                history("arrow.uturn.backward", Branding.Copy.undo, enabled: editor.canUndo, key: [.command]) {
+                    $0.undo()
+                }
+                history("arrow.uturn.forward", Branding.Copy.redo, enabled: editor.canRedo, key: [.command, .shift]) {
+                    $0.redo()
+                }
+                Text(Branding.Copy.editorHint).foregroundStyle(Graphite.soft).padding(.leading, 8)
+                Spacer(minLength: 0)
             }
+            .lineLimit(1)
         }
+        .frame(maxHeight: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+        .background(Color.clear.contentShape(Rectangle()).onTapGesture(perform: closeMenu))
     }
 
+    private func history(
+        _ symbol: String, _ label: String, enabled: Bool, key: EventModifiers,
+        change: @escaping (inout ShapeEditor) -> Void
+    ) -> some View {
+        Button {
+            closeMenu()
+            actions.edit { editor in
+                change(&editor)
+                return nil
+            }
+        } label: {
+            Image(systemName: symbol)
+        }
+        .buttonStyle(ToolButtonStyle())
+        // While a name is being typed, Command-Z belongs to the typing.
+        .keyboardShortcut(typing ? nil : KeyboardShortcut("z", modifiers: key))
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+    }
+
+    /// The one line of news: a problem, why nothing happened, or a delete that can be taken back.
     @ViewBuilder
-    private var note: some View {
-        let text = state.message.map(Branding.Copy.message) ?? state.refusal.map(Branding.Copy.refusal)
-        if let text {
-            Text(text)
+    private var toast: some View {
+        let problem = state.message.map(Branding.Copy.message) ?? state.refusal.map(Branding.Copy.refusal)
+        if let gone = state.deleted {
+            HStack(spacing: 12) {
+                Text(Branding.Copy.deleted(gone.name))
+                Button(Branding.Copy.undo, action: actions.undoDelete).buttonStyle(AccentButtonStyle(height: 26))
+            }
+            .padding(.leading, 14)
+            .padding(6)
+            .modifier(Raised(radius: 10))
+            .padding(.bottom, 56)
+        } else if let problem {
+            Text(problem)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
                 .modifier(Raised(radius: 10))
-                .padding(14)
+                .padding(.bottom, 56)
                 .allowsHitTesting(false)
-        }
-    }
-
-    /// Asked over the picture before anything is lost.
-    @ViewBuilder
-    private var question: some View {
-        if state.asksToDiscard {
-            ask(Branding.Copy.giveUpChanges(state.editor?.shape.name ?? "")) {
-                Button(Branding.Copy.keepEditing, action: actions.keepEditing).buttonStyle(QuietButtonStyle())
-                Button(Branding.Copy.discard, action: actions.discard).buttonStyle(AccentButtonStyle(height: 28))
-            }
-        } else if ui.asksToDelete {
-            ask(Branding.Copy.deleteShape(state.editor?.shape.name ?? "")) {
-                Button(Branding.Copy.cancel) { ui.asksToDelete = false }.buttonStyle(QuietButtonStyle())
-                Button(Branding.Copy.delete) {
-                    ui.asksToDelete = false
-                    actions.delete()
-                }
-                .buttonStyle(AccentButtonStyle(height: 28))
-            }
-        }
-    }
-
-    private func ask(_ text: String, @ViewBuilder buttons: () -> some View) -> some View {
-        VStack(spacing: 12) {
-            Text(text).font(.system(size: 14, weight: .semibold))
-            HStack(spacing: 8) { buttons() }
-        }
-        .padding(20)
-        .modifier(Raised(radius: 12))
-    }
-
-    private var tools: some View {
-        HStack(spacing: 4) {
-            ForEach(EditorTool.allCases, id: \.self) { tool in
-                let on = tool == ui.tool
-                let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-                Button {
-                    ui.tool = tool
-                    ui.joinFrom = nil
-                    ui.gridSeat = tool == .grid ? state.editor?.selected : nil
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: tool.symbol)
-                        Text(tool.title).font(.system(size: 12, weight: on ? .semibold : .regular))
-                    }
-                    .foregroundStyle(on ? Graphite.text : Graphite.soft)
-                    .padding(.horizontal, 10)
-                    .frame(height: 28)
-                    .background(shape.fill(on ? Graphite.chosen : .clear))
-                    .contentShape(shape)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-            Rectangle().fill(Graphite.rim).frame(width: 1, height: 16).padding(.horizontal, 6)
-            Button {
-                actions.edit { editor in
-                    editor.undo()
-                    return nil
-                }
-            } label: {
-                Image(systemName: "arrow.uturn.backward")
-            }
-            .buttonStyle(ToolButtonStyle())
-            .keyboardShortcut("z", modifiers: .command)
-            .disabled(state.editor?.canUndo != true)
-            .accessibilityLabel(Branding.Copy.undo)
-            Button {
-                actions.edit { editor in
-                    editor.redo()
-                    return nil
-                }
-            } label: {
-                Image(systemName: "arrow.uturn.forward")
-            }
-            .buttonStyle(ToolButtonStyle())
-            .keyboardShortcut("z", modifiers: [.command, .shift])
-            .disabled(state.editor?.canRedo != true)
-            .accessibilityLabel(Branding.Copy.redo)
         }
     }
 }

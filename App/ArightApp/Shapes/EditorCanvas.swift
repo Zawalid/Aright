@@ -21,10 +21,10 @@ struct EditorCanvas: View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return ZStack(alignment: .topLeading) {
             Graphite.desk
-            DeskMenuBar(height: area.minY - DeskScreen.inset)
+            DeskMenuBar(height: area.minY - DeskScreen.inset, appName: Branding.Copy.yourScreen)
             if let editor = state.editor {
                 SeatBoard(
-                    editor: editor, refusal: state.refusal, icons: icons, appName: appName, actions: actions, ui: $ui
+                    editor: editor, apps: state.apps, icons: icons, appName: appName, actions: actions, ui: $ui
                 )
                 .frame(width: area.width, height: area.height)
                 .offset(x: area.minX, y: area.minY)

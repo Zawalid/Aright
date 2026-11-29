@@ -24,7 +24,7 @@ extension PreviewCatalog {
         var typing = LayoutsUI()
         typing.typing = .command
         var waiting = editing
-        waiting.layouts[0].approvedCommands = []
+        waiting.layouts[0].approved = []
         var importing = samples.screen
         importing.importing = ImportPlan(layouts: [samples.shipping, samples.writing])
         var plain = samples.screen
@@ -87,7 +87,8 @@ private struct LayoutSamples {
             Layout(
                 id: UUID(), name: name, partition: Partition(seats: seats) ?? .whole, seats: apps,
                 screenName: "Built-in Retina Display", items: items, hidesOthers: hides,
-                kept: hides ? [Self.finder] : [], approvedCommands: ["cd ~/Projects/site && npm run dev"])
+                kept: hides ? [Self.finder] : [],
+                approved: [.command("cd ~/Projects/site && npm run dev"), .file("~/Documents/draft.md")])
         }
         let web = URL(string: "https://github.com/pulls").map { [OpenItem.web($0)] } ?? []
         shipping = make(

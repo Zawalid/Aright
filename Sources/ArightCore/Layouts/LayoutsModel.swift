@@ -118,8 +118,8 @@ public final class LayoutsModel {
             return
         }
         update { layout in
-            // A command typed here is the person's own.
-            if case .command(let line) = item { layout.approvedCommands.insert(line) }
+            // What the person typed or picked here is theirs to open.
+            if Layout.needsApproval(item) { layout.approved.insert(item) }
             if !layout.items.contains(item) { layout.items.append(item) }
         }
     }
@@ -131,10 +131,10 @@ public final class LayoutsModel {
         }
     }
 
-    /// Agrees to a command that came from a file.
-    public func allow(_ line: String) {
+    /// Agrees to something that came from a file.
+    public func allow(_ item: OpenItem) {
         update { layout in
-            if layout.commands.contains(line) { layout.approvedCommands.insert(line) }
+            if layout.items.contains(item) { layout.approved.insert(item) }
         }
     }
 
@@ -187,10 +187,10 @@ public final class LayoutsModel {
         screen.importing = nil
     }
 
-    public func accept(runningCommands: Bool) {
+    public func accept(allowing: Bool) {
         guard let plan = screen.importing else { return }
         screen.importing = nil
-        guard library.accept(plan, runningCommands: runningCommands) else { return fail() }
+        guard library.accept(plan, allowing: allowing) else { return fail() }
         list()
         changed()
     }

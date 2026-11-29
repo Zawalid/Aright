@@ -2,6 +2,8 @@ import Foundation
 
 public enum ImportRefusal: Error, Equatable, Sendable {
     case unreadable, newerVersion, tooLarge, empty
+    /// A command or path holds characters that would not show for what they are.
+    case hidden
 }
 
 /// What a file would add, before anything is added.
@@ -12,8 +14,8 @@ public struct ImportPlan: Equatable, Sendable {
         self.layouts = layouts
     }
 
-    /// Every command line in them, for the person to agree to or not.
-    public var commands: [String] { layouts.flatMap(\.commands) }
+    /// Everything in them that needs the person's agreement.
+    public var asking: [OpenItem] { layouts.flatMap { $0.items.filter(Layout.needsApproval) } }
 }
 
 /// The saved layouts, for those that only look.
@@ -81,13 +83,13 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
         change { layouts in layouts.removeAll { $0.id == id } }
     }
 
-    /// Agrees to one command line of one layout. False when the layout does not hold it.
-    public func approve(_ line: String, in id: UUID) -> Bool {
+    /// Agrees to one item of one layout. False when the layout does not hold it.
+    public func approve(_ item: OpenItem, in id: UUID) -> Bool {
         var found = false
         let saved = change { layouts in
-            guard let index = layouts.firstIndex(where: { $0.id == id }), layouts[index].commands.contains(line)
+            guard let index = layouts.firstIndex(where: { $0.id == id }), layouts[index].items.contains(item)
             else { return }
-            layouts[index].approvedCommands.insert(line)
+            layouts[index].approved.insert(item)
             found = true
         }
         return saved && found
@@ -97,7 +99,7 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
     public func export(to place: URL) -> Bool {
         let shared = layouts.map { layout in
             var copy = layout
-            copy.approvedCommands = []
+            copy.approved = []
             return copy
         }
         do {
@@ -120,22 +122,23 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
         case .unreadable: return .failure(.unreadable)
         case .items(let layouts, partial: _):
             guard !layouts.isEmpty else { return .failure(.empty) }
+            guard layouts.allSatisfy({ $0.items.allSatisfy(ItemCheck.showsAsItIs) }) else { return .failure(.hidden) }
             return .success(
                 ImportPlan(
                     layouts: layouts.map { layout in
                         var copy = layout
-                        copy.approvedCommands = []
+                        copy.approved = []
                         return copy
                     }))
         }
     }
 
     /// Adds what a file holds beside what is already here.
-    public func accept(_ plan: ImportPlan, runningCommands: Bool) -> Bool {
+    public func accept(_ plan: ImportPlan, allowing: Bool) -> Bool {
         change { layouts in
             for var layout in plan.layouts {
                 if layouts.contains(where: { $0.id == layout.id }) { layout.id = UUID() }
-                layout.approvedCommands = runningCommands ? Set(layout.commands) : []
+                layout.approved = allowing ? Set(layout.items.filter(Layout.needsApproval)) : []
                 layouts.append(layout)
             }
         }

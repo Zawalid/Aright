@@ -193,21 +193,20 @@ struct LayoutEditorView: View {
     }
 
     private func line(_ item: OpenItem, at index: Int) -> some View {
-        let waiting: String? =
-            if case .command(let line) = item, !layout.approvedCommands.contains(line) { line } else { nil }
+        let waiting = layout.waiting.contains(item)
         return HStack(spacing: 12) {
             Image(systemName: item.symbol).foregroundStyle(Graphite.soft).frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
                 title(item)
-                if case .command = item {
-                    Text(waiting == nil ? Branding.Copy.runsInTerminal : Branding.Copy.notAllowed)
+                if let note = note(item, waiting: waiting) {
+                    Text(note)
                         .font(.system(size: 11))
-                        .foregroundStyle(waiting == nil ? Graphite.soft : Graphite.mark)
+                        .foregroundStyle(waiting ? Graphite.mark : Graphite.soft)
                 }
             }
             Spacer(minLength: 8)
-            if let waiting {
-                Button(Branding.Copy.allow) { actions.allow(waiting) }.buttonStyle(AccentButtonStyle(height: 26))
+            if waiting {
+                Button(Branding.Copy.allow) { actions.allow(item) }.buttonStyle(AccentButtonStyle(height: 26))
             }
             Button {
                 actions.remove(index)
@@ -223,12 +222,22 @@ struct LayoutEditorView: View {
         .frame(minHeight: 42)
     }
 
+    private func note(_ item: OpenItem, waiting: Bool) -> String? {
+        if case .command = item { return waiting ? Branding.Copy.notAllowed : Branding.Copy.runsInTerminal }
+        return waiting ? Branding.Copy.notAllowedFile : nil
+    }
+
     @ViewBuilder
     private func title(_ item: OpenItem) -> some View {
         switch item {
         case .app(let bundleID): Text(appName(bundleID))
-        case .folder(let path), .file(let path):
+        case .folder(let path):
             Text((path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+        // Shown whole while it waits to be allowed.
+        case .file(let path):
+            Text((path as NSString).abbreviatingWithTildeInPath)
+                .lineLimit(layout.waiting.contains(item) ? nil : 1)
+                .truncationMode(.middle)
         case .web(let address): Text(address.absoluteString).lineLimit(1).truncationMode(.middle)
         // A command is shown whole, since allowing it is a decision about all of it.
         case .command(let line):

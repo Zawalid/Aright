@@ -1,7 +1,7 @@
 import Foundation
 
 /// Something a layout opens.
-public enum OpenItem: Equatable, Sendable, Codable {
+public enum OpenItem: Hashable, Sendable, Codable {
     case app(String)
     case folder(String)
     case file(String)
@@ -23,12 +23,12 @@ public struct Layout: Equatable, Sendable, Codable, Identifiable {
     public var hidesOthers: Bool
     /// Apps never hidden by it.
     public var kept: [String]
-    /// The command lines the person has agreed to. An edited command is a new one.
-    public var approvedCommands: Set<String>
+    /// What the person has agreed to, of the things that need it. An edited one is a new one.
+    public var approved: Set<OpenItem>
 
     public init(
         id: UUID, name: String, partition: Partition, seats: [String?], screenName: String, items: [OpenItem] = [],
-        hidesOthers: Bool = false, kept: [String] = [], approvedCommands: Set<String> = []
+        hidesOthers: Bool = false, kept: [String] = [], approved: Set<OpenItem> = []
     ) {
         self.id = id
         self.name = name
@@ -38,15 +38,19 @@ public struct Layout: Equatable, Sendable, Codable, Identifiable {
         self.items = items
         self.hidesOthers = hidesOthers
         self.kept = kept
-        self.approvedCommands = approvedCommands
+        self.approved = approved
     }
 
     public var isValid: Bool { seats.count == partition.seats.count }
 
-    public var commands: [String] {
-        items.compactMap { if case .command(let line) = $0 { line } else { nil } }
+    /// A command runs, and a file is opened by whatever claims it, so each waits for the person to agree.
+    public static func needsApproval(_ item: OpenItem) -> Bool {
+        switch item {
+        case .command, .file: true
+        case .app, .folder, .web: false
+        }
     }
 
-    /// The command lines that will not run until the person agrees to them.
-    public var waitingCommands: [String] { commands.filter { !approvedCommands.contains($0) } }
+    /// What will not be opened until the person agrees to it.
+    public var waiting: [OpenItem] { items.filter { Self.needsApproval($0) && !approved.contains($0) } }
 }

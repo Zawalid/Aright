@@ -38,7 +38,10 @@ private final class Folder {
 
 @Test func thingsThatRunAreNotOpened() throws {
     let folder = try Folder()
-    for name in ["a.command", "a.TERMINAL", "a.tool", "a.sh", "a.scpt", "a.pkg", "a.webloc", "a.fileloc"] {
+    for name in [
+        "a.command", "a.TERMINAL", "a.tool", "a.sh", "a.scpt", "a.pkg", "a.webloc", "a.fileloc", "a.afploc", "a.ftploc",
+        "a.vncloc", "a.mailloc", "a.newsloc",
+    ] {
         #expect(!ItemCheck.mayOpen(.file(try folder.file(name))), "\(name)")
     }
     #expect(!ItemCheck.mayOpen(.file(try folder.file("tool", executable: true))))
@@ -77,4 +80,19 @@ private final class Folder {
     #expect(permissions == 0o700)
     #expect(CommandFile.write("echo one", in: folder.url) == first)
     #expect(CommandFile.write("echo two", in: folder.url) != first)
+}
+
+@Test func aFileThatItsOpenerWouldRunIsKnown() {
+    for opener in ["com.apple.Terminal", "org.python.PythonLauncher", "com.apple.ScriptEditor2", "com.apple.installer"]
+    {
+        #expect(ItemCheck.runs(whenOpenedBy: opener), "\(opener)")
+    }
+    #expect(!ItemCheck.runs(whenOpenedBy: "com.microsoft.VSCode"))
+}
+
+@Test func aPathWithHiddenCharactersIsNotOpened() throws {
+    let folder = try Folder()
+    #expect(!ItemCheck.mayOpen(.file(try folder.file("a\u{202E}txt.md"))))
+    // The system's own screenshot names use a narrow space.
+    #expect(ItemCheck.mayOpen(.file(try folder.file("Shot 3.45\u{202F}PM.png"))))
 }

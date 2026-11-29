@@ -31,13 +31,8 @@ struct LayoutsHost: View {
                 recorder.stop()
                 model.dismiss()
             }
-            // What saving now would keep follows the windows.
-            .task {
-                while !Task.isCancelled {
-                    await model.appear()
-                    try? await Task.sleep(for: .seconds(2))
-                }
-            }
+            // The window keeps what saving now would keep up to date while it is open.
+            .task { await model.appear() }
     }
 
     private var screen: LayoutsScreen {
@@ -103,7 +98,7 @@ struct LayoutsHost: View {
             if let id = model.screen.open { settings.clear(.layout(id)) }
         }
         actions.cancelImport = model.cancelImport
-        actions.acceptImport = { model.accept(runningCommands: $0) }
+        actions.acceptImport = { model.accept(allowing: $0) }
         return actions
     }
 

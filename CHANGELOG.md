@@ -14,6 +14,6 @@
 - An Apps page for each app's preference and kind, and a Settings page with recordable shortcuts, one per shape if
   wanted, open at login and the Dock icon.
 - Layouts: save a screen as it is or as it would be arranged, and open it from the window, the menu bar or a shortcut.
-  It opens what is missing, places each app, can hide the rest, and asks before running a command that came from a file.
+  It opens what is missing, places each app, can hide the rest, and asks before running a command or opening a file that came with an import.
 - "Draw a shape" in the menu bar panel.
 - `aright://` links, and a local log of each press.

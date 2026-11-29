@@ -29,6 +29,8 @@ public actor Engine {
     private static let patience = Duration.seconds(10)
     private static let look = Duration.milliseconds(250)
     private static let moment = Duration.seconds(1)
+    /// An app already running either shows a window quickly or has it somewhere else.
+    private static let shortPatience = Duration.seconds(3)
 
     /// An aim in progress: what the desktop was, what is picked, and whether anything was changed.
     private struct Aiming {
@@ -108,33 +110,41 @@ public actor Engine {
         guard system.isTrusted else { return .needsPermission }
         var present = Set(LayoutRunner.usable(await system.snapshot()).map(\.window.bundleID))
         var missing: [OpenItem] = []
-        var awaited: Set<String> = []
+        // The apps waited for, each with how long.
+        var awaited: [String: Duration] = [:]
+        var running: [String] = []
         var openedThings = false
         for item in LayoutRunner.toOpen(layout, present: present) {
             guard ticket == request else { return .superseded }
+            var wasRunning = false
+            if case .app(let app) = item { wasRunning = await launcher.isRunning(app) }
             guard LayoutRunner.mayRun(item, in: layout), await launcher.open(item) else {
                 missing.append(item)
                 continue
             }
             if case .app(let app) = item {
-                if layout.seats.contains(app) { awaited.insert(app) }
+                guard layout.seats.contains(app) else { continue }
+                awaited[app] = wasRunning ? Self.shortPatience : Self.patience
+                if wasRunning { running.append(app) }
             } else {
                 openedThings = true
             }
         }
 
         var waited = Duration.zero
-        while ticket == request, waited < Self.patience,
-            !awaited.isSubset(of: present) || (openedThings && waited < Self.moment)
+        while ticket == request,
+            awaited.contains(where: { !present.contains($0.key) && waited < $0.value })
+                || (openedThings && waited < Self.moment)
         {
             await pause(Self.look)
             waited += Self.look
             present = Set(LayoutRunner.usable(await system.snapshot()).map(\.window.bundleID))
         }
-        missing += LayoutRunner.seatApps(layout).filter { awaited.contains($0) && !present.contains($0) }
-            .map { .app($0) }
+        let absent = LayoutRunner.seatApps(layout).filter { awaited[$0] != nil && !present.contains($0) }
+        let elsewhere = absent.filter { running.contains($0) }
+        missing += absent.filter { !running.contains($0) }.map { .app($0) }
         let named = missing
-        return await inTurn { await self.performLayout(layout, ticket: ticket, missing: named) }
+        return await inTurn { await self.performLayout(layout, ticket: ticket, missing: named, elsewhere: elsewhere) }
     }
 
     /// What `arrange` would do now. Changes nothing.
@@ -449,7 +459,9 @@ public actor Engine {
 
     // MARK: Layouts
 
-    private func performLayout(_ layout: Layout, ticket: Int, missing: [OpenItem]) async -> Outcome {
+    private func performLayout(
+        _ layout: Layout, ticket: Int, missing: [OpenItem], elsewhere: [String]
+    ) async -> Outcome {
         guard ticket == request else { return .superseded }
         clearCycle()
         let snapshot = await system.snapshot()
@@ -489,7 +501,11 @@ public actor Engine {
         var hidden: [String] = []
         // With nothing placed, hiding the rest would only leave an empty screen.
         if layout.hidesOthers, !seated.isEmpty {
-            let kept = Set(LayoutRunner.seatApps(layout) + layout.kept)
+            var kept = Set(LayoutRunner.seatApps(layout) + layout.kept)
+            // What the layout opened is part of it.
+            for item in layout.items where LayoutRunner.mayRun(item, in: layout) && !missing.contains(item) {
+                if let opener = await launcher.opener(of: item) { kept.insert(opener) }
+            }
             hidden = await launcher.hide(except: kept)
             history.record(hidden: hidden)
         }
@@ -510,7 +526,7 @@ public actor Engine {
         log(
             "layout: placed \(seated.count) of \(layout.seats.count) seats, not opened \(missing.count), "
                 + "too large \(tooLarge.count), hidden \(hidden.count)")
-        return .laidOut(LayoutReport(map: map, missing: missing, tooLarge: tooLarge))
+        return .laidOut(LayoutReport(map: map, missing: missing, tooLarge: tooLarge, elsewhere: elsewhere))
     }
 
     /// The arrangement resized for what windows insist on, leaving out those that cannot be given it.

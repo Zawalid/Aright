@@ -16,12 +16,12 @@ struct LayoutsActions {
     var add: (OpenItemKind) -> Void = { _ in }
     var addTyped: (OpenItem) -> Void = { _ in }
     var remove: (Int) -> Void = { _ in }
-    var allow: (String) -> Void = { _ in }
+    var allow: (OpenItem) -> Void = { _ in }
     var setHidesOthers: (Bool) -> Void = { _ in }
     var keep: (String, Bool) -> Void = { _, _ in }
     var record: () -> Void = {}
     var cancelImport: () -> Void = {}
-    var acceptImport: (_ runningCommands: Bool) -> Void = { _ in }
+    var acceptImport: (_ allowing: Bool) -> Void = { _ in }
     var clearShortcut: () -> Void = {}
     var undoDelete: () -> Void = {}
     var dismiss: () -> Void = {}
@@ -85,7 +85,7 @@ struct LayoutsPage: View {
         .overlay(alignment: .bottom) { toast }
         .overlay {
             if let plan = state.importing {
-                ImportCard(plan: plan, actions: actions)
+                ImportCard(plan: plan, actions: actions, appName: appName)
             }
         }
     }
@@ -224,34 +224,30 @@ struct LayoutsPage: View {
     }
 }
 
-/// Shown before a file adds anything, with every command it carries written out.
+/// Shown before a file adds anything: all it would open, with everything that needs agreement written out.
 struct ImportCard: View {
     let plan: ImportPlan
     let actions: LayoutsActions
+    let appName: (String) -> String
 
     var body: some View {
+        let asking = plan.asking
         ZStack {
             Color.black.opacity(0.55)
                 .onTapGesture(perform: actions.cancelImport)
             VStack(alignment: .leading, spacing: 14) {
                 Text(Branding.Copy.importTitle(plan.layouts.count)).font(.system(size: 17, weight: .semibold))
-                Text(plan.layouts.map(\.name).joined(separator: ", "))
-                    .foregroundStyle(Graphite.soft)
-                    .lineLimit(3)
-                if !plan.commands.isEmpty {
-                    Text(Branding.Copy.importWarning).fixedSize(horizontal: false, vertical: true)
-                    commands
-                }
+                scrolling(asking)
                 HStack(spacing: 8) {
                     Button(Branding.Copy.cancel, action: actions.cancelImport)
                         .buttonStyle(QuietButtonStyle(height: 30))
                         .keyboardShortcut(.cancelAction)
                     Spacer()
-                    if !plan.commands.isEmpty {
+                    if !asking.isEmpty {
                         Button(Branding.Copy.addAndAllow) { actions.acceptImport(true) }
                             .buttonStyle(QuietButtonStyle(height: 30))
                     }
-                    Button(plan.commands.isEmpty ? Branding.Copy.addImported : Branding.Copy.addWithoutCommands) {
+                    Button(asking.isEmpty ? Branding.Copy.addImported : Branding.Copy.addWithoutCommands) {
                         actions.acceptImport(false)
                     }
                     .buttonStyle(AccentButtonStyle(height: 30))
@@ -265,24 +261,71 @@ struct ImportCard: View {
         }
     }
 
-    /// Every line in full: none may be hidden from the person allowing them.
-    private var commands: some View {
-        let lines = VStack(alignment: .leading, spacing: 6) {
-            ForEach(Array(plan.commands.enumerated()), id: \.offset) { _, line in
-                Text(line)
-                    .font(.system(size: 12, design: .monospaced))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(8)
-                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Graphite.desk))
+    /// A long file scrolls, and the count above it says how much there is to read.
+    private func scrolling(_ asking: [OpenItem]) -> some View {
+        let long = asking.count > 3 || plan.layouts.count > 4
+        return VStack(alignment: .leading, spacing: 10) {
+            if !asking.isEmpty {
+                Text(Branding.Copy.asking(asking.count)).font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Graphite.mark)
+                Text(Branding.Copy.importWarning).fixedSize(horizontal: false, vertical: true)
+            }
+            if long, !Theme.offscreen {
+                ScrollView { contents(asking) }
+                    .frame(height: 300)
+                    .scrollIndicators(.visible)
+            } else {
+                contents(asking)
             }
         }
-        return Group {
-            if Theme.offscreen || plan.commands.count <= 4 {
-                lines
-            } else {
-                ScrollView { lines }.frame(height: 220)
+    }
+
+    private func contents(_ asking: [OpenItem]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Every one in full: none may be hidden from the person allowing them.
+            ForEach(Array(asking.enumerated()), id: \.offset) { _, item in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: item.symbol).foregroundStyle(Graphite.soft).frame(width: 16)
+                    Text(item.text)
+                        .font(.system(size: 12, design: .monospaced))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Graphite.desk))
             }
+            ForEach(plan.layouts) { layout in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(layout.name).fontWeight(.semibold)
+                    Text(summary(layout))
+                        .font(.system(size: 12))
+                        .foregroundStyle(Graphite.soft)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 4)
+            }
+        }
+    }
+
+    /// What a layout opens without asking.
+    private func summary(_ layout: Layout) -> String {
+        var apps = layout.seats.compactMap { $0 }
+        var places: [String] = []
+        for item in layout.items where !Layout.needsApproval(item) {
+            if case .app(let app) = item { apps.append(app) } else { places.append(item.text) }
+        }
+        return Branding.Copy.alsoImports(apps.map(appName), places)
+    }
+}
+
+extension OpenItem {
+    /// The item as it is written, for the person to read.
+    var text: String {
+        switch self {
+        case .app(let bundleID): bundleID
+        case .folder(let path), .file(let path): path
+        case .web(let address): address.absoluteString
+        case .command(let line): line
         }
     }
 }

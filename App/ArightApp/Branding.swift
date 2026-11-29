@@ -126,7 +126,7 @@ enum Branding {
         static let keepAsLayout = "Keep as a layout"
         static let layoutName = "Layout"
         static let exportName = "Aright layouts.json"
-        static let refusedItem = "Aright will not open that, because opening it would run something."
+        static let refusedItem = "Aright will not open that: it would run something, or it is not what it looks like."
 
         static func message(_ message: LayoutsMessage) -> String {
             switch message {
@@ -143,6 +143,8 @@ enum Branding {
             case .cannotImport(.newerVersion): "That file was made by a newer Aright."
             case .cannotImport(.tooLarge): "That file is too large to be a file of layouts."
             case .cannotImport(.empty): "That file holds no layouts."
+            case .cannotImport(.hidden):
+                "That file holds a command or path with hidden characters, so nothing was added."
             case .refusedItem: refusedItem
             case .cannotExport: "The file could not be written."
             }
@@ -160,6 +162,9 @@ enum Branding {
             }
             var parts: [String] = []
             if !named.isEmpty { parts.append("Not opened: \(named.joined(separator: ", "))") }
+            if !report.elsewhere.isEmpty {
+                parts.append("No window here: \(report.elsewhere.map(appName).joined(separator: ", "))")
+            }
             if !report.tooLarge.isEmpty {
                 parts.append("Did not fit: \(report.tooLarge.map(appName).joined(separator: ", "))")
             }
@@ -185,6 +190,7 @@ enum Branding {
         static let commandExample = "npm run dev"
         static let runsInTerminal = "Runs in Terminal"
         static let notAllowed = "Will not run until you allow it"
+        static let notAllowedFile = "Will not open until you allow it"
         static let allow = "Allow"
         static let hideOthers = "Hide everything else"
         static let hideOthersNote = "Other apps are hidden, never quit."
@@ -194,11 +200,22 @@ enum Branding {
         static let leaveEmpty = "Leave it empty"
         static let emptySeat = "Empty"
         static let addWithoutCommands = "Add, do not allow"
-        static let addAndAllow = "Add and allow commands"
+        static let addAndAllow = "Add and allow them"
         static let addImported = "Add"
         static let importWarning =
-            "These start commands came with the file. Opening a layout would run them in Terminal. "
-            + "Allow them only if you trust whoever sent it."
+            "Commands run in Terminal, and files open in whatever app claims them. "
+            + "Allow these only if you trust whoever sent the file."
+
+        static func asking(_ count: Int) -> String {
+            count == 1 ? "1 thing needs your permission" : "\(count) things need your permission"
+        }
+
+        static func alsoImports(_ apps: [String], _ places: [String]) -> String {
+            var parts: [String] = []
+            if !apps.isEmpty { parts.append("Apps: \(apps.joined(separator: ", "))") }
+            if !places.isEmpty { parts.append("Opens: \(places.joined(separator: ", "))") }
+            return parts.joined(separator: "\n")
+        }
 
         static func savedOn(_ screen: String) -> String {
             "Saved on \(screen). On another screen it is scaled to fit."

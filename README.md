@@ -18,8 +18,9 @@ Status: in development, not released. Verified only on macOS 26; the minimum is 
 - **Layouts** saves a whole setup: **Save current screen**, or **Keep as a layout** on Now. A layout remembers where
   apps sit and can open folders, files, web pages and a start command, and hide everything else. Open it from the page,
   the menu bar or its own shortcut; Put back returns the windows and shows what was hidden, and quits nothing. Apps open
-  only when they have no window; the rest of what it lists opens every time. Layouts can be exported and imported, and a
-  command from a file runs only after you allow it.
+  only when they have no window here; the rest of what it lists opens every time. Opening never switches desktops: a
+  running app whose window is on another desktop or full screen is named and left there. Layouts can be exported and
+  imported, and a command or file that came with an import is used only after you allow it.
 - **Apps** says how each app likes to sit and what kind it is. **Settings** records your own shortcuts (they need
   Control, or Command with Option) and holds the other options.
 - Links: `aright://arrange`, `aright://putback`, `aright://open`.

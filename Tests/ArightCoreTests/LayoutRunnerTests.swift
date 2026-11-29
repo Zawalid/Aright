@@ -24,6 +24,17 @@ private final class FakeLauncher: Launching, @unchecked Sendable {
 
     var opened: [OpenItem] { lock.withLock { asked } }
     var hidden: [String] { system.all.filter(\.isHidden).map(\.window.bundleID).sorted() }
+    func isRunning(_ app: String) async -> Bool { system.all.contains { $0.window.bundleID == app } }
+
+    func opener(of item: OpenItem) async -> String? {
+        switch item {
+        case .app(let app): app
+        case .command: "com.apple.Terminal"
+        case .web: "browser"
+        case .folder, .file: "com.apple.finder"
+        }
+    }
+
     func refuse(_ item: OpenItem) { lock.withLock { refused.append(item) } }
     private var slow: (waits: Int, clock: FakeClock)?
     /// The next windows shown again appear only after this many more waits.
@@ -157,7 +168,8 @@ private func two(
 @Test func aFullScreenWindowIsLeftAlone() async {
     let desk = Desk([raw(1, claudeApp) { $0.isFullScreen = true }, raw(2, chrome)], focused: 2)
     let result = report(await desk.engine.apply(two()))
-    #expect(result?.missing == [.app(claudeApp)])
+    #expect(result?.elsewhere == [claudeApp] && result?.missing == [])
+    #expect(desk.clock.elapsed == .seconds(3))
     #expect(desk.system.applyCalls.allSatisfy { $0[id(1)] == nil })
 }
 
@@ -277,4 +289,27 @@ func aNewerPressStopsALayoutThatIsStillWaiting(_ kind: Int) async {
     desk.launcher.showAgain(after: 2, on: desk.clock)
     #expect(await desk.engine.putBack() == .restored)
     #expect(desk.system.frame(1) == start && desk.system.frame(2) == start && desk.system.frame(4) == start)
+}
+
+@Test func hidingSparesWhatTheLayoutOpened() async throws {
+    let desk = Desk([
+        raw(1, claudeApp), raw(2, chrome), raw(3, finderApp), raw(4, notesApp), raw(5, "browser"),
+        raw(6, "com.apple.Terminal"), raw(7, "extra"),
+    ])
+    let web = OpenItem.web(try #require(URL(string: "https://example.com")))
+    let items: [OpenItem] = [.app("extra"), web, .folder("/tmp"), .command("make")]
+    _ = await desk.engine.apply(two(items: items, hides: true, approved: ["make"]))
+    #expect(desk.launcher.hidden == [notesApp])
+}
+
+@Test func whatIsNotAllowedDoesNotSpareItsOpener() async {
+    let desk = Desk([raw(1, claudeApp), raw(2, chrome), raw(6, "com.apple.Terminal")])
+    _ = await desk.engine.apply(two(items: [.command("make")], hides: true))
+    #expect(desk.launcher.hidden == ["com.apple.Terminal"])
+}
+
+@Test func aFileNotYetAllowedIsNotOpened() async {
+    let desk = Desk()
+    let result = report(await desk.engine.apply(two(items: [.file("/etc/hosts")])))
+    #expect(desk.launcher.opened.isEmpty && result?.missing == [.file("/etc/hosts")])
 }

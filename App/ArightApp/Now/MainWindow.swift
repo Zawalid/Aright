@@ -188,9 +188,12 @@ final class MainWindow: NSObject, NSWindowDelegate {
             }
         }
         // Windows that open, close or move without an app changing are picked up by this slower look.
+        let shell = self.shell
+        let layouts = self.layouts
         ticking = Task {
             while !Task.isCancelled {
                 await model.refresh()
+                if shell.page == .layouts { await layouts.appear() }
                 try? await Task.sleep(for: .seconds(2))
             }
         }

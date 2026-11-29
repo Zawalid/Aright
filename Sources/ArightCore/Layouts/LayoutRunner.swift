@@ -2,8 +2,11 @@ import CoreGraphics
 
 /// Opening and hiding, as the Mac does it.
 public protocol Launching: Sendable {
-    /// False when it could not be opened.
+    /// Opens without bringing anything forward, so the person stays on their desktop. False when it could not be opened.
     func open(_ item: OpenItem) async -> Bool
+    func isRunning(_ app: String) async -> Bool
+    /// The app that shows the item.
+    func opener(of item: OpenItem) async -> String?
     /// Hides every other ordinary app, and says which ones it hid.
     func hide(except: Set<String>) async -> [String]
     func unhide(_ apps: [String]) async
@@ -12,6 +15,8 @@ public protocol Launching: Sendable {
 public struct NoLauncher: Launching {
     public init() {}
     public func open(_ item: OpenItem) async -> Bool { false }
+    public func isRunning(_ app: String) async -> Bool { false }
+    public func opener(of item: OpenItem) async -> String? { nil }
     public func hide(except: Set<String>) async -> [String] { [] }
     public func unhide(_ apps: [String]) async {}
 }
@@ -24,8 +29,11 @@ public struct LayoutReport: Equatable, Sendable {
     public let missing: [OpenItem]
     /// Apps whose window would not fit its seat, left where it was.
     public let tooLarge: [String]
+    /// Apps already running that showed no window here: it is on another desktop, full screen, or there is none.
+    public let elsewhere: [String]
 
-    public init(map: ShapeMap?, missing: [OpenItem], tooLarge: [String]) {
+    public init(map: ShapeMap?, missing: [OpenItem], tooLarge: [String], elsewhere: [String] = []) {
+        self.elsewhere = elsewhere
         self.map = map
         self.missing = missing
         self.tooLarge = tooLarge
@@ -56,7 +64,7 @@ enum LayoutRunner {
     }
 
     static func mayRun(_ item: OpenItem, in layout: Layout) -> Bool {
-        if case .command(let line) = item, !layout.approvedCommands.contains(line) { return false }
+        if Layout.needsApproval(item), !layout.approved.contains(item) { return false }
         return ItemCheck.mayOpen(item)
     }
 

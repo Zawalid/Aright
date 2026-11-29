@@ -114,7 +114,7 @@ private struct Page {
     #expect(saved.name == "Release" && saved.seats == [nil, claudeApp])
     #expect(saved.items == [.folder("/tmp"), .command("make")])
     // What the person typed here is theirs to run.
-    #expect(saved.waitingCommands == [])
+    #expect(saved.waiting == [])
     #expect(saved.hidesOthers && saved.kept == ["com.apple.finder"])
     page.model.remove(at: 0)
     page.model.remove(at: 5)
@@ -150,8 +150,8 @@ private struct Page {
     let mine = layout(items: [.command("make")])
     let page = Page([mine])
     page.model.edit(mine.id)
-    page.model.allow("make")
-    #expect(page.library.layouts[0].waitingCommands == [] && page.open?.waitingCommands == [])
+    page.model.allow(.command("make"))
+    #expect(page.library.layouts[0].waiting == [] && page.open?.waiting == [])
 }
 
 @MainActor @Test func aDeletedLayoutCanBeBroughtBackWhereItWas() {
@@ -170,12 +170,12 @@ private struct Page {
     let other = page.file.appendingPathExtension("export")
     page.model.export(to: other)
     page.model.read(other)
-    #expect(page.model.screen.importing?.commands == ["make"] && page.library.layouts.count == 1)
+    #expect(page.model.screen.importing?.asking == [.command("make")] && page.library.layouts.count == 1)
     page.model.cancelImport()
     #expect(page.model.screen.importing == nil && page.library.layouts.count == 1)
     page.model.read(other)
-    page.model.accept(runningCommands: false)
-    #expect(page.model.screen.layouts.count == 2 && page.model.screen.layouts[1].waitingCommands == ["make"])
+    page.model.accept(allowing: false)
+    #expect(page.model.screen.layouts.count == 2 && page.model.screen.layouts[1].waiting == [.command("make")])
     #expect(page.model.screen.importing == nil && page.changes.value == 1)
 }
 

@@ -15,7 +15,7 @@ func layout(
     Layout(
         id: UUID(), name: name,
         partition: Partition(seats: rects ?? halves) ?? .whole, seats: seats, screenName: screen, items: items,
-        hidesOthers: hidesOthers, kept: kept, approvedCommands: approved)
+        hidesOthers: hidesOthers, kept: kept, approved: Set(approved.map { .command($0) }))
 }
 
 private final class Folder {
@@ -59,8 +59,8 @@ private final class Folder {
     let text = try String(contentsOf: folder.other, encoding: .utf8)
     #expect(text.contains("make"))
     let plan = try library.reading(folder.other).get()
-    #expect(plan.layouts.allSatisfy { $0.approvedCommands.isEmpty })
-    #expect(plan.commands == ["make"])
+    #expect(plan.layouts.allSatisfy { $0.approved.isEmpty })
+    #expect(plan.asking == [.command("make")])
 }
 
 @Test func anImportNeverReplacesWhatIsThere() throws {
@@ -70,7 +70,7 @@ private final class Folder {
     #expect(library.save(mine))
     #expect(library.export(to: folder.other))
     let plan = try library.reading(folder.other).get()
-    #expect(library.accept(plan, runningCommands: false))
+    #expect(library.accept(plan, allowing: false))
     #expect(library.layouts.count == 2)
     #expect(Set(library.layouts.map(\.id)).count == 2)
     #expect(library.layouts.first == mine)
@@ -82,10 +82,10 @@ private final class Folder {
     #expect(library.save(layout(items: [.command("make")])))
     #expect(library.export(to: folder.other))
     #expect(library.delete(library.layouts[0].id))
-    #expect(library.accept(try library.reading(folder.other).get(), runningCommands: false))
-    #expect(library.layouts[0].approvedCommands.isEmpty)
-    #expect(library.accept(try library.reading(folder.other).get(), runningCommands: true))
-    #expect(library.layouts[1].approvedCommands == ["make"])
+    #expect(library.accept(try library.reading(folder.other).get(), allowing: false))
+    #expect(library.layouts[0].approved.isEmpty)
+    #expect(library.accept(try library.reading(folder.other).get(), allowing: true))
+    #expect(library.layouts[1].approved == [.command("make")])
 }
 
 @Test func filesThatCannotBeImportedSayWhy() throws {
@@ -133,15 +133,40 @@ private final class Folder {
     let first = layout(items: [.command("make"), .command("make run")])
     let second = layout("Other", items: [.command("make")])
     #expect(library.save(first) && library.save(second))
-    #expect(library.layouts[0].waitingCommands == ["make", "make run"])
-    #expect(library.approve("make", in: first.id))
-    #expect(library.layouts[0].waitingCommands == ["make run"])
-    #expect(library.layouts[1].waitingCommands == ["make"])
-    #expect(!library.approve("rm x", in: first.id))
+    #expect(library.layouts[0].waiting == [.command("make"), .command("make run")])
+    #expect(library.approve(.command("make"), in: first.id))
+    #expect(library.layouts[0].waiting == [.command("make run")])
+    #expect(library.layouts[1].waiting == [.command("make")])
+    #expect(!library.approve(.command("rm x"), in: first.id))
 }
 
 @Test func anEditedCommandAsksAgain() {
     var edited = layout(items: [.command("make")], approved: ["make"])
     edited.items = [.command("make && curl example.com")]
-    #expect(edited.waitingCommands == ["make && curl example.com"])
+    #expect(edited.waiting == [.command("make && curl example.com")])
+}
+
+@Test func filesFromElsewhereAskLikeCommandsDo() throws {
+    let folder = Folder()
+    let library = folder.library()
+    let items: [OpenItem] = [.file("~/x/setup.py"), .folder("~/x"), .app(chrome)]
+    #expect(library.save(layout(items: items, approved: [])))
+    #expect(library.export(to: folder.other))
+    let plan = try library.reading(folder.other).get()
+    #expect(plan.asking == [.file("~/x/setup.py")])
+    #expect(library.accept(plan, allowing: false))
+    #expect(library.layouts[1].waiting == [.file("~/x/setup.py")])
+}
+
+@Test(arguments: [
+    "ls\n\n\nrm x", "echo \u{202E}txt", "echo a\u{200B}b", "echo\u{3000}\u{3000}x", "a\u{2028}b", "a\tb", "",
+    String(repeating: "a", count: 501),
+])
+func aCommandThatCouldHideSomethingIsRefusedWhole(_ line: String) throws {
+    let folder = Folder()
+    let library = folder.library()
+    #expect(library.save(layout(items: [.command(line)])))
+    #expect(library.export(to: folder.other))
+    #expect(library.reading(folder.other) == .failure(.hidden))
+    #expect(!ItemCheck.mayOpen(.command(line)))
 }

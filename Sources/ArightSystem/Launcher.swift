@@ -15,11 +15,19 @@ public struct SystemLauncher: Launching {
         switch item {
         case .app(let app):
             guard let place = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else { return false }
+            // A hidden app has no window on the desktop until it is shown again.
+            await unhide([app])
             return await answered { done in
-                NSWorkspace.shared.openApplication(at: place, configuration: .init()) { _, error in done(error == nil) }
+                NSWorkspace.shared.openApplication(at: place, configuration: Self.quietly()) { _, error in
+                    done(error == nil)
+                }
             }
-        case .folder(let path), .file(let path):
+        case .folder(let path):
             guard let place = ItemCheck.url(for: path) else { return false }
+            return await open(place)
+        case .file(let path):
+            guard let place = ItemCheck.url(for: path) else { return false }
+            if let opener = Self.opener(of: place), ItemCheck.runs(whenOpenedBy: opener) { return false }
             return await open(place)
         case .web(let address):
             return await open(address)
@@ -28,11 +36,35 @@ public struct SystemLauncher: Launching {
                 let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.terminal)
             else { return false }
             return await answered { done in
-                NSWorkspace.shared.open([file], withApplicationAt: terminal, configuration: .init()) { _, error in
-                    done(error == nil)
+                NSWorkspace.shared.open([file], withApplicationAt: terminal, configuration: Self.quietly()) {
+                    _, error in done(error == nil)
                 }
             }
         }
+    }
+
+    public func isRunning(_ app: String) async -> Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty
+    }
+
+    public func opener(of item: OpenItem) async -> String? {
+        switch item {
+        case .app(let app): app
+        case .command: Self.terminal
+        case .folder(let path), .file(let path): ItemCheck.url(for: path).flatMap { Self.opener(of: $0) }
+        case .web(let address): Self.opener(of: address)
+        }
+    }
+
+    private static func opener(of place: URL) -> String? {
+        NSWorkspace.shared.urlForApplication(toOpen: place).flatMap { Bundle(url: $0)?.bundleIdentifier }
+    }
+
+    /// Without coming forward, which would take the person to whichever desktop the app is on.
+    private static func quietly() -> NSWorkspace.OpenConfiguration {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        return configuration
     }
 
     @MainActor
@@ -57,7 +89,7 @@ public struct SystemLauncher: Launching {
 
     private func open(_ place: URL) async -> Bool {
         await answered { done in
-            NSWorkspace.shared.open(place, configuration: .init()) { _, error in done(error == nil) }
+            NSWorkspace.shared.open(place, configuration: Self.quietly()) { _, error in done(error == nil) }
         }
     }
 

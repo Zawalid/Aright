@@ -100,12 +100,15 @@ All 11 checks passed. Slowest press 350 ms, above the 300 ms target; a press tha
 - [ ] "Save current screen" and "Keep as a layout" keep what is on show, and say why when windows overlap
 - [ ] Opening a layout opens a closed app, waits for its window and places it; the map names anything not opened
 - [ ] A folder, a file and a web page open; a command opens a Terminal window and runs with your usual PATH
-- [ ] An app with no window (Finder too), an app on another desktop, and an app that moves itself after opening
+- [ ] An app with no window (Finder too) gets one here; one on another desktop or full screen is named, the desktop
+      does not change, and an app that moves itself after opening
+- [ ] A page or folder opens without switching desktops, and comes into view
+- [ ] With the window closed on the Layouts page, nothing keeps looking at windows
 - [ ] "Hide everything else" hides the others except those kept; Put back shows them and returns the windows
 - [ ] Pressing Arrange while a layout is still waiting stops it
 - [ ] A layout's shortcut works, is listed in Settings, goes away with Delete and returns with Undo
 - [ ] The menu bar panel lists layouts and "Draw a shape", and both work
-- [ ] Export, then import on top: nothing replaced, commands off until allowed
+- [ ] Export, then import on top: nothing replaced, commands and files off until allowed
 - [ ] A layout saved on a second screen applies there, and scaled on the focused screen without it
 - [ ] The login item and Terminal probe (`spike/login`), not run yet
 

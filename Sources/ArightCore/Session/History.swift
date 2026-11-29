@@ -29,10 +29,23 @@ public struct History: Sendable {
 
     private var entries: [WindowID: Entry] = [:]
     private var order: [WindowID] = []
+    private var hidden: [String] = []
 
     public init() {}
 
-    public var isEmpty: Bool { entries.isEmpty }
+    public var isEmpty: Bool { entries.isEmpty && hidden.isEmpty }
+    /// The windows with a place on record.
+    public var windows: Set<WindowID> { Set(entries.keys) }
+
+    /// Apps hidden on the person's behalf, to be shown again.
+    public mutating func record(hidden apps: [String]) {
+        hidden += apps.filter { !hidden.contains($0) }
+    }
+
+    public mutating func takeHidden() -> [String] {
+        defer { hidden = [] }
+        return hidden
+    }
 
     /// Call before moving windows. The earlier place is kept while a window is still where it was last put; once the
     /// person has moved it by hand, the new place is the one to return to.

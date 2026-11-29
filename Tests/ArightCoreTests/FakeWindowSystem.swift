@@ -54,6 +54,10 @@ final class FakeWindowSystem: WindowSystem, @unchecked Sendable {
     func slow(_ duration: Duration) { lock.withLock { delay = duration } }
     func setFocus(_ number: UInt32?) { lock.withLock { focusedID = number.map(id) } }
 
+    /// A window that appears, in front, as when an app has just opened it.
+    func add(_ window: RawWindow) { lock.withLock { windows.insert(window, at: 0) } }
+    var all: [RawWindow] { lock.withLock { windows } }
+
     func change(_ number: UInt32, _ change: (inout RawWindow) -> Void) {
         lock.withLock {
             guard let index = windows.firstIndex(where: { $0.window.id == id(number) }) else { return }

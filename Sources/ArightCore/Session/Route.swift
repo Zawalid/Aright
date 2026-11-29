@@ -23,7 +23,7 @@ public enum Messages {
         case .nothingToPutBack: "Nothing to put back"
         case .doesNotFit: "These windows do not fit this shape"
         // The shape map says it better than words.
-        case .arranged, .restored, .needsPermission: nil
+        case .arranged, .restored, .needsPermission, .superseded, .laidOut: nil
         }
     }
 }

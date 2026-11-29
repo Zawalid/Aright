@@ -20,6 +20,15 @@ public actor Engine {
     private var pending: PendingEdit?
     private var tail: Task<Void, Never>?
     private var aiming: Aiming?
+    private let launcher: any Launching
+    private let pause: @Sendable (Duration) async -> Void
+    /// Counts the person's requests, so that a layout still waiting knows it has been overtaken.
+    private var request = 0
+
+    /// How long a layout waits for windows, how often it looks, and how long what it opened gets to show.
+    private static let patience = Duration.seconds(10)
+    private static let look = Duration.milliseconds(250)
+    private static let moment = Duration.seconds(1)
 
     /// An aim in progress: what the desktop was, what is picked, and whether anything was changed.
     private struct Aiming {
@@ -37,8 +46,12 @@ public actor Engine {
 
     public init(
         system: any WindowSystem, store: any ChoiceStore, shapes: any ShapeProviding = NoShapes(),
-        log: @escaping @Sendable (String) -> Void = { _ in }
+        launcher: any Launching = NoLauncher(),
+        log: @escaping @Sendable (String) -> Void = { _ in },
+        pause: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     ) {
+        self.launcher = launcher
+        self.pause = pause
         self.shapes = shapes
         self.system = system
         self.store = store
@@ -46,17 +59,20 @@ public actor Engine {
     }
 
     public func arrange(screen: ScreenID? = nil) async -> Outcome {
-        await inTurn { await self.performArrange(screen: screen) }
+        request += 1
+        return await inTurn { await self.performArrange(screen: screen) }
     }
 
     /// Arranges with one of the person's shapes, starting a new cycle at it. Nothing moves when it cannot be shown.
     public func arrange(screen: ScreenID? = nil, shape: UUID) async -> Outcome {
-        await inTurn { await self.performArrange(screen: screen, forcing: shape) }
+        request += 1
+        return await inTurn { await self.performArrange(screen: screen, forcing: shape) }
     }
 
     /// Starts aiming at what a press would do now. Nothing moves until it is applied.
     public func beginAim() async -> Result<AimView, AimRefusal> {
-        await inTurn { await self.performBeginAim() }
+        request += 1
+        return await inTurn { await self.performBeginAim() }
     }
 
     /// The next or an earlier shape, through every group. Nil when not aiming.
@@ -71,7 +87,8 @@ public actor Engine {
 
     /// Moves the windows as aimed. Nil when not aiming.
     public func applyAim() async -> Outcome? {
-        await inTurn { await self.performApplyAim() }
+        request += 1
+        return await inTurn { await self.performApplyAim() }
     }
 
     public func cancelAim() async {
@@ -79,7 +96,45 @@ public actor Engine {
     }
 
     public func putBack() async -> Outcome {
-        await inTurn { await self.performPutBack() }
+        request += 1
+        return await inTurn { await self.performPutBack() }
+    }
+
+    /// Opens what a layout needs, waits for its windows, and places them. A newer request stops it before it moves
+    /// anything. The waiting is not queued, so that the newer request does not wait behind it.
+    public func apply(_ layout: Layout) async -> Outcome {
+        request += 1
+        let ticket = request
+        guard system.isTrusted else { return .needsPermission }
+        var present = Set(LayoutRunner.usable(await system.snapshot()).map(\.window.bundleID))
+        var missing: [OpenItem] = []
+        var awaited: Set<String> = []
+        var openedThings = false
+        for item in LayoutRunner.toOpen(layout, present: present) {
+            guard ticket == request else { return .superseded }
+            guard LayoutRunner.mayRun(item, in: layout), await launcher.open(item) else {
+                missing.append(item)
+                continue
+            }
+            if case .app(let app) = item {
+                if layout.seats.contains(app) { awaited.insert(app) }
+            } else {
+                openedThings = true
+            }
+        }
+
+        var waited = Duration.zero
+        while ticket == request, waited < Self.patience,
+            !awaited.isSubset(of: present) || (openedThings && waited < Self.moment)
+        {
+            await pause(Self.look)
+            waited += Self.look
+            present = Set(LayoutRunner.usable(await system.snapshot()).map(\.window.bundleID))
+        }
+        missing += LayoutRunner.seatApps(layout).filter { awaited.contains($0) && !present.contains($0) }
+            .map { .app($0) }
+        let named = missing
+        return await inTurn { await self.performLayout(layout, ticket: ticket, missing: named) }
     }
 
     /// What `arrange` would do now. Changes nothing.
@@ -392,6 +447,95 @@ public actor Engine {
             screen: decision.candidates.screen, ghosts: ghosts, map: map(decision, showing: decision.arrangement))
     }
 
+    // MARK: Layouts
+
+    private func performLayout(_ layout: Layout, ticket: Int, missing: [OpenItem]) async -> Outcome {
+        guard ticket == request else { return .superseded }
+        clearCycle()
+        let snapshot = await system.snapshot()
+        relaxMinimums(snapshot)
+        guard let screen = LayoutRunner.screen(for: layout, in: snapshot) else { return .nothingToArrange }
+        let usable = LayoutRunner.usable(snapshot).map(\.window)
+        let seating = LayoutRunner.seating(layout, windows: usable)
+        let candidates = Candidates(screen: screen, ordered: seating.map(\.window))
+        let tree = layout.partition.tree()
+        let frames = tree.frames(in: screen.usable, gap: store.gap)
+        let planned = Arrangement(
+            shape: .user(layout.id), tree: tree,
+            placements: seating.compactMap { seat, window in
+                frames[seat].map { Placement(window: window.id, seat: seat, frame: $0) }
+            }, waiting: [])
+
+        var arrangement = fitting(planned, candidates)
+        let before = Dictionary(uniqueKeysWithValues: candidates.ordered.map { ($0.id, $0.frame) })
+        let order = snapshot.windows.map(\.window.id).filter { before[$0] != nil }
+        var targets = self.frames(arrangement)
+        var actual = await move(targets, from: before, order: order)
+        if await learnRefusals(targets, &actual, before: before, candidates) {
+            arrangement = fitting(planned, candidates)
+            var second = self.frames(arrangement)
+            // A window that no longer fits goes back to where it was found.
+            for window in targets.keys where second[window] == nil { second[window] = before[window] }
+            for window in second.keys where targets[window] == nil { actual[window] = before[window] }
+            second = second.filter { actual[$0.key] != nil }
+            let moved = await move(second, from: actual, order: order)
+            for window in second.keys { actual[window] = moved[window] }
+            targets = second
+        }
+
+        let seated = arrangement.placements.map(\.window).filter { actual[$0] != nil }
+        let placed = Set(arrangement.placements.map(\.window))
+        let tooLarge = candidates.ordered.filter { !placed.contains($0.id) }.map(\.bundleID)
+        var hidden: [String] = []
+        // With nothing placed, hiding the rest would only leave an empty screen.
+        if layout.hidesOthers, !seated.isEmpty {
+            let kept = Set(LayoutRunner.seatApps(layout) + layout.kept)
+            hidden = await launcher.hide(except: kept)
+            history.record(hidden: hidden)
+        }
+        await system.raise(seated, focus: seated.first)
+
+        var map: ShapeMap?
+        if !seated.isEmpty {
+            let entry = MapEntry(
+                arrangement, area: screen.usable,
+                step: CycleStep(group: seated, shape: .user(layout.id), groupIndex: nil), count: seated.count,
+                name: layout.name, made: nil)
+            map = ShapeMap(
+                entries: [entry], current: 0, group: 1, groups: 1, windows: seated,
+                apps: seated.compactMap { id in candidates.ordered.first { $0.id == id }?.bundleID },
+                screen: screen.id)
+        }
+        // Neither the layout's name nor what it opens goes in the log.
+        log(
+            "layout: placed \(seated.count) of \(layout.seats.count) seats, not opened \(missing.count), "
+                + "too large \(tooLarge.count), hidden \(hidden.count)")
+        return .laidOut(LayoutReport(map: map, missing: missing, tooLarge: tooLarge))
+    }
+
+    /// The arrangement resized for what windows insist on, leaving out those that cannot be given it.
+    private func fitting(_ planned: Arrangement, _ candidates: Candidates) -> Arrangement {
+        let smallest = minimums(candidates)
+        let area = candidates.screen.usable
+        var result = planned
+        while true {
+            if let fitted = Fitting.refit(result, area: area, gap: store.gap, minimums: smallest, protecting: nil) {
+                return fitted
+            }
+            // The one asking for the most beyond its seat waits.
+            let excess = { (placement: Placement) -> CGFloat in
+                let need = smallest[placement.window] ?? .zero
+                return max(need.width - placement.frame.width, 0) + max(need.height - placement.frame.height, 0)
+            }
+            guard
+                let worst = result.placements.indices.max(by: {
+                    excess(result.placements[$0]) < excess(result.placements[$1])
+                })
+            else { return result }
+            result.placements.remove(at: worst)
+        }
+    }
+
     // MARK: Doing
 
     private func performArrange(screen: ScreenID?, forcing: UUID? = nil, aimed: Target? = nil) async -> Outcome {
@@ -572,13 +716,27 @@ public actor Engine {
 
     private func performPutBack() async -> Outcome {
         guard system.isTrusted else { return .needsPermission }
-        let snapshot = await system.snapshot()
+        let hidden = history.takeHidden()
+        var snapshot = await system.snapshot()
+        if !hidden.isEmpty {
+            await launcher.unhide(hidden)
+            // Hidden windows are not on the desktop until their app has shown them again.
+            let wanted = history.windows
+            var waited = Duration.zero
+            repeat {
+                await pause(Self.look)
+                waited += Self.look
+                snapshot = await system.snapshot()
+            } while waited < Self.moment
+                && !wanted.isSubset(of: snapshot.windows.filter { !$0.isHidden }.map(\.window.id))
+        }
         let alive = snapshot.windows.filter { !$0.isMinimized && !$0.isHidden && !$0.isFullScreen }
         cycle = nil
         pending = nil
         guard
             let restoration = history.take(alive: Set(alive.map(\.window.id)), screens: snapshot.screens)
         else {
+            if !hidden.isEmpty { return .restored }
             log("put back: nothing to put back")
             return .nothingToPutBack
         }

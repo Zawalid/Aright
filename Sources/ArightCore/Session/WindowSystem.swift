@@ -21,6 +21,9 @@ public enum Outcome: Equatable, Sendable {
     case restored
     case nothingToPutBack
     case doesNotFit
+    case laidOut(LayoutReport)
+    /// A newer request took over before anything was moved.
+    case superseded
 }
 
 /// An arrangement the person changed on the canvas, waiting to be applied.

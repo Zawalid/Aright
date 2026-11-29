@@ -55,7 +55,9 @@ final class AppController {
         self.library = library
         let afterShapes = Later()
         self.afterShapes = afterShapes
-        let engine = Engine(system: system, store: store, shapes: library) { pressLog.write($0) }
+        let launcher = SystemLauncher(
+            commands: URL.applicationSupportDirectory.appendingPathComponent("Aright/commands"))
+        let engine = Engine(system: system, store: store, shapes: library, launcher: launcher) { pressLog.write($0) }
         self.engine = engine
         let model = CanvasModel(engine: engine, system: system, store: store)
         let menuModel = CanvasModel(engine: engine, system: system, store: store)

@@ -10,7 +10,7 @@ extension PreviewCatalog {
             state: PreviewStates.make(seats: 3, waiting: 3), icons: icons, ui: DeskUI(mode: .arranged))
         let window = { (id: String, page: Page, open: UUID?, content: AnyView) in
             PreviewScene(id, width: MainWindowShell.size.width, height: MainWindowShell.size.height) {
-                ShellWindow {
+                PreviewShell {
                     HStack(spacing: 0) {
                         PageSidebar(selection: page, shapes: editing.shapes, open: open)
                         content
@@ -88,7 +88,7 @@ private enum ShapesSamples {
 }
 
 /// A window with its buttons drawn in.
-private struct ShellWindow<Content: View>: View {
+struct PreviewShell<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {

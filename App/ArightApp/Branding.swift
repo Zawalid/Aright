@@ -30,6 +30,43 @@ enum Branding {
         static let makeMainShort = "Make main"
         static let likes = "Likes to be"
         static let pageNow = "Now"
+        static let pageApps = "Apps"
+        static let pageSettings = "Settings"
+        static let appsHint = "How each app likes to sit when it is not the window you are in."
+        static let appsOpen = "Open now"
+        static let appsRemembered = "Remembered"
+        static let noKind = "No kind"
+        static let backToUsual = "Back to the usual"
+        static let shortcuts = "Shortcuts"
+        static let shortcutsHint = "Click a shortcut, then press the new keys. Escape leaves it as it was."
+        static let pressKeys = "Press keys"
+        static let setShortcut = "Set"
+        static let arranging = "Arranging"
+        static let thisMac = "This Mac"
+        static let holdBeforeAiming = "Hold before aiming"
+        static let glide = "Windows glide into place"
+        static let showMap = "Show the small shape map"
+        static let openAtLogin = "Open at login"
+        static let showInDock = "Always show in the Dock"
+        static let accessibility = "Accessibility"
+        static let accessibilityNote = "Needed to move windows"
+        static let allowed = "Allowed"
+        static let pressLog = "Press log"
+        static let pressLogNote = "App names and positions, never window titles"
+        static let show = "Show"
+        static let loginNeedsApplications = "Move Aright to the Applications folder to use this."
+        static func seconds(_ value: CGFloat) -> String { String(format: "%.2f s", Double(value)) }
+        static func clearShortcut(_ name: String) -> String { "Remove the shortcut for \(name)" }
+        static func shortcutFor(_ name: String) -> String { "Shortcut for \(name)" }
+        static func shortcutRefusal(_ refusal: ShortcutRefusal, name: (ShortcutAction) -> String) -> String {
+            switch refusal {
+            case .needsModifier: "Add Control, Option or Command."
+            case .usedBy(let other): "Already used by \(name(other))."
+            case .reserved: "Holding Arrange uses these keys."
+            case .taken: "Another app is using these keys."
+            case .required: "Arrange needs a shortcut."
+            }
+        }
         static let aimShape = "Shape"
         static let aimClosed = "Aim closed"
         static func aimOpened(_ view: AimView) -> String {

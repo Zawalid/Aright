@@ -2,12 +2,17 @@ import ArightCore
 import SwiftUI
 
 enum Page: CaseIterable, Hashable {
-    case now, shapes
+    case now, shapes, apps, settings
+
+    /// The pages that are built. The others wait for their behaviour.
+    static let built: [Page] = [.now, .shapes]
 
     var title: String {
         switch self {
         case .now: Branding.Copy.pageNow
         case .shapes: Branding.Copy.pageShapes
+        case .apps: Branding.Copy.pageApps
+        case .settings: Branding.Copy.pageSettings
         }
     }
 
@@ -15,6 +20,8 @@ enum Page: CaseIterable, Hashable {
         switch self {
         case .now: "macwindow.on.rectangle"
         case .shapes: "rectangle.split.2x1"
+        case .apps: "square.grid.2x2"
+        case .settings: "gearshape"
         }
     }
 }
@@ -22,6 +29,7 @@ enum Page: CaseIterable, Hashable {
 /// Pages down the left side.
 struct PageSidebar: View {
     let selection: Page
+    var pages = Page.built
     /// The person's shapes, listed under the Shapes page.
     var shapes: [UserShape] = []
     var open: UUID?
@@ -34,7 +42,7 @@ struct PageSidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(Page.allCases, id: \.self) { page in
+            ForEach(pages, id: \.self) { page in
                 let on = page == selection
                 let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
                 Button {

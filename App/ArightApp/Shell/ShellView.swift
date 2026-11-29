@@ -31,6 +31,9 @@ struct ShellView: View {
                 case .shapes:
                     ShapesPage(state: ShapesScreen(model: shapes), icons: icons, actions: shapesActions)
                         .task { await shapes.appear() }
+                // Not listed in the sidebar until their behaviour is built.
+                case .apps, .settings:
+                    EmptyView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

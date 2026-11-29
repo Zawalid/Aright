@@ -10,6 +10,17 @@ public struct AppRow: Equatable, Sendable, Identifiable {
     public let isOpen: Bool
     /// Whether the person has chosen anything for it.
     public let isChanged: Bool
+
+    public init(
+        bundleID: String, name: String, preference: AppPreference, kind: AppKind?, isOpen: Bool, isChanged: Bool
+    ) {
+        self.bundleID = bundleID
+        self.name = name
+        self.preference = preference
+        self.kind = kind
+        self.isOpen = isOpen
+        self.isChanged = isChanged
+    }
 }
 
 public enum AppList {

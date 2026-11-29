@@ -19,14 +19,14 @@ struct EditorCanvas: View {
 
     private func picture(_ size: CGSize) -> some View {
         let area = DeskScreen.usable(state.screen, in: size)
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return ZStack(alignment: .topLeading) {
-            Graphite.desk
+            Wallpaper()
             DeskMenuBar(height: area.minY - DeskScreen.inset, appName: Branding.Copy.yourScreen)
             if let editor = state.editor {
                 SeatBoard(
                     editor: editor, apps: state.apps, icons: icons, appName: appName, actions: actions, ui: $ui,
-                    touched: touched
+                    touched: touched, cards: false
                 )
                 .frame(width: area.width, height: area.height)
                 .offset(x: area.minX, y: area.minY)
@@ -34,6 +34,7 @@ struct EditorCanvas: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Graphite.line))
+        .overlay(shape.strokeBorder(Graphite.rim))
+        .shadow(color: Graphite.shadow, radius: 14, y: 8)
     }
 }

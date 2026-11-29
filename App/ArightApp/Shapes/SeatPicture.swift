@@ -38,7 +38,7 @@ struct SeatPicture: View {
             .padding(.horizontal, 8)
             .frame(width: size.width, height: size.height)
         }
-        .background(shape.fill(rule == .empty ? Graphite.hover.opacity(0.4) : Graphite.window))
+        .background(shape.fill(rule == .empty ? Graphite.panel.opacity(0.7) : Graphite.window.opacity(0.9)))
         .overlay(
             shape.strokeBorder(
                 border, style: StrokeStyle(lineWidth: selected ? 2 : 1.5, dash: rule == .empty ? [6, 5] : []))

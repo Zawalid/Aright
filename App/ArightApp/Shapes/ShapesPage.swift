@@ -24,12 +24,41 @@ struct ShapesPage: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header.frame(height: Graphite.headerHeight).padding(.horizontal, 16)
+        Group {
             if let editor = state.editor, !state.isChoosing {
-                canvas(editor)
+                StageFrame {
+                    list
+                } head: {
+                    head(editor)
+                } stage: {
+                    canvas
+                } controls: {
+                    controls(editor)
+                } tray: {
+                    ShapeTray(state: state, actions: actions)
+                } side: {
+                    ShapeSide(
+                        editor: editor, apps: state.apps, icons: icons, appName: appName, actions: actions, ui: $ui,
+                        touched: takeKeys, closeMenu: closeMenu)
+                }
             } else {
-                ShapePicker(state: state, icons: icons, actions: actions)
+                StageFrame(lower: false) {
+                    list
+                } head: {
+                    StageHead(note: Branding.Copy.pickClosest) {
+                        Text(Branding.Copy.newShape)
+                    } actions: {
+                        EmptyView()
+                    }
+                } stage: {
+                    ShapePicker(state: state, icons: icons, actions: actions)
+                } controls: {
+                    EmptyView()
+                } tray: {
+                    EmptyView()
+                } side: {
+                    EmptyView()
+                }
             }
         }
         .font(.system(size: 13))
@@ -56,6 +85,30 @@ struct ShapesPage: View {
         .onExitCommand(perform: closeMenu)
     }
 
+    private var list: some View {
+        ListColumn(title: Branding.Copy.yourShapes) {
+            ForEach(state.shapes) { shape in
+                let on = shape.id == state.editor?.shape.id && !state.isChoosing
+                ListRow(
+                    title: shape.name,
+                    note: Branding.Copy.shapeSummary(shape.partition.seats.count, inUse: shape.inCycle), on: on
+                ) {
+                    actions.open(shape.id)
+                } lead: {
+                    ShapeThumb(
+                        seats: shape.partition.seats, on: on, hovered: false, size: CGSize(width: 36, height: 24)
+                    )
+                    .frame(width: 42, height: 30)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Graphite.shell))
+                }
+            }
+            Button(action: actions.new) {
+                NewRowLabel(title: Branding.Copy.newShape, note: Branding.Copy.newShapeNote)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     private func takeKeys() {
         if !editing { editing = true }
     }
@@ -70,78 +123,54 @@ struct ShapesPage: View {
         state.apps.first { $0.bundleID == bundleID }?.name ?? Branding.Copy.appName(bundleID)
     }
 
-    @ViewBuilder
-    private var header: some View {
-        HStack(spacing: 12) {
-            if let editor = state.editor, !state.isChoosing {
-                name(editor.shape.name)
-                if state.message == nil {
-                    Label(Branding.Copy.saved, systemImage: "checkmark")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Graphite.soft)
-                }
-                Spacer(minLength: 8)
-                Button {
-                    actions.setInCycle(!editor.shape.inCycle)
-                } label: {
-                    HStack(spacing: 8) {
-                        OnOff(on: editor.shape.inCycle)
-                        Text(Branding.Copy.useWhenArranging)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(editor.shape.inCycle ? .isSelected : [])
-                .padding(.trailing, 4)
-                Button(Branding.Copy.delete, action: actions.delete).buttonStyle(QuietButtonStyle(height: 30))
-                Button(Branding.Copy.tryIt) { actions.tryIt(editor.shape.id) }
-                    .buttonStyle(AccentButtonStyle(height: 30))
-            } else {
-                Text(Branding.Copy.newShape).font(.system(size: 17, weight: .semibold))
-                Spacer()
-            }
+    private func head(_ editor: ShapeEditor) -> some View {
+        StageHead(note: Branding.Copy.shapeNote) {
+            name(editor.shape.name)
+        } actions: {
+            Button(Branding.Copy.drawOne, action: actions.drawOnScreen).buttonStyle(QuietButtonStyle(height: 30))
+                .help(Branding.Copy.drawOnScreen)
+            Button(Branding.Copy.delete, action: actions.delete).buttonStyle(QuietButtonStyle(height: 30))
         }
-        .lineLimit(1)
     }
 
     @ViewBuilder
     private func name(_ current: String) -> some View {
         if Graphite.offscreen {
-            Text(current).font(.system(size: 17, weight: .semibold))
+            Text(current)
         } else {
             TextField(Branding.Copy.shapeName, text: Binding(get: { current }, set: actions.rename))
                 .textFieldStyle(.plain)
-                .font(.system(size: 17, weight: .semibold))
-                .frame(width: 220)
+                .frame(maxWidth: 260)
                 .focused($typing)
                 .onSubmit { typing = false }
                 .accessibilityLabel(Branding.Copy.shapeName)
         }
     }
 
-    private func canvas(_ editor: ShapeEditor) -> some View {
-        VStack(spacing: 14) {
-            EditorCanvas(
-                state: state, icons: icons, appName: appName, actions: actions, ui: $ui, touched: takeKeys
-            )
-            .aspectRatio(
-                state.screen.map { $0.frame.width / max($0.frame.height, 1) } ?? 1.55, contentMode: .fit)
-            HStack(spacing: 4) {
-                history("arrow.uturn.backward", Branding.Copy.undo, enabled: editor.canUndo, key: [.command]) {
-                    $0.undo()
-                }
-                history("arrow.uturn.forward", Branding.Copy.redo, enabled: editor.canRedo, key: [.command, .shift]) {
-                    $0.redo()
-                }
-                Text(Branding.Copy.editorHint).foregroundStyle(Graphite.soft).padding(.leading, 8)
-                Spacer(minLength: 0)
+    private var canvas: some View {
+        EditorCanvas(state: state, icons: icons, appName: appName, actions: actions, ui: $ui, touched: takeKeys)
+            .background(Color.clear.contentShape(Rectangle()).onTapGesture(perform: closeMenu))
+    }
+
+    private func controls(_ editor: ShapeEditor) -> some View {
+        HStack(spacing: 6) {
+            history("arrow.uturn.backward", Branding.Copy.undo, enabled: editor.canUndo, key: [.command]) {
+                $0.undo()
             }
-            .lineLimit(1)
+            history("arrow.uturn.forward", Branding.Copy.redo, enabled: editor.canRedo, key: [.command, .shift]) {
+                $0.redo()
+            }
+            if state.message == nil {
+                Label(Branding.Copy.saved, systemImage: "checkmark")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Graphite.soft)
+                    .padding(.leading, 8)
+            }
+            Spacer(minLength: 0)
+            Button(Branding.Copy.tryIt) { actions.tryIt(editor.shape.id) }
+                .buttonStyle(KeyButtonStyle())
+                .padding(.trailing, 0)
         }
-        .frame(maxHeight: .infinity)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
-        .background(Color.clear.contentShape(Rectangle()).onTapGesture(perform: closeMenu))
     }
 
     private func history(
@@ -176,14 +205,14 @@ struct ShapesPage: View {
             .padding(.leading, 14)
             .padding(6)
             .modifier(Raised(radius: 10))
-            .padding(.bottom, 56)
+            .padding(.bottom, TrayMetrics.height + 90)
         } else if let problem {
             Text(problem)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
                 .modifier(Raised(radius: 10))
-                .padding(.bottom, 56)
+                .padding(.bottom, TrayMetrics.height + 90)
                 .allowsHitTesting(false)
         }
     }

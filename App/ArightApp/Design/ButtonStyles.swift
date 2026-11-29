@@ -4,6 +4,8 @@ import SwiftUI
 struct KeyButtonStyle: ButtonStyle {
     /// Fills the width it is given.
     var wide = false
+    /// True when key caps close the right edge.
+    var keyed = false
 
     @Environment(\.isEnabled) private var enabled
 
@@ -15,7 +17,7 @@ struct KeyButtonStyle: ButtonStyle {
             .foregroundStyle(Graphite.ink)
             .lineLimit(1)
             .padding(.leading, 18)
-            .padding(.trailing, 10)
+            .padding(.trailing, keyed ? 10 : 18)
             .frame(maxWidth: wide ? .infinity : nil)
             .frame(height: 46)
             .background(

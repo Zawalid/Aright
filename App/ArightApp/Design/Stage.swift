@@ -322,6 +322,7 @@ struct PictureCard<Picture: View>: View {
                     .font(.system(size: 12, weight: on ? .semibold : .regular))
                     .foregroundStyle(on ? Graphite.text : Graphite.soft)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             .frame(maxWidth: 112)
             .contentShape(Rectangle())

@@ -116,7 +116,7 @@ struct NowControls: View {
                 .accessibilityHidden(true)
             }
         }
-        .buttonStyle(KeyButtonStyle())
+        .buttonStyle(KeyButtonStyle(keyed: true))
         .onHover { over in
             // Once the plan is on show there is nothing more to preview.
             if over, ui.mode == .asItIs {

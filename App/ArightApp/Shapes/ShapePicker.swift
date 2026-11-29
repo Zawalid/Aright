@@ -43,7 +43,6 @@ struct ShapePicker: View {
             Array(all.dropFirst($0).prefix(Self.columns))
         }
         VStack(alignment: .leading, spacing: 18) {
-            Text(Branding.Copy.pickClosest).font(.system(size: 14)).foregroundStyle(Graphite.soft)
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(alignment: .top, spacing: 18) {
                     ForEach(row) { card in
@@ -59,8 +58,9 @@ struct ShapePicker: View {
                 .padding(.top, 6)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 40)
-        .padding(.top, 8)
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .panel()
     }
 }
 

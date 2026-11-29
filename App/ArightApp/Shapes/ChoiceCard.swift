@@ -1,14 +1,16 @@
 import ArightCore
 import SwiftUI
 
-/// "What goes here?", opened on the box itself.
+/// "What goes here?", opened on the box itself over the screen, or set into the page's right column.
 struct ChoiceCard: View {
     let rule: SeatRule
     let apps: [SeatApp]
     let icons: any IconProviding
     let appName: (String) -> String
     let choose: (SeatRule) -> Void
-    let close: () -> Void
+    var close: () -> Void = {}
+    /// The box's number when the choices sit in the right column.
+    var box: Int?
 
     static let width: CGFloat = 300
 
@@ -39,7 +41,9 @@ struct ChoiceCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(Branding.Copy.whatGoesHere).font(.system(size: 13, weight: .semibold))
+                Text(box.map(Branding.Copy.whatGoesInBox) ?? Branding.Copy.whatGoesHere)
+                    .font(.system(size: box == nil ? 13 : 12.5, weight: box == nil ? .semibold : .bold))
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(action: close) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }
                     .buttonStyle(.plain)
@@ -65,8 +69,8 @@ struct ChoiceCard: View {
         }
         .foregroundStyle(Graphite.text)
         .padding(10)
-        .frame(width: Self.width)
-        .modifier(Raised(radius: 14))
+        .frame(width: box == nil ? Self.width : Graphite.sideWidth)
+        .modifier(Floating(on: box == nil))
     }
 
     private var hasFallback: Bool {
@@ -95,7 +99,7 @@ struct ChoiceCard: View {
                 Image(systemName: symbol).frame(width: 18)
                 Text(title).font(.system(size: 13, weight: on ? .semibold : .regular))
                 Spacer()
-                if on { Image(systemName: "checkmark").foregroundStyle(Graphite.mark) }
+                if on { Image(systemName: "checkmark").foregroundStyle(Graphite.markText) }
             }
             .padding(.horizontal, 8)
             .frame(height: 34)
@@ -133,7 +137,7 @@ struct ChoiceCard: View {
                 }
             }
             .frame(width: 32, height: 32)
-            .frame(width: 52, height: 44)
+            .frame(width: box == nil ? 52 : 48, height: 44)
             .background(shape.fill(on ? Graphite.chosen : .clear))
             .overlay(shape.strokeBorder(on ? Graphite.mark : .clear, lineWidth: 1.5))
             .contentShape(shape)
@@ -191,6 +195,14 @@ struct ChoiceCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(orNext ? .isSelected : [])
+    }
+}
+
+private struct Floating: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.modifier(Raised(radius: 14)) } else { content }
     }
 }
 

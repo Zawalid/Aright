@@ -14,6 +14,8 @@ struct SeatBoard: View {
     @Binding var ui: EditorUI
     /// Called when a box or a line is used, so that typing elsewhere ends.
     var touched: () -> Void = {}
+    /// False where the choices for a box are shown beside the picture instead of on it.
+    var cards = true
 
     private static let inset: CGFloat = 4
     private static let space = "board"
@@ -34,7 +36,7 @@ struct SeatBoard: View {
                     handle(divider, in: size)
                 }
                 if let drag = ui.dragged { measure(drag.share, at: drag.at, in: size) }
-                if let menu = ui.menu, shown.shape.rules.indices.contains(menu) { card(menu, in: size) }
+                if cards, let menu = ui.menu, shown.shape.rules.indices.contains(menu) { card(menu, in: size) }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .coordinateSpace(name: Self.space)
@@ -177,7 +179,7 @@ struct SeatBoard: View {
         DragGesture(minimumDistance: 8, coordinateSpace: .named(Self.space))
             .onChanged { drag in
                 // A slip on the open choices must not cut the box behind them.
-                guard ui.menu == nil else { return }
+                guard ui.menu == nil || !cards else { return }
                 if ui.stroke == nil {
                     touched()
                     ui.split = nil

@@ -366,6 +366,22 @@ enum Branding {
         static let remove = "Remove"
         static let divider = "Line between boxes"
         static let whatGoesHere = "What goes here?"
+        static func whatGoesInBox(_ number: Int) -> String { "What goes in box \(number)" }
+        static let yourShapes = "Your shapes"
+        static let newShapeNote = "Cut it or draw it"
+        static let shapeNote = "Click a box to fill it. Drag across it to cut."
+        static let thisShape = "This shape"
+        static let inArrangeNote = "Comes up when you press again"
+        static let shapeKeys = "Give it a shortcut in General"
+        static let boxes = "Boxes"
+        static let newFrom = "New from"
+        static let windowsNowShort = "My windows"
+        static let moreStarts = "More"
+        static let drawOne = "Draw one"
+        static func shapeSummary(_ count: Int, inUse: Bool) -> String {
+            let boxes = count == 1 ? "1 box" : "\(count) boxes"
+            return inUse ? "\(boxes), in Arrange" : boxes
+        }
         static let clickToChange = "Click to change"
         static let choiceInUse = "Your current window"
         static let choiceNext = "Any window"

@@ -18,6 +18,9 @@ enum Graphite {
     static let mark = Color(hex: 0xFFC247)
     static let ink = Color(hex: 0x1C1402)
 
+    /// Offscreen renders cannot draw native menus or text fields.
+    static var offscreen: Bool { ProcessInfo.processInfo.environment["ARIGHT_NO_GLASS"] == "1" }
+
     static let headerHeight: CGFloat = 52
     static let consoleHeight: CGFloat = 60
 
@@ -25,32 +28,6 @@ enum Graphite {
     static func flight(_ order: Int, reduced: Bool) -> Animation? {
         reduced ? nil : .spring(response: 0.48, dampingFraction: 0.86).delay(Double(order) * 0.034)
     }
-}
-
-/// The smoked glass values from `docs/design/research.md`. Every surface takes its colors from here.
-enum Theme {
-    static let lit = Color(hex: 0xF4F6F8)
-    static let ink = Color(hex: 0x14161A)
-    /// Marigold: only for selection, drawing and switches.
-    static let mark = Color(hex: 0xFFC53D)
-    static let text = Color(hex: 0xF4F5F7)
-    static let soft = Color(hex: 0xF4F5F7).opacity(0.62)
-    static let faint = Color(hex: 0xF4F5F7).opacity(0.38)
-    static let tile = Color.white.opacity(0.065)
-    static let tileHover = Color.white.opacity(0.11)
-    static let rim = Color.white.opacity(0.18)
-    static let line = Color.white.opacity(0.10)
-    static let smoke = Color(hex: 0x1A1C22)
-
-    enum Radius {
-        static let window: CGFloat = 22
-        static let tile: CGFloat = 14
-        static let control: CGFloat = 10
-        static let menuTile: CGFloat = 22
-    }
-
-    /// Offscreen renders cannot draw a backdrop blur, native menus or system materials.
-    static var offscreen: Bool { ProcessInfo.processInfo.environment["ARIGHT_NO_GLASS"] == "1" }
 }
 
 extension Color {

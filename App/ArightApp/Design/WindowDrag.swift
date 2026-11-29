@@ -8,7 +8,7 @@ private struct WindowDrag: ViewModifier {
     let dropped: (WindowID) -> Void
 
     func body(content: Content) -> some View {
-        if Theme.offscreen {
+        if Graphite.offscreen {
             content
         } else {
             content

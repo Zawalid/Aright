@@ -32,7 +32,7 @@ struct LayoutEditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             header.frame(height: Graphite.headerHeight).padding(.horizontal, 16)
-            if Theme.offscreen {
+            if Graphite.offscreen {
                 content
                 Spacer(minLength: 0)
             } else {
@@ -63,7 +63,7 @@ struct LayoutEditorView: View {
 
     @ViewBuilder
     private var name: some View {
-        if Theme.offscreen {
+        if Graphite.offscreen {
             Text(layout.name).font(.system(size: 17, weight: .semibold))
         } else {
             TextField(Branding.Copy.pageLayouts, text: Binding(get: { layout.name }, set: actions.rename))
@@ -289,7 +289,7 @@ struct LayoutEditorView: View {
         return HStack(spacing: 8) {
             Image(systemName: command ? "terminal" : "globe").foregroundStyle(Graphite.mark).frame(width: 18)
             Group {
-                if Theme.offscreen {
+                if Graphite.offscreen {
                     Text(ui.text.isEmpty ? example : ui.text)
                         .foregroundStyle(ui.text.isEmpty ? Graphite.soft : Graphite.text)
                         .frame(maxWidth: .infinity, alignment: .leading)

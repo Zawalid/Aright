@@ -1,23 +1,6 @@
 import SwiftUI
 
-struct TileButtonStyle: ButtonStyle {
-    enum Kind { case plain, lit }
-
-    var kind = Kind.plain
-    @Environment(\.isEnabled) private var enabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .semibold))
-            .lineLimit(1)
-            .padding(.horizontal, 13)
-            .frame(minHeight: 32)
-            .tileSurface(radius: Theme.Radius.control, lit: kind == .lit)
-            .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.4)
-            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
-    }
-}
-
+/// The keys of a shortcut, one cap each.
 struct Keycaps: View {
     let keys: [String]
     /// On the marigold key, where they are cut into it.
@@ -56,7 +39,7 @@ struct MarkSlider: View {
             HStack {
                 Text(label)
                 Spacer()
-                Text(describe(shown)).foregroundStyle(Theme.soft).monospacedDigit()
+                Text(describe(shown)).foregroundStyle(Graphite.soft).monospacedDigit()
             }
             GeometryReader { proxy in
                 let width = proxy.size.width - 18
@@ -102,7 +85,7 @@ struct GlassMenu<Items: View, Label: View>: View {
     @ViewBuilder let label: () -> Label
 
     var body: some View {
-        if Theme.offscreen {
+        if Graphite.offscreen {
             label()
         } else {
             Menu(content: items, label: label)

@@ -106,7 +106,7 @@ struct AutomationsPage: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
         return Group {
-            if Theme.offscreen {
+            if Graphite.offscreen {
                 VStack(spacing: 0) {
                     content
                     Spacer(minLength: 0)

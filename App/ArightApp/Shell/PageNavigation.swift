@@ -64,7 +64,7 @@ struct PageSidebar: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
                 if page == .shapes, on {
-                    if shapes.count > 14, !Theme.offscreen {
+                    if shapes.count > 14, !Graphite.offscreen {
                         ScrollView { list }
                     } else {
                         list

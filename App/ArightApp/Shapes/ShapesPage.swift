@@ -106,7 +106,7 @@ struct ShapesPage: View {
 
     @ViewBuilder
     private func name(_ current: String) -> some View {
-        if Theme.offscreen {
+        if Graphite.offscreen {
             Text(current).font(.system(size: 17, weight: .semibold))
         } else {
             TextField(Branding.Copy.shapeName, text: Binding(get: { current }, set: actions.rename))

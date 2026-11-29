@@ -54,7 +54,7 @@ struct AutomationChain: View {
             .disabled(automation.steps.isEmpty)
             .accessibilityLabel(automation.name)
             .accessibilityAddTraits(automation.isOn ? .isSelected : [])
-            if Theme.offscreen {
+            if Graphite.offscreen {
                 Text(automation.name).font(.system(size: 15, weight: .semibold))
             } else {
                 TextField(

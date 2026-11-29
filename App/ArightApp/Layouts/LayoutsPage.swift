@@ -185,7 +185,7 @@ struct LayoutsPage: View {
         .padding(.horizontal, 28)
         .padding(.vertical, 14)
         return Group {
-            if Theme.offscreen {
+            if Graphite.offscreen {
                 VStack(spacing: 0) {
                     content
                     Spacer(minLength: 0)
@@ -272,7 +272,7 @@ struct ImportCard: View {
                     .foregroundStyle(Graphite.mark)
                 Text(Branding.Copy.importWarning).fixedSize(horizontal: false, vertical: true)
             }
-            if long, !Theme.offscreen {
+            if long, !Graphite.offscreen {
                 ScrollView { contents(asking) }
                     .frame(height: 300)
                     .scrollIndicators(.visible)

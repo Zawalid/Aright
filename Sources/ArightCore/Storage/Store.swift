@@ -21,6 +21,8 @@ public protocol ChoiceStore: AnyObject, Sendable {
     var animates: Bool { get set }
     /// How many windows a press seats on one screen, 3 to 6.
     var windowsPerScreen: Int { get set }
+    /// Seconds the shortcut is held before aim opens, 0.15 to 0.6.
+    var holdTime: TimeInterval { get set }
     /// The big seat's share of the width for a number of seated windows, 0.5 to 0.8.
     func mainShare(count: Int) -> CGFloat
     func setMainShare(_ share: CGFloat, count: Int)
@@ -36,6 +38,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         static let animates = "animates"
         static let mainShares = "mainShares"
         static let windowsPerScreen = "windowsPerScreen"
+        static let holdTime = "holdTime"
     }
 
     private let defaults: UserDefaults
@@ -114,6 +117,11 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
     public var windowsPerScreen: Int {
         get { lock.withLock { min(max(read(Key.windowsPerScreen) ?? 4, 3), 6) } }
         set { lock.withLock { write(min(max(newValue, 3), 6), Key.windowsPerScreen) } }
+    }
+
+    public var holdTime: TimeInterval {
+        get { lock.withLock { min(max(read(Key.holdTime) ?? 0.25, 0.15), 0.6) } }
+        set { lock.withLock { write(min(max(newValue, 0.15), 0.6), Key.holdTime) } }
     }
 
     public func mainShare(count: Int) -> CGFloat {

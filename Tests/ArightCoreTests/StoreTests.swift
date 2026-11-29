@@ -97,3 +97,13 @@ import Testing
     suite.store().setPreferredShape(.user(mine), count: 3, orientation: .landscape)
     #expect(suite.store().preferredShape(count: 3, orientation: .landscape) == .user(mine))
 }
+
+@Test func holdTimeIsClamped() {
+    let suite = Suite()
+    let store = suite.store()
+    #expect(store.holdTime == 0.25)
+    store.holdTime = 0.01
+    #expect(store.holdTime == 0.15)
+    store.holdTime = 3
+    #expect(store.holdTime == 0.6)
+}

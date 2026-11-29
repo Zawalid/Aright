@@ -236,7 +236,7 @@ struct DeskView: View {
                     .buttonStyle(AccentButtonStyle())
             }
         } else if state?.screen != nil {
-            card(Branding.Copy.emptyDesktop) { EmptyView() }
+            card(Branding.Copy.emptyDesktop, title: Branding.Copy.emptyDesktopTitle) { EmptyView() }
         } else {
             card(Branding.Copy.noScreen) { EmptyView() }
         }
@@ -373,14 +373,17 @@ struct GapCard: View {
 
 /// A card that floats over the desk.
 struct Raised: ViewModifier {
+    /// The room a floating one needs around it for its shadow.
+    static let margin: CGFloat = 24
+
     let radius: CGFloat
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
-            .background(shape.fill(Graphite.card))
+            // The shadow belongs to the surface; on the whole view every word would cast its own.
+            .background(shape.fill(Graphite.card).shadow(color: .black.opacity(0.45), radius: 16, y: 10))
             .overlay(shape.strokeBorder(Graphite.rim))
-            .shadow(color: .black.opacity(0.45), radius: 16, y: 10)
     }
 }
 

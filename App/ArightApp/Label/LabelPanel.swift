@@ -10,14 +10,16 @@ final class LabelPanel {
     func show(_ text: String, seconds: Double = 1.2) {
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        let content = NSHostingView(rootView: LabelView(text: text))
+        let content = NSHostingView(rootView: LabelView(text: text).padding(Raised.margin))
         let size = content.fittingSize
         panel.contentView = content
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
         if let area = screen?.visibleFrame {
             panel.setFrame(
-                NSRect(x: area.midX - size.width / 2, y: area.minY + 40, width: size.width, height: size.height),
+                NSRect(
+                    x: area.midX - size.width / 2, y: area.minY + 40 - Raised.margin, width: size.width,
+                    height: size.height),
                 display: true)
         }
         panel.orderFrontRegardless()
@@ -40,11 +42,11 @@ struct LabelView: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(Theme.text)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .panelGlass(radius: 16)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Graphite.text)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .modifier(Raised(radius: 10))
             .fixedSize()
     }
 }

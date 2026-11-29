@@ -57,14 +57,15 @@ final class MenuPanel: NSObject, NSWindowDelegate {
         let size = host.view.fittingSize
         let x = min(max(frame.midX - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8)
         panel.setFrame(
-            NSRect(x: x, y: frame.minY - size.height - 6, width: size.width, height: size.height), display: true)
+            NSRect(x: x, y: frame.minY - size.height + MenuRoot.margin - 6, width: size.width, height: size.height),
+            display: true)
         panel.makeKeyAndOrderFront(nil)
         // The panel grows downward from the menu bar once the picture of the desktop arrives.
         Task {
             await model.refresh()
             let size = host.view.fittingSize
             panel.setFrame(
-                NSRect(x: x, y: frame.minY - size.height - 6, width: size.width, height: size.height),
+                NSRect(x: x, y: frame.minY - size.height + MenuRoot.margin - 6, width: size.width, height: size.height),
                 display: true)
         }
     }
@@ -102,6 +103,8 @@ final class MenuPanel: NSObject, NSWindowDelegate {
 }
 
 private struct MenuRoot: View {
+    static let margin: CGFloat = 24
+
     let model: CanvasModel
     let actions: MenuActions
     let keys: [String]
@@ -110,7 +113,8 @@ private struct MenuRoot: View {
 
     var body: some View {
         MenuPanelView(state: model.state, actions: actions, keys: keys, layouts: layouts, drawKeys: drawKeys)
-            .padding(10)
+            // Room for the panel's shadow.
+            .padding(Self.margin)
             .environment(\.colorScheme, .dark)
     }
 }

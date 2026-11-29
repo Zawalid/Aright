@@ -45,10 +45,12 @@ extension PreviewCatalog {
                 }
             }
         }
-        let menu = PreviewScene("menu-layouts", width: 316, height: 500) {
+        let menu = PreviewScene("menu-layouts", width: 332, height: 500) {
             MenuPanelView(
                 state: PreviewStates.make(seats: 3, waiting: 2), layouts: samples.menu,
-                drawKeys: ["⌃", "⌥", "D"])
+                drawKeys: ["⌃", "⌥", "D"]
+            )
+            .padding(16)
         }
         return [
             page("layouts-empty", LayoutsScreen(current: samples.shipping, apps: samples.screen.apps), LayoutsUI()),

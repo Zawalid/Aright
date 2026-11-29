@@ -9,7 +9,7 @@ enum Branding {
 
     enum Copy {
         static let arrange = "Arrange"
-        static let putBack = "Put Back"
+        static let putBack = "Put back"
         static let open = "Open Aright"
         static let quit = "Quit Aright"
         static let permissionTitle = "Let Aright move your windows"
@@ -212,10 +212,8 @@ enum Branding {
             }
         }
 
-        static let welcomePermissionTitle = "One permission, then you are set"
-        static let welcomePermissionBody =
-            "macOS lets an app move windows only with Accessibility access. Aright uses it for nothing else, "
-            + "and nothing leaves your Mac."
+        static let welcomePermissionTitle = permissionTitle
+        static let welcomePermissionBody = permissionBody
         static let welcomeWaiting = "Waiting for you to allow it in System Settings"
         static let welcomeTryTitle = "Open a few windows. Then press the key."
         static let welcomeTryBody = "This is your screen now, and where the windows would go."
@@ -331,7 +329,7 @@ enum Branding {
         }
 
         static let useWhenArranging = "Use when I press Arrange"
-        static let tryIt = "Try it now"
+        static let tryIt = "Try it"
         static let delete = "Delete"
         static let close = "Close"
         static let sideBySide = "Side by side"
@@ -410,6 +408,8 @@ enum Branding {
             }
         }
         static let emptyDesktop = "Open a window and it appears here."
+        static let emptyDesktopTitle = "Nothing to arrange yet"
+        static let menuLayouts = "Layouts"
         static let noScreen = "Reading your screen"
 
         static func shape(_ step: Int, of count: Int) -> String { "Shape \(step) of \(count)" }

@@ -10,34 +10,18 @@ struct MapView: View {
 
     var body: some View {
         let shown = MapWindow.visible(count: map.entries.count, current: map.current, limit: 7)
-        VStack(spacing: 8) {
-            HStack(alignment: .top, spacing: 10) {
+        VStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 6) {
                 ForEach(shown, id: \.self) { index in
-                    let entry = map.entries[index]
-                    let on = index == map.current
-                    VStack(spacing: 6) {
-                        Miniature(seats: entry.seats, selected: on, size: CGSize(width: 96, height: 62))
-                        Text(entry.title)
-                            .font(.system(size: 11.5, weight: on ? .semibold : .regular))
-                            .foregroundStyle(on ? Theme.text : Theme.soft)
-                            .lineLimit(1)
-                    }
-                    .frame(width: 96)
+                    tile(map.entries[index], on: index == map.current)
                 }
-            }
-            if let note {
-                Text(note)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 280)
             }
             // With windows waiting, equal outlines are told apart by who is seated.
             if map.groups > 1 {
                 HStack(spacing: 8) {
                     Text(Branding.Copy.windows(map.group, of: map.groups))
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Theme.soft)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Graphite.soft)
                         .monospacedDigit()
                         .fixedSize()
                     ForEach(Array(map.apps.enumerated()), id: \.offset) { _, app in
@@ -45,12 +29,33 @@ struct MapView: View {
                     }
                 }
             }
+            if let note {
+                Text(note)
+                    .font(.system(size: 12, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 320)
+            }
         }
-        .foregroundStyle(Theme.text)
-        .padding(EdgeInsets(top: 12, leading: 14, bottom: 10, trailing: 14))
-        .panelGlass(radius: 20)
+        .foregroundStyle(Graphite.text)
+        .padding(10)
+        .modifier(Raised(radius: 14))
         .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(note ?? Branding.Copy.shape(map.current + 1, of: map.entries.count))
+    }
+
+    private func tile(_ entry: MapEntry, on: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return VStack(spacing: 6) {
+            ShapeThumb(seats: entry.seats, on: on, hovered: false, size: CGSize(width: 76, height: 48))
+                .padding(6)
+                .background(shape.fill(on ? Graphite.chosen : .clear))
+            Text(entry.title)
+                .font(.system(size: 11.5, weight: on ? .semibold : .regular))
+                .foregroundStyle(on ? Graphite.text : Graphite.soft)
+                .lineLimit(1)
+        }
+        .frame(width: 96)
     }
 }

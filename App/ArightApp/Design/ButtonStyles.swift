@@ -2,6 +2,9 @@ import SwiftUI
 
 /// A marigold key standing on its own edge; it sinks when pressed.
 struct KeyButtonStyle: ButtonStyle {
+    /// Fills the width it is given.
+    var wide = false
+
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -13,6 +16,7 @@ struct KeyButtonStyle: ButtonStyle {
             .lineLimit(1)
             .padding(.leading, 18)
             .padding(.trailing, 10)
+            .frame(maxWidth: wide ? .infinity : nil)
             .frame(height: 46)
             .background(
                 shape.fill(
@@ -22,7 +26,7 @@ struct KeyButtonStyle: ButtonStyle {
             .offset(y: down ? 2 : -2)
             .background(shape.fill(Color(hex: 0x9A6A10)).offset(y: 2))
             .opacity(enabled ? 1 : 0.4)
-            .fixedSize()
+            .fixedSize(horizontal: !wide, vertical: true)
             .contentShape(shape)
     }
 }

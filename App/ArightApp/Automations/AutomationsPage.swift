@@ -102,7 +102,7 @@ struct AutomationsPage: View {
                     typing: ui.typing?.automation == automation.id ? ui.typing?.kind : nil)
             }
         }
-        .frame(width: 680)
+        .frame(width: 760)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
         return Group {

@@ -10,9 +10,11 @@ struct PageTitle: View {
 
     var body: some View {
         Text(title)
-            .font(.system(size: 13, weight: .semibold))
-            .frame(maxWidth: .infinity)
+            .font(.system(size: 17, weight: .semibold))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
             .frame(height: Graphite.headerHeight)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

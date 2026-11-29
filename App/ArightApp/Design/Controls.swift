@@ -20,6 +20,7 @@ struct TileButtonStyle: ButtonStyle {
 
 struct Keycaps: View {
     let keys: [String]
+    /// On the marigold key, where they are cut into it.
     var onLit = false
 
     var body: some View {
@@ -29,12 +30,8 @@ struct Keycaps: View {
                     .font(.system(size: 11, weight: .semibold))
                     .frame(minWidth: 20, minHeight: 20)
                     .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(onLit ? Theme.ink.opacity(0.09) : Color.white.opacity(0.10))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(onLit ? Theme.ink.opacity(0.16) : Theme.line))
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(onLit ? Graphite.ink.opacity(0.12) : Graphite.chosen))
             }
         }
         .accessibilityElement(children: .ignore)

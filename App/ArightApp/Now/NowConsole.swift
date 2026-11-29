@@ -137,6 +137,7 @@ struct ShapeThumb: View {
     let seats: [CGRect]
     let on: Bool
     let hovered: Bool
+    var size = CGSize(width: 44, height: 28)
 
     var body: some View {
         GeometryReader { proxy in
@@ -148,7 +149,7 @@ struct ShapeThumb: View {
                     .offset(x: seat.minX * proxy.size.width, y: seat.minY * proxy.size.height)
             }
         }
-        .frame(width: 44, height: 28)
+        .frame(width: size.width, height: size.height)
     }
 
     private func fill(_ index: Int) -> Color {

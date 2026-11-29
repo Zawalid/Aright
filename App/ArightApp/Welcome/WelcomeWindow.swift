@@ -67,7 +67,7 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         var actions = WelcomeActions()
-        actions.openSettings = { PermissionView.openAccessibility() }
+        actions.openSettings = { PermissionWindow.openAccessibility() }
         actions.skip = { [weak self] in self?.close() }
         actions.finish = { [weak self] in self?.close() }
         actions.openApp = { [weak self] in self?.close { self?.openApp() } }

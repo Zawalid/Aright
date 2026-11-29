@@ -16,7 +16,7 @@ struct AppsPage: View {
                 group(Branding.Copy.appsRemembered, rows.filter { !$0.isOpen })
                 Spacer(minLength: 0)
             }
-            .frame(maxWidth: 820, alignment: .leading)
+            .frame(maxWidth: 760, alignment: .leading)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 24)
         }

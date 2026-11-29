@@ -21,7 +21,7 @@ struct MenuLayout: Identifiable {
     var keys: [String] = []
 }
 
-/// The menu bar panel: a column of glass tiles.
+/// The menu bar panel: the key first, then everything else as rows.
 struct MenuPanelView: View {
     let state: CanvasState?
     var actions = MenuActions()
@@ -33,174 +33,150 @@ struct MenuPanelView: View {
     private static let most = 5
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 2) {
             if state?.trusted == false {
                 permission
             } else {
                 arrange
                 current
-                if !layouts.isEmpty { saved }
-                putBack
-                if let drawKeys { draw(drawKeys) }
+                if !layouts.isEmpty {
+                    divider
+                    saved
+                }
+                divider
+                MenuRow(symbol: "arrow.uturn.backward", title: Branding.Copy.putBack, action: actions.putBack)
+                    .disabled(state?.canPutBack != true)
+                if let drawKeys {
+                    MenuRow(
+                        symbol: "pencil.and.outline", title: Branding.Copy.drawShape, keys: drawKeys,
+                        action: actions.draw)
+                }
             }
-            HStack(spacing: 8) {
-                small(Branding.Copy.open, action: actions.open)
-                small(nil, symbol: "power", label: Branding.Copy.quit, action: actions.quit)
-            }
+            divider
+            MenuRow(symbol: "macwindow", title: Branding.Copy.open, action: actions.open)
+            MenuRow(symbol: "power", title: Branding.Copy.quit, action: actions.quit)
         }
-        .frame(width: 316)
+        .padding(8)
+        .frame(width: 300)
         .font(.system(size: 13))
+        .foregroundStyle(Graphite.text)
+        .modifier(Raised(radius: 14))
     }
 
     private var arrange: some View {
-        Button(action: actions.arrange) {
-            HStack(spacing: 12) {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Theme.mark))
-                Text(Branding.Copy.arrange).font(.system(size: 14, weight: .semibold))
+        let empty = state?.seats.isEmpty != false
+        return Button(action: actions.arrange) {
+            HStack {
+                Text(Branding.Copy.arrange)
                 Spacer()
                 Keycaps(keys: keys, onLit: true)
             }
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 14)
-            .frame(height: 64)
-            .background(tileShape.fill(Theme.lit))
-            .contentShape(tileShape)
         }
-        .buttonStyle(.plain)
-        .disabled(state?.seats.isEmpty != false)
-        .opacity(state?.seats.isEmpty != false ? 0.55 : 1)
+        .buttonStyle(KeyButtonStyle(wide: true))
+        .disabled(empty)
+        .padding(.horizontal, 2)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
     }
 
+    /// What the key would do now.
     @ViewBuilder
     private var current: some View {
-        if let map = state?.map, map.entries.indices.contains(map.current) {
+        if let map = state?.map, map.entries.indices.contains(map.current), state?.seats.isEmpty == false {
             let entry = map.entries[map.current]
-            HStack(spacing: 14) {
-                Miniature(seats: entry.seats, size: CGSize(width: 108, height: 70))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    Text(Branding.Copy.shape(map.current + 1, of: map.entries.count))
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Theme.soft)
-                        .monospacedDigit()
-                }
-                Spacer(minLength: 0)
+            HStack(spacing: 12) {
+                ShapeThumb(seats: entry.seats, on: true, hovered: false)
+                Text(entry.title).fontWeight(.semibold).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(Branding.Copy.shape(map.current + 1, of: map.entries.count))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Graphite.soft)
+                    .monospacedDigit()
             }
-            .padding(14)
-            .foregroundStyle(Theme.text)
-            .panelGlass(radius: Theme.Radius.menuTile)
+            .padding(.horizontal, 8)
+            .frame(height: 38)
         } else {
             Text(Branding.Copy.emptyDesktop)
-                .foregroundStyle(Theme.soft)
-                .frame(maxWidth: .infinity, minHeight: 56)
-                .panelGlass(radius: Theme.Radius.menuTile)
+                .font(.system(size: 12))
+                .foregroundStyle(Graphite.soft)
+                .padding(.horizontal, 8)
+                .frame(height: 38)
         }
     }
 
     private var saved: some View {
-        VStack(spacing: 2) {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(Branding.Copy.menuLayouts)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Graphite.soft)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
             ForEach(layouts.prefix(Self.most)) { layout in
-                Button {
+                MenuRow(seats: layout.seats, title: layout.name, keys: layout.keys) {
                     actions.openLayout(layout.id)
-                } label: {
-                    HStack(spacing: 12) {
-                        ShapeThumb(seats: layout.seats, on: false, hovered: false)
-                        Text(layout.name).fontWeight(.semibold).lineLimit(1)
-                        Spacer(minLength: 8)
-                        if !layout.keys.isEmpty { Keycaps(keys: layout.keys) }
-                    }
-                    .padding(.horizontal, 10)
-                    .frame(height: 38)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
             }
             if layouts.count > Self.most {
-                Button(Branding.Copy.more(layouts.count - Self.most), action: actions.openLayouts)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Theme.soft)
-                    .frame(height: 26)
+                MenuRow(symbol: "ellipsis", title: Branding.Copy.more(layouts.count - Self.most)) {
+                    actions.openLayouts()
+                }
             }
         }
-        .foregroundStyle(Theme.text)
-        .padding(6)
-        .frame(maxWidth: .infinity)
-        .panelGlass(radius: Theme.Radius.menuTile)
-    }
-
-    private func draw(_ keys: [String]) -> some View {
-        Button(action: actions.draw) {
-            HStack(spacing: 10) {
-                Image(systemName: "pencil.and.outline")
-                Text(Branding.Copy.drawShape).fontWeight(.semibold)
-                Spacer()
-                if !keys.isEmpty { Keycaps(keys: keys) }
-            }
-            .foregroundStyle(Theme.text)
-            .padding(.horizontal, 16)
-            .frame(height: 46)
-            .panelGlass(radius: Theme.Radius.menuTile)
-            .contentShape(tileShape)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var putBack: some View {
-        Button(action: actions.putBack) {
-            HStack(spacing: 10) {
-                Image(systemName: "arrow.uturn.backward")
-                Text(Branding.Copy.putBack).fontWeight(.semibold)
-                Spacer()
-            }
-            .foregroundStyle(Theme.text)
-            .padding(.horizontal, 16)
-            .frame(height: 46)
-            .panelGlass(radius: Theme.Radius.menuTile)
-            .contentShape(tileShape)
-        }
-        .buttonStyle(.plain)
-        .disabled(state?.canPutBack != true)
-        .opacity(state?.canPutBack == true ? 1 : 0.55)
     }
 
     private var permission: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(Branding.Copy.permissionTitle).font(.system(size: 15, weight: .semibold))
             Text(Branding.Copy.permissionBody)
-                .foregroundStyle(Theme.soft)
+                .foregroundStyle(Graphite.soft)
                 .fixedSize(horizontal: false, vertical: true)
             Button(Branding.Copy.openSettings, action: actions.openPermission)
-                .buttonStyle(TileButtonStyle(kind: .lit))
+                .buttonStyle(AccentButtonStyle())
+                .padding(.top, 4)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle(Theme.text)
-        .panelGlass(radius: Theme.Radius.menuTile)
+        .padding(8)
     }
 
-    private func small(
-        _ title: String?, symbol: String? = nil, label: String? = nil, action: @escaping () -> Void
-    ) -> some View {
+    private var divider: some View {
+        Rectangle().fill(Graphite.line).frame(height: 1).padding(.horizontal, 8).padding(.vertical, 4)
+    }
+}
+
+/// One line of the panel, lit while the pointer is on it.
+private struct MenuRow: View {
+    var symbol: String?
+    /// A shape in place of the symbol.
+    var seats: [CGRect]?
+    let title: String
+    var keys: [String] = []
+    let action: () -> Void
+
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovered = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
         Button(action: action) {
-            Group {
-                if let title { Text(title) } else if let symbol { Image(systemName: symbol) }
+            HStack(spacing: 12) {
+                Group {
+                    if let seats {
+                        ShapeThumb(seats: seats, on: false, hovered: hovered)
+                    } else if let symbol {
+                        Image(systemName: symbol).foregroundStyle(Graphite.soft)
+                    }
+                }
+                .frame(width: 44)
+                Text(title).lineLimit(1)
+                Spacer(minLength: 8)
+                if !keys.isEmpty { Keycaps(keys: keys) }
             }
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(Theme.text)
-            .padding(.horizontal, 14)
-            .frame(height: 30)
-            .panelGlass(radius: Theme.Radius.control)
-            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
+            .padding(.horizontal, 8)
+            .frame(height: seats == nil ? 30 : 38)
+            .background(shape.fill(hovered && enabled ? Graphite.chosen : .clear))
+            .contentShape(shape)
+            .opacity(enabled ? 1 : 0.4)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(label ?? title ?? "")
-    }
-
-    private var tileShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Theme.Radius.menuTile, style: .continuous)
+        .onHover { hovered = $0 }
     }
 }

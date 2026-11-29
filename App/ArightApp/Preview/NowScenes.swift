@@ -98,9 +98,10 @@ enum PreviewStates {
 
 extension PreviewCatalog {
     static var now: [PreviewScene] {
+        let icons = PreviewIcons.chosen()
         let scene = { (id: String, state: CanvasState, ui: DeskUI) in
-            PreviewScene(id, width: MainWindowShell.size.width, height: MainWindowShell.size.height) {
-                PreviewWindow(state: state, ui: ui)
+            PreviewScene.page(id, .now, status: state.trusted ? .ready : .needsPermission) {
+                NowPage(state: state, icons: icons, ui: ui)
             }
         }
         let arranged = DeskUI(mode: .arranged)
@@ -124,7 +125,6 @@ extension PreviewCatalog {
                 DeskUI(
                     mode: .arranged,
                     selected: PreviewStates.make(seats: 4, screen: PreviewStates.upright).seats.last?.id)),
-            scene("now-gap", three, DeskUI(mode: .arranged, showsGap: true)),
             scene("now-empty", PreviewStates.make(seats: 0), DeskUI()),
             scene("now-permission", PreviewStates.make(seats: 0, trusted: false), DeskUI()),
             scene(
@@ -141,28 +141,19 @@ extension PreviewCatalog {
                         "Adobe Premiere Pro Beta Workspace", "Microsoft Remote Desktop Preview",
                         "JetBrains IntelliJ IDEA Ultimate Edition", "Android Studio Narwhal Feature Drop",
                     ]), arranged),
-            PreviewScene("now-minimum", width: MainWindowShell.minimum.width, height: MainWindowShell.minimum.height) {
-                PreviewWindow(
+            PreviewScene.page("now-minimum", .now, size: MainWindowShell.minimum) {
+                NowPage(
                     state: PreviewStates.make(
                         seats: 4, waiting: 5, screens: [PreviewStates.builtIn, PreviewStates.studio]),
-                    ui: arranged)
+                    icons: icons, ui: arranged)
+            },
+            PreviewScene.page("now-six", .now, size: MainWindowShell.minimum) {
+                NowPage(state: PreviewStates.make(seats: 6, waiting: 3), icons: icons, ui: arranged)
+            },
+            PreviewScene.page("now-largest", .now, size: MainWindowShell.maximum) {
+                NowPage(state: three, icons: icons, ui: arranged)
             },
         ]
-    }
-}
-
-/// The page as the window shows it, with the window buttons drawn in.
-private struct PreviewWindow: View {
-    let state: CanvasState
-    let ui: DeskUI
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        NowPage(state: state, icons: PreviewIcons.chosen(), ui: ui)
-            .background(Graphite.shell)
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(Graphite.rim))
-            .overlay(alignment: .topLeading) { TrafficLights() }
     }
 }
 

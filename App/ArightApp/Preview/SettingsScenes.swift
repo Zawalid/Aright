@@ -6,14 +6,7 @@ extension PreviewCatalog {
     static var settings: [PreviewScene] {
         let icons = PreviewIcons.chosen()
         let window = { (id: String, page: Page, content: AnyView) in
-            PreviewScene(id, width: MainWindowShell.size.width, height: MainWindowShell.size.height) {
-                PreviewShell {
-                    HStack(spacing: 0) {
-                        PageSidebar(selection: page, pages: Page.allCases)
-                        content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    }
-                }
-            }
+            PreviewScene.page(id, page) { content }
         }
         let row = {
             (bundle: String, name: String, preference: AppPreference, kind: AppKind?, open: Bool, changed: Bool) in

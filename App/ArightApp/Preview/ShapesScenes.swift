@@ -6,21 +6,8 @@ extension PreviewCatalog {
     static var shapes: [PreviewScene] {
         let icons = PreviewIcons.chosen()
         let editing = ShapesSamples.editing()
-        let now = NowPage(
-            state: PreviewStates.make(seats: 3, waiting: 3), icons: icons, ui: DeskUI(mode: .arranged))
-        let window = { (id: String, page: Page, open: UUID?, content: AnyView) in
-            PreviewScene(id, width: MainWindowShell.size.width, height: MainWindowShell.size.height) {
-                PreviewShell {
-                    HStack(spacing: 0) {
-                        PageSidebar(selection: page, shapes: editing.shapes, open: open)
-                        content
-                    }
-                }
-            }
-        }
         let shapesPage = { (id: String, state: ShapesScreen, ui: EditorUI) in
-            window(
-                id, .shapes, state.editor?.shape.id, AnyView(ShapesPage(state: state, icons: icons, ui: ui)))
+            PreviewScene.page(id, .shapes) { ShapesPage(state: state, icons: icons, ui: ui) }
         }
         var starting = ShapesScreen(screen: PreviewStates.builtIn, shapes: editing.shapes)
         starting.apps = editing.apps
@@ -44,7 +31,6 @@ extension PreviewCatalog {
             }
         }
         return [
-            window("shell-now", .now, nil, AnyView(now)),
             shapesPage("shapes-start", starting, EditorUI()),
             shapesPage("shapes-start-upright", upright, EditorUI()),
             shapesPage("shapes-editing", editing, EditorUI()),
@@ -53,6 +39,9 @@ extension PreviewCatalog {
             shapesPage("shapes-drawing", editing, stroke),
             shapesPage("shapes-menu", editing, menu),
             shapesPage("shapes-deleted", gone, EditorUI()),
+            PreviewScene.page("shapes-minimum", .shapes, size: MainWindowShell.minimum) {
+                ShapesPage(state: editing, icons: icons, ui: menu)
+            },
             overlay("draw-overlay", .drawing),
             overlay("draw-saved", .saved),
         ]

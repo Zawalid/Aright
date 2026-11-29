@@ -96,3 +96,42 @@ struct GlassMenu<Items: View, Label: View>: View {
         }
     }
 }
+
+/// A segmented choice.
+struct Segments<Value: Hashable>: View {
+    let options: [(Value, String)]
+    let selection: Value?
+    var widest: CGFloat?
+    let choose: (Value) -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.0) { value, title in
+                let on = value == selection
+                let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                Button {
+                    choose(value)
+                } label: {
+                    Text(title)
+                        .font(.system(size: 12, weight: on ? .semibold : .regular))
+                        .foregroundStyle(on ? Graphite.text : Graphite.soft)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: widest)
+                        .padding(.horizontal, 11)
+                        .frame(height: 24)
+                        .background(
+                            shape.fill(on ? Graphite.thumb : .clear).shadow(
+                                color: on ? Graphite.shadow : .clear, radius: 1, y: 1)
+                        )
+                        .contentShape(shape)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Graphite.hover))
+        .fixedSize()
+    }
+}

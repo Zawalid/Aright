@@ -15,6 +15,11 @@ struct PreviewIcons: IconProviding {
         ProcessInfo.processInfo.environment["ARIGHT_REAL_ICONS"] == "1" ? SystemIcons() : PreviewIcons()
     }
 
+    func tint(for bundleID: String) -> Color? {
+        guard bundleID != "com.apple.Terminal", bundleID != "com.apple.systempreferences" else { return nil }
+        return Self.known[bundleID].map { Color(hex: $0.0) }
+    }
+
     func icon(for bundleID: String) -> Image? {
         let (color, symbol) = Self.known[bundleID] ?? (0x6B7280, "app")
         let tile = ZStack {

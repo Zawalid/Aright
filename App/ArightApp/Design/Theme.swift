@@ -41,7 +41,6 @@ enum Graphite {
     static var offscreen: Bool { ProcessInfo.processInfo.environment["ARIGHT_NO_GLASS"] == "1" }
 
     static let headerHeight: CGFloat = 56
-    static let consoleHeight: CGFloat = 60
     static let listWidth: CGFloat = 240
     static let sideWidth: CGFloat = 284
     static let gutter: CGFloat = 14

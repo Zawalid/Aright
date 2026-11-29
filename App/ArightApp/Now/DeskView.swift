@@ -15,36 +15,17 @@ struct DeskView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let screen = state?.screen
-            let size = DeskScreen.size(screen, in: proxy.size)
-            ZStack(alignment: .topLeading) {
-                desk(screen, size: size)
-                    .frame(width: proxy.size.width, height: proxy.size.height)
-                tools(screen, size: size, room: proxy.size)
-            }
-        }
-    }
-
-    /// The clicked window's card. It lies over the desk and not inside it, so a narrow desk does not cut it off.
-    @ViewBuilder
-    private func tools(_ screen: ScreenInfo?, size: CGSize, room: CGSize) -> some View {
-        if ui.mode == .arranged, peeked.isEmpty, let seat = state?.seats.first(where: { $0.id == ui.selected }) {
-            let area = DeskScreen.usable(screen, in: size)
-                .offsetBy(dx: (room.width - size.width) / 2, dy: (room.height - size.height) / 2)
-            WindowTools(seat: seat, actions: actions) { ui.selected = nil }
-                .position(toolsPosition(seat.frame, in: area, room: room))
+            desk(state?.screen, size: DeskScreen.size(state?.screen, in: proxy.size))
+                .frame(width: proxy.size.width, height: proxy.size.height)
         }
     }
 
     private func desk(_ screen: ScreenInfo?, size: CGSize) -> some View {
         let area = DeskScreen.usable(screen, in: size)
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return ZStack(alignment: .topLeading) {
-            Graphite.desk
-                .onTapGesture {
-                    ui.selected = nil
-                    ui.showsGap = false
-                }
+            Wallpaper()
+                .onTapGesture { ui.selected = nil }
             if screen != nil {
                 DeskMenuBar(
                     height: area.minY - Self.inset, appName: state?.open.first(where: \.isInUse)?.window.appName)
@@ -59,7 +40,8 @@ struct DeskView: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .coordinateSpace(name: Self.space)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Graphite.line))
+        .overlay(shape.strokeBorder(Graphite.rim))
+        .shadow(color: Graphite.shadow, radius: 14, y: 8)
     }
 
     private var peeked: [DeskGhost] {
@@ -99,7 +81,7 @@ struct DeskView: View {
         let seated = ui.mode == .arranged && tile.seat != nil
         return WindowTile(
             window: tile.window, icon: icons.icon(for: tile.window.bundleID),
-            lead: tile.isLead, selected: ui.selected == tile.id,
+            tint: icons.tint(for: tile.window.bundleID), lead: tile.isLead, selected: ui.selected == tile.id,
             dimmed: dimmed
         )
         .frame(width: max(frame.width, 1), height: max(frame.height, 1))
@@ -123,7 +105,8 @@ struct DeskView: View {
             }
         }
         .frame(width: max(frame.width, 1), height: max(frame.height, 1))
-        .background(shape.fill(ghost.isLead ? Graphite.markWash : Graphite.hover))
+        .background(shape.fill(Graphite.panel.opacity(0.85)))
+        .background(shape.fill(ghost.isLead ? Graphite.markWash : .clear))
         .overlay(
             shape.strokeBorder(
                 ghost.isLead ? Graphite.markLine : Graphite.soft,
@@ -212,21 +195,7 @@ struct DeskView: View {
         .allowsHitTesting(false)
     }
 
-    // MARK: Floating cards
-
-    /// On the window's lower edge, so that it never hides which window it is.
-    private func toolsPosition(_ unit: CGRect, in area: CGRect, room: CGSize) -> CGPoint {
-        let frame = rect(unit, in: area)
-        let half = WindowTools.width / 2
-        // Inside the desk where it fits, otherwise centred on it.
-        let x =
-            area.width >= WindowTools.width + 8
-            ? min(max(frame.midX, area.minX + half + 4), area.maxX - half - 4)
-            : min(max(area.midX, half), room.width - half)
-        // A low window has its card on the upper edge, which leaves its name readable.
-        let y = frame.height < 150 ? max(frame.minY, area.minY + 24) : min(frame.maxY, area.maxY - 24)
-        return CGPoint(x: x, y: y)
-    }
+    // MARK: Nothing to show
 
     @ViewBuilder
     private var message: some View {
@@ -256,6 +225,7 @@ struct DeskView: View {
             action()
         }
         .padding(24)
+        .modifier(Raised(radius: Graphite.radius))
     }
 }
 
@@ -269,7 +239,6 @@ private struct SeatActions: ViewModifier {
         if let seat {
             content
                 .onTapGesture {
-                    ui.showsGap = false
                     ui.selected = seat.index == 0 || ui.selected == seat.id ? nil : seat.id
                 }
                 .windowDrag(seat.id) { actions.swap($0, seat.id) }
@@ -299,75 +268,6 @@ struct SeatMenu: View {
                     get: { seat.preference == preference },
                     set: { _ in actions.setPreference(preference, seat.window.id) }))
         }
-    }
-}
-
-/// The card that opens on a clicked window.
-private struct WindowTools: View {
-    let seat: CanvasSeat
-    let actions: NowActions
-    let done: () -> Void
-
-    static let width: CGFloat = 344
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Button(Branding.Copy.makeMainShort) {
-                actions.makeMain(seat.id)
-                done()
-            }
-            .buttonStyle(AccentButtonStyle(height: 28))
-            Rectangle().fill(Graphite.rim).frame(width: 1, height: 18).padding(.horizontal, 4)
-            Text(Branding.Copy.likes).font(.system(size: 11)).foregroundStyle(Graphite.soft).padding(.trailing, 4)
-            ForEach(SeatMenu.preferences, id: \.self) { preference in
-                let on = seat.preference == preference
-                Button {
-                    actions.setPreference(preference, seat.id)
-                } label: {
-                    Text(preference.title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(on ? Graphite.text : Graphite.soft)
-                        .padding(.horizontal, 9)
-                        .frame(height: 28)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(on ? Graphite.chosen : .clear)
-                        )
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .lineLimit(1)
-        .fixedSize()
-        .padding(4)
-        .modifier(Raised(radius: 10))
-        .zIndex(35)
-    }
-}
-
-/// What applies to every shape: how many windows a press seats, and the gap between them.
-struct GapCard: View {
-    let state: CanvasState
-    let actions: NowActions
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(Branding.Copy.windowsPerScreen)
-            Segments(
-                options: (3...6).map { ($0, "\($0)") }, selection: state.windowsPerScreen, widest: 40,
-                choose: actions.setWindowsPerScreen
-            )
-            .padding(.bottom, 6)
-            MarkSlider(
-                value: state.gap, range: 0...24, step: 1, label: Branding.Copy.gap,
-                describe: { Branding.Copy.points($0) }, commit: actions.setGap
-            )
-        }
-        .padding(14)
-        .frame(width: 248, alignment: .leading)
-        .modifier(Raised(radius: 10))
     }
 }
 

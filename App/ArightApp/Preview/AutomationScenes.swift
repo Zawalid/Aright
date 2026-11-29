@@ -7,15 +7,7 @@ extension PreviewCatalog {
         let icons = PreviewIcons.chosen()
         let samples = AutomationSamples()
         let page = { (id: String, state: AutomationsScreen, ui: AutomationsUI) in
-            PreviewScene(id, width: MainWindowShell.size.width, height: MainWindowShell.size.height) {
-                PreviewShell {
-                    HStack(spacing: 0) {
-                        PageSidebar(selection: .automations, pages: Page.allCases)
-                        AutomationsPage(state: state, icons: icons, ui: ui)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    }
-                }
-            }
+            PreviewScene.page(id, .automations) { AutomationsPage(state: state, icons: icons, ui: ui) }
         }
         var empty = samples.screen
         empty.automations = []

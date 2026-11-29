@@ -6,6 +6,8 @@ import SwiftUI
 struct WindowTile: View {
     let window: ManagedWindow
     let icon: Image?
+    /// The app's colour, washed lightly over the picture.
+    var tint: Color?
     var lead = false
     var selected = false
     /// Steps back so that outlines drawn over it can be read.
@@ -25,11 +27,12 @@ struct WindowTile: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
+        .background(shape.fill(tint?.opacity(Graphite.wash) ?? .clear))
         .background(shape.fill(Graphite.window))
         .overlay(shape.fill(Graphite.desk.opacity(dimmed ? 0.8 : 0)))
         .clipShape(shape)
         .overlay(
-            shape.strokeBorder(border.opacity(dimmed ? 0.35 : 1), lineWidth: selected || lead ? 1.5 : 1)
+            shape.strokeBorder(border.opacity(dimmed ? 0.35 : 1), lineWidth: selected || lead ? 2 : 1)
         )
         .shadow(color: Graphite.shadow, radius: 12, y: 7)
         .contentShape(shape)
@@ -39,7 +42,7 @@ struct WindowTile: View {
 
     private var border: Color {
         if selected { return Graphite.text }
-        return lead ? Graphite.mark : Graphite.rim
+        return lead ? Graphite.markLine : Graphite.rim
     }
 
     private var bar: some View {
@@ -53,6 +56,7 @@ struct WindowTile: View {
         }
         .padding(.horizontal, 10)
         .frame(height: Self.barHeight)
+        .background(tint?.opacity(Graphite.wash + 0.1) ?? .clear)
         .background(Graphite.titleBar)
         .overlay(alignment: .bottom) { Rectangle().fill(Graphite.line).frame(height: 1) }
         .opacity(dimmed ? 0.2 : 1)

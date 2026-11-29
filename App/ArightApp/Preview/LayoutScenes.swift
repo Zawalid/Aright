@@ -7,15 +7,7 @@ extension PreviewCatalog {
         let icons = PreviewIcons.chosen()
         let samples = LayoutSamples()
         let page = { (id: String, state: LayoutsScreen, ui: LayoutsUI) in
-            PreviewScene(id, width: MainWindowShell.size.width, height: MainWindowShell.size.height) {
-                PreviewShell {
-                    HStack(spacing: 0) {
-                        PageSidebar(selection: .layouts)
-                        LayoutsPage(state: state, icons: icons, ui: ui)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    }
-                }
-            }
+            PreviewScene.page(id, .layouts) { LayoutsPage(state: state, icons: icons, ui: ui) }
         }
         var editing = samples.screen
         editing.open = samples.shipping.id
@@ -35,15 +27,10 @@ extension PreviewCatalog {
         deleted.deleted = samples.writing
         var failed = samples.screen
         failed.message = .cannotSave(.notStraightCuts)
-        let recorded = PreviewScene(
-            "layouts-recording", width: MainWindowShell.size.width, height: MainWindowShell.size.height
-        ) {
-            PreviewShell {
-                HStack(spacing: 0) {
-                    PageSidebar(selection: .layouts)
-                    recording.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                }
-            }
+        let held = recording
+        let recorded = PreviewScene.page("layouts-recording", .layouts) { held }
+        let minimum = PreviewScene.page("layouts-minimum", .layouts, size: MainWindowShell.minimum) {
+            LayoutsPage(state: editing, icons: icons)
         }
         let menu = PreviewScene("menu-layouts", width: 332, height: 500) {
             MenuPanelView(
@@ -62,6 +49,7 @@ extension PreviewCatalog {
             page("layouts-import", importing, LayoutsUI()),
             page("layouts-import-plain", plain, LayoutsUI()),
             recorded,
+            minimum,
             page("layouts-deleted", deleted, LayoutsUI()),
             page("layouts-cannot-save", failed, LayoutsUI()),
             menu,

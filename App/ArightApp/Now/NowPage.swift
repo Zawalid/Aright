@@ -44,48 +44,36 @@ struct NowPage: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            NowHeader(state: state, actions: actions, ui: $ui)
-                .frame(height: Graphite.headerHeight)
+        StageFrame(lower: arrangeable != nil) {
+            EmptyView()
+        } head: {
+            NowHead(state: state, actions: actions, ui: $ui)
+        } stage: {
             DeskView(state: state, icons: icons, actions: actions, ui: $ui)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, 16)
-            if let state, state.trusted, !state.seats.isEmpty, !state.waiting.isEmpty {
-                WaitingShelf(
-                    waiting: state.waiting, lastSeat: state.seats.last?.id, icons: icons, actions: actions, ui: $ui
-                )
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
+        } controls: {
+            if let arrangeable {
+                NowControls(state: arrangeable, actions: actions, keys: keys, ui: $ui, arrange: arrange)
             }
-            // With nothing to arrange there is nothing to say under the desk, which takes the room.
-            if let state, state.trusted, !state.seats.isEmpty {
-                NowConsole(state: state, actions: actions, keys: keys, ui: $ui, arrange: arrange)
-                    .frame(height: Graphite.consoleHeight)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-            } else {
-                Color.clear.frame(height: 16)
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            if ui.showsGap, let state, !state.seats.isEmpty {
-                GapCard(state: state, actions: actions)
-                    .padding(.trailing, 140)
-                    .padding(.bottom, Graphite.consoleHeight + 18)
-            }
+        } tray: {
+            if let arrangeable { NowTray(state: arrangeable, actions: actions, ui: $ui) }
+        } side: {
+            NowSide(state: state, icons: icons, actions: actions, ui: $ui)
         }
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
-        .onExitCommand {
-            ui.selected = nil
-            ui.showsGap = false
-        }
+        .onExitCommand { ui.selected = nil }
         .onChange(of: state) { ui.reconcile(with: state) }
         // Going back to the windows as they are takes the press back, and so does leaving the page.
         .onChange(of: ui.mode) {
             if ui.mode == .asItIs { cancelPending() }
         }
         .onDisappear { cancelPending() }
+    }
+
+    /// The picture of the desktop, when there is something on it to arrange.
+    private var arrangeable: CanvasState? {
+        guard let state, state.trusted, !state.seats.isEmpty else { return nil }
+        return state
     }
 
     private func cancelPending() {
@@ -98,7 +86,6 @@ struct NowPage: View {
         guard pending == nil else { return }
         ui.peek = nil
         ui.selected = nil
-        ui.showsGap = false
         guard ui.mode == .asItIs, !reduceMotion else {
             ui.mode = .arranged
             actions.arrange()

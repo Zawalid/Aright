@@ -17,7 +17,7 @@ struct SystemPages {
     var showWelcome: () -> Void = {}
 }
 
-/// The window's content: the pages down the side, and the chosen one.
+/// The window's content: the title bar with the pages, and the chosen one.
 struct ShellView: View {
     let shell: ShellModel
     let now: CanvasModel
@@ -34,11 +34,10 @@ struct ShellView: View {
     let tryAutomation: (UUID) -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
-            PageSidebar(
-                selection: shell.page, pages: Page.allCases, shapes: shapes.shapes, open: shapes.editor?.shape.id,
-                choosing: shapes.isChoosing,
-                choose: { shell.page = $0 }, openShape: shapesActions.open, newShape: shapesActions.new)
+        VStack(spacing: 0) {
+            HeaderBar(
+                selection: shell.page, status: status, choose: { shell.page = $0 },
+                showWelcome: system.showWelcome, fix: fix)
             Group {
                 switch shell.page {
                 case .now:
@@ -67,5 +66,15 @@ struct ShellView: View {
         }
         .background(Graphite.shell)
         .ignoresSafeArea()
+    }
+
+    private var status: ShellStatus {
+        // The picture of the desktop is read again every few seconds, so a permission taken away shows here.
+        if !(now.state?.trusted ?? system.allowed()) { return .needsPermission }
+        return settings.rows.contains { $0.action == .arrange && $0.isTaken } ? .keysTaken : .ready
+    }
+
+    private func fix() {
+        if status == .needsPermission { system.openPermission() } else { shell.page = .settings }
     }
 }

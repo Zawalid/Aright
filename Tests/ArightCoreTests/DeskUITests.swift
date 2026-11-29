@@ -60,9 +60,9 @@ private func state(_ windows: [RawWindow] = [raw(1, "claude"), raw(2, "b"), raw(
 }
 
 @MainActor @Test func anEmptyDeskClosesEverything() async throws {
-    var ui = DeskUI(peek: .plan, selected: id(2), showsGap: true)
+    var ui = DeskUI(peek: .plan, selected: id(2))
     ui.reconcile(with: try await state([]))
-    #expect(ui.peek == nil && ui.selected == nil && !ui.showsGap)
+    #expect(ui.peek == nil && ui.selected == nil)
 }
 
 @MainActor @Test func aReleasedGripLetsGoWhenTheSeatsChange() async throws {

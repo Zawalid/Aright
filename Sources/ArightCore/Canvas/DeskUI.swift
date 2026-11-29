@@ -29,17 +29,14 @@ public struct DeskUI: Equatable, Sendable {
     public var peek: Peek?
     public var selected: WindowID?
     public var drag: Drag?
-    public var showsGap: Bool
 
     public init(
-        mode: DeskMode = .asItIs, peek: Peek? = nil, selected: WindowID? = nil, drag: Drag? = nil,
-        showsGap: Bool = false
+        mode: DeskMode = .asItIs, peek: Peek? = nil, selected: WindowID? = nil, drag: Drag? = nil
     ) {
         self.mode = mode
         self.peek = peek
         self.selected = selected
         self.drag = drag
-        self.showsGap = showsGap
     }
 
     /// Drops whatever a new picture of the desktop has made untrue. The desktop is read again every few seconds, so
@@ -49,7 +46,6 @@ public struct DeskUI: Equatable, Sendable {
             peek = nil
             selected = nil
             drag = nil
-            showsGap = false
             return
         }
         if let drag {

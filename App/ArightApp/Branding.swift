@@ -123,6 +123,77 @@ enum Branding {
 
         static let pageLayouts = "Layouts"
         static let drawShape = "Draw a shape"
+        static let pageAutomations = "Automations"
+        static let newAutomation = "New automation"
+        static let automationName = "Automation"
+        static let automationsEmptyTitle = "Let your Mac arrange itself"
+        static let automationsEmptyBody = "Pick what should start it. You choose what happens next."
+        static let when = "When"
+        static let then = "Then"
+        static let addStep = "Add a step"
+        static let tryAutomation = "Try it"
+        static let chooseStep = "Add a step to switch it on."
+        static let connects = "is connected"
+        static let opens = "opens"
+        static let quits = "quits"
+        static let atTime = "It is"
+        static let onWake = "The Mac wakes"
+        static let notConnected = "Not connected now"
+        static let stepGone = "This no longer exists, so the step is skipped."
+        static let outputGone = "Not connected, so the step is skipped."
+        static let stepFailed = "Could not be done last time."
+        static let hideStep = "Hide other apps"
+        static let except = "Except"
+        static let openStep = "Open"
+        static let linkStep = "Open the link"
+        static let linkExample = "shortcuts://run-shortcut?name=Focus"
+        static let layoutStep = "Open the layout"
+        static let shapeStep = "Arrange the shape"
+        static let soundStep = "Play sound through"
+        static let chooseOne = "Choose"
+        static let deleteAutomation = "Delete"
+
+        static func putsBack(_ trigger: Trigger) -> String {
+            if case .display = trigger { return "Put things back when the screen is disconnected" }
+            return "Put things back when the app quits"
+        }
+
+        static func starter(_ trigger: Trigger) -> (title: String, detail: String) {
+            switch trigger {
+            case .display: ("A screen is connected", "Your desk setup appears when you plug in.")
+            case .appOpens: ("An app opens", "Everything it needs opens beside it.")
+            case .appQuits: ("An app quits", "Tidy up after a call or a game.")
+            case .time: ("At a time", "Start the work day without touching anything.")
+            case .wake: ("The Mac wakes", "Come back to windows where you want them.")
+            }
+        }
+
+        static func stepKind(_ step: AutomationStep) -> String {
+            switch step {
+            case .layout: "Open a layout"
+            case .shape: "Arrange a shape"
+            case .open: "Open something"
+            case .hideOthers: hideStep
+            case .link: "Open a link"
+            case .sound: "Change the sound output"
+            }
+        }
+
+        static let welcomePermissionTitle = "One permission, then you are set"
+        static let welcomePermissionBody =
+            "macOS lets an app move windows only with Accessibility access. Aright uses it for nothing else, "
+            + "and nothing leaves your Mac."
+        static let welcomeWaiting = "Waiting for you to allow it in System Settings"
+        static let welcomeTryTitle = "Open a few windows. Then press the key."
+        static let welcomeTryBody = "This is your screen now, and where the windows would go."
+        static let welcomeOpenMore = "Open a window and it appears here."
+        static let welcomeDoneTitle = "That is all there is to it"
+        static let welcomeAgain = "Press again for the next arrangement."
+        static let welcomeHold = "Hold the key to choose before anything moves."
+        static let welcomePutBack = "Puts everything back."
+        static let skip = "Skip"
+        static let openAright = "Open Aright"
+
         static let keepAsLayout = "Keep as a layout"
         static let layoutName = "Layout"
         static let exportName = "Aright layouts.json"

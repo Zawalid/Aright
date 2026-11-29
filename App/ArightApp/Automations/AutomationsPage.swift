@@ -14,6 +14,8 @@ struct AutomationsActions {
     /// Adds a step that needs something chosen from the Mac.
     var chooseToOpen: (Automation.ID, OpenItemKind) -> Void = { _, _ in }
     var dismiss: () -> Void = {}
+    /// Picks the automation to show.
+    var select: (Automation.ID) -> Void = { _ in }
     /// Picks any installed app.
     var chooseApp: (@escaping (String) -> Void) -> Void = { _ in }
     /// Opens the step menu of one, or closes it.
@@ -33,12 +35,13 @@ struct AutomationsUI: Equatable {
     var typing: Typing?
 }
 
-/// Each automation as one chain read from top to bottom: what starts it, then what it does.
+/// Automations: the list, the screen the open one makes, and its chain from what starts it to what it does.
 struct AutomationsPage: View {
     let state: AutomationsScreen
     let icons: any IconProviding
     var actions = AutomationsActions()
     var ui = AutomationsUI()
+    var aspect: CGFloat = 1.55
 
     /// One of each kind, filled in with what this Mac has.
     private var starters: [Trigger] {
@@ -49,33 +52,115 @@ struct AutomationsPage: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header.frame(height: Graphite.headerHeight).padding(.horizontal, 16)
-            if state.automations.isEmpty { empty } else { list }
+        Group {
+            if let automation = state.editing {
+                editor(automation)
+            } else {
+                empty
+            }
         }
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
         .overlay(alignment: .bottom) { toast }
     }
 
-    private var header: some View {
-        HStack {
-            Text(Branding.Copy.pageAutomations).font(.system(size: 17, weight: .semibold))
-            Spacer()
-            if !state.automations.isEmpty {
-                GlassMenu {
-                    ForEach(Array(starters.enumerated()), id: \.offset) { _, trigger in
-                        Button(Branding.Copy.starter(trigger).title) { actions.create(trigger) }
+    private func editor(_ automation: Automation) -> some View {
+        let words = AutomationWords(state: state)
+        let idle = automation.steps.isEmpty
+        return StageFrame {
+            list
+        } head: {
+            StageHead(
+                note: idle ? Branding.Copy.chooseStep : Branding.Copy.screenAfter(words.when(automation.trigger))
+            ) {
+                name(automation)
+            } actions: {
+                Button(Branding.Copy.deleteAutomation) { actions.delete(automation.id) }
+                    .buttonStyle(QuietButtonStyle(height: 30))
+            }
+        } stage: {
+            AutomationStage(automation: automation, state: state, icons: icons, aspect: aspect)
+        } controls: {
+            HStack {
+                Text(automation.isOn ? Branding.Copy.runsByItself : Branding.Copy.switchedOff)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Graphite.soft)
+                Spacer(minLength: 0)
+                Button(Branding.Copy.tryAutomation) { actions.tryIt(automation.id) }
+                    .buttonStyle(KeyButtonStyle())
+                    .disabled(idle)
+            }
+        } tray: {
+            AutomationTray(
+                automation: automation, state: state, icons: icons, actions: actions,
+                adding: ui.adding == automation.id)
+        } side: {
+            AutomationSide(
+                automation: automation, state: state, icons: icons, actions: actions,
+                adding: ui.adding == automation.id,
+                typing: ui.typing?.automation == automation.id ? ui.typing?.kind : nil
+            )
+            .id(automation.id)
+        }
+    }
+
+    private var list: some View {
+        let words = AutomationWords(state: state)
+        return ListColumn(title: Branding.Copy.yourAutomations) {
+            ForEach(state.automations) { automation in
+                ListRow(
+                    title: automation.name, note: words.short(automation.trigger),
+                    on: automation.id == state.editing?.id
+                ) {
+                    actions.select(automation.id)
+                } lead: {
+                    TriggerLead(trigger: automation.trigger, icons: icons)
+                        .frame(width: 34, height: 30)
+                } tail: {
+                    Button {
+                        var next = automation
+                        next.isOn.toggle()
+                        actions.change(next)
+                    } label: {
+                        OnOff(on: automation.isOn)
                     }
-                } label: {
-                    Text(Branding.Copy.newAutomation)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Graphite.ink)
-                        .padding(.horizontal, 12)
-                        .frame(height: 30)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Graphite.mark))
+                    .buttonStyle(.plain)
+                    .disabled(automation.steps.isEmpty)
+                    .opacity(automation.steps.isEmpty ? 0.4 : 1)
+                    .help(automation.steps.isEmpty ? Branding.Copy.chooseStep : "")
+                    .accessibilityLabel(automation.name)
+                    .accessibilityAddTraits(automation.isOn ? .isSelected : [])
                 }
             }
+            GlassMenu {
+                ForEach(Array(starters.enumerated()), id: \.offset) { _, trigger in
+                    Button(Branding.Copy.starter(trigger).title) { actions.create(trigger) }
+                }
+            } label: {
+                NewRowLabel(title: Branding.Copy.newAutomation, note: Branding.Copy.newAutomationNote)
+                    .frame(width: Graphite.listWidth - 20)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func name(_ automation: Automation) -> some View {
+        if Graphite.offscreen {
+            Text(automation.name)
+        } else {
+            TextField(
+                Branding.Copy.automationName,
+                text: Binding(
+                    get: { automation.name },
+                    set: { name in
+                        var next = automation
+                        next.name = name
+                        actions.change(next)
+                    })
+            )
+            .textFieldStyle(.plain)
+            .frame(maxWidth: 260)
+            .id(automation.id)
         }
     }
 
@@ -92,31 +177,9 @@ struct AutomationsPage: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 28)
-        .padding(.bottom, Graphite.headerHeight)
-    }
-
-    private var list: some View {
-        let content = VStack(spacing: 16) {
-            ForEach(state.automations) { automation in
-                AutomationChain(
-                    automation: automation, state: state, icons: icons, actions: actions,
-                    adding: ui.adding == automation.id,
-                    typing: ui.typing?.automation == automation.id ? ui.typing?.kind : nil)
-            }
-        }
-        .frame(width: 760)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        return Group {
-            if Graphite.offscreen {
-                VStack(spacing: 0) {
-                    content
-                    Spacer(minLength: 0)
-                }
-            } else {
-                ScrollView { content }
-            }
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .panel()
+        .padding([.horizontal, .bottom], Graphite.gutter)
     }
 
     @ViewBuilder
@@ -132,7 +195,7 @@ struct AutomationsPage: View {
             .padding(.leading, 14)
             .padding(6)
             .modifier(Raised(radius: 10))
-            .padding(.bottom, 24)
+            .padding(.bottom, TrayMetrics.height + 90)
         } else if let message = state.message {
             Button(action: actions.dismiss) {
                 Text(Branding.Copy.message(message))
@@ -143,7 +206,7 @@ struct AutomationsPage: View {
             }
             .buttonStyle(.plain)
             .modifier(Raised(radius: 10))
-            .padding(.bottom, 24)
+            .padding(.bottom, TrayMetrics.height + 90)
         }
     }
 }
@@ -161,7 +224,7 @@ private struct StarterCard: View {
             VStack(spacing: 12) {
                 Image(systemName: trigger.symbol)
                     .font(.system(size: 30, weight: .light))
-                    .foregroundStyle(Graphite.mark)
+                    .foregroundStyle(Graphite.markText)
                     .frame(height: 40)
                 Text(words.title).font(.system(size: 14, weight: .semibold))
                 Text(words.detail)
@@ -171,9 +234,10 @@ private struct StarterCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 14)
-            .frame(width: 200, height: 178)
-            .background(shape.fill(Graphite.window))
-            .overlay(shape.strokeBorder(hovered ? Graphite.mark : Graphite.line, lineWidth: 1.5))
+            .frame(height: 178)
+            .frame(maxWidth: 200)
+            .background(shape.fill(Graphite.shell))
+            .overlay(shape.strokeBorder(hovered ? Graphite.markLine : Graphite.line, lineWidth: 1.5))
             .contentShape(shape)
         }
         .buttonStyle(.plain)

@@ -144,6 +144,38 @@ enum Branding {
         static let drawShape = "Draw a shape"
         static let pageAutomations = "Automations"
         static let newAutomation = "New automation"
+        static let newAutomationNote = "Pick what starts it"
+        static let yourAutomations = "Your automations"
+        static let runsByItself = "Runs by itself"
+        static let switchedOff = "Switched off"
+        static let startsWhen = "Starts when"
+        static let itDoes = "Then it does"
+        static let afterwards = "Afterwards"
+        static let putThingsBack = "Put things back"
+        static let lastRuns = "Last runs"
+        static let notRunYet = "It has not run yet."
+        static let and = "And"
+        static let screenConnected = "Screen connected"
+        static let onWeekdays = "on weekdays"
+        static let everyDay = "every day"
+        static let nothingMoves = "No windows are arranged"
+        static func screenAfter(_ when: String) -> String { "Your screen after: \(when)." }
+        static func runDate(_ date: Date) -> String {
+            let formatter = DateFormatter()
+            formatter.doesRelativeDateFormatting = true
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .short
+            return formatter.string(from: date)
+        }
+        static func runResult(_ result: RunResult) -> String {
+            switch result {
+            case .ran: "Everything was done"
+            case .skipped(let count): count == 1 ? "1 step skipped" : "\(count) steps skipped"
+            case .putBack: "Put things back"
+            case .stopped: "Stopped part way"
+            case .needsPermission: "Needed the Accessibility permission"
+            }
+        }
         static let automationName = "Automation"
         static let automationsEmptyTitle = "Let your Mac arrange itself"
         static let automationsEmptyBody = "Pick what should start it. You choose what happens next."

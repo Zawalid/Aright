@@ -1,8 +1,8 @@
 import ArightCore
 import SwiftUI
 
-/// One automation, changed in place.
-struct AutomationChain: View {
+/// The right column: what starts the open automation, each step with its choices, its ending and its last runs.
+struct AutomationSide: View {
     let automation: Automation
     let state: AutomationsScreen
     let icons: any IconProviding
@@ -12,93 +12,82 @@ struct AutomationChain: View {
 
     @State private var text = ""
 
-    private static let lead: CGFloat = 44
     private static let days = ["S", "M", "T", "W", "T", "F", "S"]
+    private static let field = Graphite.sideWidth - 28
 
     var body: some View {
-        Card {
-            title
-            divider
-            line(Branding.Copy.when, symbol: automation.trigger.symbol) { trigger }
-            divider
-            ForEach(Array(automation.steps.enumerated()), id: \.offset) { index, step in
-                line(index == 0 ? Branding.Copy.then : "", symbol: step.symbol) {
-                    content(step, at: index)
-                    Spacer(minLength: 8)
-                    remove(index)
-                }
-                note(for: step)
+        SideColumn {
+            if adding {
+                SideSection(title: Branding.Copy.addStep, first: true) { menu }
             }
             if let typing {
-                entry(typing)
-            } else {
-                line(automation.steps.isEmpty ? Branding.Copy.then : "", symbol: nil) { add }
+                SideSection(
+                    title: typing == .command ? Branding.Copy.addCommand : Branding.Copy.linkStep, first: !adding
+                ) { entry(typing) }
             }
-            if adding { menu }
-            if automation.trigger.canEnd {
-                divider
-                ending
+            SideSection(title: Branding.Copy.startsWhen, first: !adding && typing == nil) {
+                VStack(alignment: .leading, spacing: 8) { trigger }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
             }
+            steps
+            if automation.trigger.canEnd { ending }
+            runs
         }
-        .opacity(automation.isOn || automation.steps.isEmpty ? 1 : 0.7)
     }
 
-    private var title: some View {
-        HStack(spacing: 12) {
-            Button {
-                change { $0.isOn.toggle() }
-            } label: {
-                OnOff(on: automation.isOn)
-            }
-            .buttonStyle(.plain)
-            .disabled(automation.steps.isEmpty)
-            .accessibilityLabel(automation.name)
-            .accessibilityAddTraits(automation.isOn ? .isSelected : [])
-            if Graphite.offscreen {
-                Text(automation.name).font(.system(size: 15, weight: .semibold))
-            } else {
-                TextField(
-                    Branding.Copy.automationName,
-                    text: Binding(get: { automation.name }, set: { name in change { $0.name = name } })
-                )
-                .textFieldStyle(.plain)
-                .font(.system(size: 15, weight: .semibold))
-                .frame(width: 240)
-            }
+    private var steps: some View {
+        SideSection(title: Branding.Copy.itDoes) {
             if automation.steps.isEmpty {
-                Text(Branding.Copy.chooseStep).font(.system(size: 12)).foregroundStyle(Graphite.soft)
+                Text(Branding.Copy.chooseStep)
+                    .foregroundStyle(Graphite.soft)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
             }
-            Spacer(minLength: 8)
-            Button(Branding.Copy.deleteAutomation) { actions.delete(automation.id) }
-                .buttonStyle(QuietButtonStyle(height: 26))
-            Button(Branding.Copy.tryAutomation) { actions.tryIt(automation.id) }
-                .buttonStyle(AccentButtonStyle(height: 26))
-                .disabled(automation.steps.isEmpty)
-                .opacity(automation.steps.isEmpty ? 0.4 : 1)
+            ForEach(Array(automation.steps.enumerated()), id: \.offset) { index, step in
+                if index > 0 { RowDivider() }
+                HStack(alignment: .top, spacing: 10) {
+                    IconTile(symbol: step.symbol, side: 28)
+                    VStack(alignment: .leading, spacing: 6) {
+                        content(step, at: index)
+                        note(for: step)
+                    }
+                    .padding(.top, 5)
+                    Spacer(minLength: 0)
+                    remove(index)
+                }
+                .padding(.leading, 12)
+                .padding(.trailing, 6)
+                .padding(.vertical, 6)
+            }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 50)
     }
 
-    private func line(_ word: String, symbol: String?, @ViewBuilder content: () -> some View) -> some View {
-        HStack(spacing: 10) {
-            Text(word).foregroundStyle(Graphite.soft).frame(width: Self.lead, alignment: .leading)
-            if let symbol {
-                Image(systemName: symbol).foregroundStyle(Graphite.soft).frame(width: 18)
+    private var runs: some View {
+        SideSection(title: Branding.Copy.lastRuns) {
+            let records = state.history[automation.id] ?? []
+            if records.isEmpty {
+                Text(Branding.Copy.notRunYet)
+                    .foregroundStyle(Graphite.soft)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
             }
-            content()
+            ForEach(Array(records.enumerated()), id: \.offset) { index, record in
+                if index > 0 { RowDivider() }
+                InfoRow(title: Branding.Copy.runDate(record.date), note: Branding.Copy.runResult(record.result)) {
+                    IconTile(symbol: record.result.symbol, side: 28)
+                } tail: {
+                    EmptyView()
+                }
+            }
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 8)
-        .frame(minHeight: 40)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
     private var trigger: some View {
         switch automation.trigger {
         case .display(let name):
-            choice(name.isEmpty ? Branding.Copy.chooseOne : name, width: 220) {
+            choice(name.isEmpty ? Branding.Copy.chooseOne : name, width: Self.field) {
                 ForEach(state.displays, id: \.self) { display in
                     Button(display) { change { $0.trigger = .display(display) } }
                 }
@@ -114,18 +103,18 @@ struct AutomationChain: View {
             appChoice(app) { .appQuits($0) }
             Text(Branding.Copy.quits)
         case .time(let time):
-            Text(Branding.Copy.atTime)
-            timeChoice(time)
-            Spacer(minLength: 8)
+            HStack(spacing: 8) {
+                Text(Branding.Copy.atTime)
+                timeChoice(time)
+            }
             weekdays(time)
         case .wake:
             Text(Branding.Copy.onWake)
         }
-        if case .time = automation.trigger {} else { Spacer(minLength: 0) }
     }
 
     private func appChoice(_ bundleID: String, make: @escaping (String) -> Trigger) -> some View {
-        choice(bundleID.isEmpty ? Branding.Copy.chooseOne : appName(bundleID), width: 180) {
+        choice(bundleID.isEmpty ? Branding.Copy.chooseOne : appName(bundleID), width: Self.field) {
             ForEach(state.apps) { app in
                 Button(app.name) { change { $0.trigger = make(app.bundleID) } }
             }
@@ -180,7 +169,6 @@ struct AutomationChain: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(.trailing, 6)
     }
 
     @ViewBuilder
@@ -205,44 +193,46 @@ struct AutomationChain: View {
             if case .app(let bundleID) = item {
                 Text(appName(bundleID)).fontWeight(.semibold)
             } else {
-                Text(item.text).fontWeight(.semibold).lineLimit(2).truncationMode(.middle)
+                Text(item.text).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
             }
         case .hideOthers(let kept):
             Text(Branding.Copy.hideStep)
-            if !kept.isEmpty {
-                Text(Branding.Copy.except).foregroundStyle(Graphite.soft)
-                ForEach(kept, id: \.self) { bundleID in
-                    Button {
-                        replace(index, .hideOthers(kept: kept.filter { $0 != bundleID }))
-                    } label: {
-                        icons.icon(for: bundleID)?.resizable().frame(width: 20, height: 20)
-                    }
-                    .buttonStyle(.plain)
-                    .help(Branding.Copy.remove)
-                    .accessibilityLabel(appName(bundleID))
-                }
-            }
-            GlassMenu {
-                ForEach(state.apps.filter { !kept.contains($0.bundleID) }) { app in
-                    Button(app.name) { replace(index, .hideOthers(kept: kept + [app.bundleID])) }
-                }
-                Divider()
-                Button(Branding.Copy.anotherApp) {
-                    actions.chooseApp { bundleID in
-                        replace(index, .hideOthers(kept: kept.filter { $0 != bundleID } + [bundleID]))
+            HStack(spacing: 6) {
+                if !kept.isEmpty {
+                    Text(Branding.Copy.except).foregroundStyle(Graphite.soft)
+                    ForEach(kept, id: \.self) { bundleID in
+                        Button {
+                            replace(index, .hideOthers(kept: kept.filter { $0 != bundleID }))
+                        } label: {
+                            icons.icon(for: bundleID)?.resizable().frame(width: 20, height: 20)
+                        }
+                        .buttonStyle(.plain)
+                        .help(Branding.Copy.remove)
+                        .accessibilityLabel(appName(bundleID))
                     }
                 }
-            } label: {
-                Image(systemName: "plus")
-                    .frame(width: 24, height: 24)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Graphite.hover))
+                GlassMenu {
+                    ForEach(state.apps.filter { !kept.contains($0.bundleID) }) { app in
+                        Button(app.name) { replace(index, .hideOthers(kept: kept + [app.bundleID])) }
+                    }
+                    Divider()
+                    Button(Branding.Copy.anotherApp) {
+                        actions.chooseApp { bundleID in
+                            replace(index, .hideOthers(kept: kept.filter { $0 != bundleID } + [bundleID]))
+                        }
+                    }
+                } label: {
+                    Image(systemName: "plus")
+                        .frame(width: 24, height: 24)
+                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Graphite.hover))
+                }
             }
         case .link(let address):
             Text(Branding.Copy.linkStep)
             Text(address.absoluteString).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
         case .sound(let uid, let name):
             Text(Branding.Copy.soundStep)
-            choice(state.outputs.first { $0.uid == uid }?.name ?? name, width: 200) {
+            choice(state.outputs.first { $0.uid == uid }?.name ?? name, width: 180) {
                 ForEach(state.outputs, id: \.uid) { output in
                     Button(output.name) { replace(index, .sound(uid: output.uid, name: output.name)) }
                 }
@@ -252,29 +242,12 @@ struct AutomationChain: View {
 
     @ViewBuilder
     private func note(for step: AutomationStep) -> some View {
-        let failed = state.skipped[automation.id]?.contains(step) == true
-        if state.isGone(step) || failed {
-            let words =
-                if case .sound = step { Branding.Copy.outputGone } else {
-                    state.isGone(step) ? Branding.Copy.stepGone : Branding.Copy.stepFailed
-                }
+        if let words = AutomationWords(state: state).problem(step, of: automation.id) {
             Text(words)
                 .font(.system(size: 12))
                 .foregroundStyle(Graphite.danger)
-                .padding(.leading, 14 + Self.lead + 38)
-                .padding(.bottom, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    private var add: some View {
-        Button {
-            actions.openSteps(adding ? nil : automation.id)
-        } label: {
-            Label(Branding.Copy.addStep, systemImage: "plus")
-        }
-        .buttonStyle(QuietButtonStyle(height: 26))
-        .padding(.leading, 28)
     }
 
     /// The kinds of step, each added with a first choice that can then be changed.
@@ -286,13 +259,9 @@ struct AutomationChain: View {
             kind(.hideOthers(kept: []))
             row("link", Branding.Copy.stepKind(.link(URL(fileURLWithPath: "/")))) { start(.web) }
             if let output = state.outputs.first { kind(.sound(uid: output.uid, name: output.name)) }
+            row("xmark", Branding.Copy.cancel) { actions.openSteps(nil) }
         }
-        .padding(6)
-        .frame(width: 340)
-        .modifier(Raised(radius: 12))
-        .padding(.leading, 14 + Self.lead + 38)
-        .padding(.bottom, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 6)
     }
 
     private var openRow: some View {
@@ -329,17 +298,26 @@ struct AutomationChain: View {
     private func entry(_ kind: OpenItemKind) -> some View {
         let command = kind == .command
         let example = command ? Branding.Copy.commandExample : Branding.Copy.linkExample
-        return line("", symbol: command ? "terminal" : "link") {
-            TextField(example, text: $text)
-                .textFieldStyle(.plain)
-                .font(.system(size: 12, design: command ? .monospaced : .default))
-                .padding(.horizontal, 10)
-                .frame(height: 28)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Graphite.desk))
-                .onSubmit { submit(kind) }
-            Button(Branding.Copy.cancel) { actions.type(nil) }.buttonStyle(QuietButtonStyle(height: 26))
-            Button(Branding.Copy.addLabel) { submit(kind) }.buttonStyle(AccentButtonStyle(height: 26))
+        return VStack(alignment: .trailing, spacing: 8) {
+            Group {
+                if Graphite.offscreen {
+                    Text(example).foregroundStyle(Graphite.soft).frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    TextField(example, text: $text).textFieldStyle(.plain).onSubmit { submit(kind) }
+                }
+            }
+            .font(.system(size: 12, design: command ? .monospaced : .default))
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Graphite.desk))
+            HStack(spacing: 8) {
+                Button(Branding.Copy.cancel) { actions.type(nil) }.buttonStyle(QuietButtonStyle(height: 26))
+                Button(Branding.Copy.addLabel) { submit(kind) }.buttonStyle(AccentButtonStyle(height: 26))
+            }
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
     }
 
     private func submit(_ kind: OpenItemKind) {
@@ -375,20 +353,20 @@ struct AutomationChain: View {
     }
 
     private var ending: some View {
-        HStack(spacing: 10) {
-            Text(Branding.Copy.putsBack(automation.trigger))
-            Spacer(minLength: 8)
-            Button {
-                change { $0.putsBack.toggle() }
-            } label: {
-                OnOff(on: automation.putsBack)
+        SideSection(title: Branding.Copy.afterwards) {
+            InfoRow(title: Branding.Copy.putThingsBack, note: Branding.Copy.putsBack(automation.trigger)) {
+                IconTile(symbol: "arrow.uturn.backward", side: 28)
+            } tail: {
+                Button {
+                    change { $0.putsBack.toggle() }
+                } label: {
+                    OnOff(on: automation.putsBack)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Branding.Copy.putsBack(automation.trigger))
+                .accessibilityAddTraits(automation.putsBack ? .isSelected : [])
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Branding.Copy.putsBack(automation.trigger))
-            .accessibilityAddTraits(automation.putsBack ? .isSelected : [])
         }
-        .padding(.horizontal, 14)
-        .frame(height: 44)
     }
 
     private func choice(
@@ -423,10 +401,6 @@ struct AutomationChain: View {
 
     private func appName(_ bundleID: String) -> String {
         state.apps.first { $0.bundleID == bundleID }?.name ?? Branding.Copy.appName(bundleID)
-    }
-
-    private var divider: some View {
-        Rectangle().fill(Graphite.line).frame(height: 1)
     }
 }
 

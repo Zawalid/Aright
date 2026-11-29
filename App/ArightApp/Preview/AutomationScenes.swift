@@ -19,6 +19,11 @@ extension PreviewCatalog {
         gone.automations = [samples.call]
         gone.layouts = []
         gone.outputs = [gone.outputs[0]]
+        var calling = samples.screen
+        calling.automations = [samples.morning, samples.call]
+        calling.selected = samples.call.id
+        var typing = AutomationsUI()
+        typing.typing = AutomationsUI.Typing(automation: samples.screen.automations[0].id, kind: .command)
         let welcome = { (id: String, step: WelcomeStep, state: CanvasState?) in
             PreviewScene(id, width: WelcomeView.size.width, height: WelcomeView.size.height) {
                 PreviewShell {
@@ -31,6 +36,11 @@ extension PreviewCatalog {
             page("automations", samples.screen, AutomationsUI()),
             page("automations-adding", adding, menu),
             page("automations-gone", gone, AutomationsUI()),
+            page("automations-call", calling, AutomationsUI()),
+            page("automations-typing", samples.screen, typing),
+            PreviewScene.page("automations-minimum", .automations, size: MainWindowShell.minimum) {
+                AutomationsPage(state: calling, icons: icons)
+            },
             welcome("welcome-permission", .permission, nil),
             welcome("welcome-press", .firstPress, PreviewStates.make(seats: 3)),
             welcome("welcome-no-windows", .firstPress, PreviewStates.make(seats: 0)),
@@ -47,8 +57,13 @@ private struct AutomationSamples {
     let fresh: Automation
 
     init() {
+        let boxes = [
+            CGRect(x: 0, y: 0, width: 0.62, height: 1), CGRect(x: 0.62, y: 0, width: 0.38, height: 0.55),
+            CGRect(x: 0.62, y: 0.55, width: 0.38, height: 0.45),
+        ]
         let layout = Layout(
-            id: UUID(), name: "Shipping", partition: .whole, seats: [nil], screenName: "Built-in")
+            id: UUID(), name: "Shipping", partition: Partition(seats: boxes) ?? .whole,
+            seats: ["com.google.Chrome", "com.apple.Notes", "com.apple.finder"], screenName: "Built-in")
         let zoom = "us.zoom.xos"
         let make = { (name: String, on: Bool, trigger: Trigger, steps: [AutomationStep], back: Bool) in
             Automation(id: UUID(), name: name, isOn: on, trigger: trigger, steps: steps, putsBack: back)
@@ -77,6 +92,13 @@ private struct AutomationSamples {
             ("com.google.Chrome", "Chrome"), (zoom, "Zoom"), ("com.apple.Notes", "Notes"),
             ("com.apple.finder", "Finder"),
         ].map { SeatApp(bundleID: $0.0, name: $0.1) }
+        screen.history = [
+            desk.id: [
+                RunRecord(date: Date(timeIntervalSinceNow: -3600), result: .ran),
+                RunRecord(date: Date(timeIntervalSinceNow: -90000), result: .putBack),
+                RunRecord(date: Date(timeIntervalSinceNow: -180000), result: .skipped(1)),
+            ]
+        ]
         self.screen = screen
     }
 }

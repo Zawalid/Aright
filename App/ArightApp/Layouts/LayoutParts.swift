@@ -23,15 +23,11 @@ struct LayoutTray: View {
                             .padding(.horizontal, 8)
                     } else {
                         // The way to add more stays in sight however many there are.
-                        Scrolling(axis: .horizontal) {
-                            HStack(spacing: 8) {
-                                ForEach(Array(layout.items.enumerated()), id: \.offset) { index, item in
-                                    card(item, at: index)
-                                }
+                        TrayRow(count: layout.items.count, card: Self.card, spacing: 8) { width in
+                            ForEach(Array(layout.items.enumerated()), id: \.offset) { index, item in
+                                card(item, at: index).frame(width: width)
                             }
-                            .frame(height: TrayMetrics.height - 20)
                         }
-                        .frame(maxWidth: CGFloat(layout.items.count) * (Self.card + 8) - 8)
                     }
                     adding
                     Spacer(minLength: 0)
@@ -59,7 +55,6 @@ struct LayoutTray: View {
             }
             .lineLimit(1)
         }
-        .frame(width: Self.card)
         .overlay(alignment: .topLeading) {
             Button {
                 actions.remove(index)

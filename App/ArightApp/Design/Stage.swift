@@ -362,6 +362,25 @@ struct FlowCard<Lead: View, Content: View>: View {
     }
 }
 
+/// A few cards share the width they have; more of them keep one width and scroll.
+struct TrayRow<Cards: View>: View {
+    let count: Int
+    let card: CGFloat
+    let spacing: CGFloat
+    @ViewBuilder let cards: (_ width: CGFloat?) -> Cards
+
+    var body: some View {
+        if count <= 4 {
+            HStack(spacing: spacing) { cards(nil) }
+                .frame(maxWidth: CGFloat(count) * (card + spacing) - spacing)
+        } else {
+            Scrolling(axis: .horizontal) {
+                HStack(spacing: spacing) { cards(card) }.frame(height: TrayMetrics.height - 20)
+            }
+        }
+    }
+}
+
 /// A choice about places, shown as a small picture of them.
 struct PlaceChoice: View {
     let title: String

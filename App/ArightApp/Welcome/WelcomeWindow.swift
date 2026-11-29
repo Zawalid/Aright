@@ -9,14 +9,17 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
     private let desktop: CanvasModel
     private let keys: (ShortcutAction) -> [String]
     private let openApp: () -> Void
+    /// Whether Aright should now be in the Dock.
+    private let closed: () -> Void
     private let icons = SystemIcons()
     private var window: NSWindow?
     private var ticking: Task<Void, Never>?
 
     init(
         welcome: WelcomeModel, desktop: CanvasModel, keys: @escaping (ShortcutAction) -> [String],
-        openApp: @escaping () -> Void
+        openApp: @escaping () -> Void, closed: @escaping () -> Void
     ) {
+        self.closed = closed
         self.welcome = welcome
         self.desktop = desktop
         self.keys = keys
@@ -54,6 +57,7 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
         welcome.skip()
         ticking?.cancel()
         ticking = nil
+        closed()
     }
 
     private func close(then work: () -> Void = {}) {

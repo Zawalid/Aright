@@ -131,4 +131,8 @@ layouts, aim or shapes.
 - [ ] A link such as a shortcuts:// address works, and a command step opens Terminal
 - [ ] The sound output switches and switches back (probe in `spike/automations`, not run)
 - [ ] Nothing starts from a screen or app already there when Aright starts
+- [ ] Unplugging a screen returns the windows its automation moved there
+- [ ] Waking with a monitor behind a dock neither ends nor restarts its automation
+- [ ] "Hide other apps" after a layout leaves the layout's apps visible
+- [ ] After Skip or Done on the welcome, Aright leaves the Dock unless chosen
 

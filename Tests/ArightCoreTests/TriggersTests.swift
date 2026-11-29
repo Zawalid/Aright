@@ -72,3 +72,11 @@ private func starts(_ firing: Firing) -> [UUID] { firing.starts }
     #expect(triggers.firing(for: .time(second.id), in: [first, second], now: noon).starts == [second.id])
     #expect(triggers.firing(for: .time(UUID()), in: [first, second], now: noon + 60).starts == [])
 }
+
+@Test func aScreenPluggedStraightBackInStartsAgain() {
+    let desk = automation(trigger: .display("Studio"))
+    var triggers = Triggers(displays: [])
+    #expect(triggers.firing(for: .displays(["Studio"]), in: [desk], now: noon).starts == [desk.id])
+    _ = triggers.firing(for: .displays([]), in: [desk], now: noon + 3)
+    #expect(triggers.firing(for: .displays(["Studio"]), in: [desk], now: noon + 6).starts == [desk.id])
+}

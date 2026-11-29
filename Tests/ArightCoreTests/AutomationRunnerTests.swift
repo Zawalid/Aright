@@ -217,3 +217,24 @@ private func page(_ path: String) -> OpenItem {
     #expect(rig.launcher.opened == [page("a")])
     #expect(await rig.runner.tryNow(UUID()) == nil)
 }
+
+@Test func hidingSparesWhatTheRunPlacedAndWhatStartedIt() async {
+    let rig = Rig(
+        [], windows: [raw(1, claudeApp), raw(2, chrome), raw(4, notesApp), raw(5, "starter")])
+    let one = automation(trigger: .appOpens("starter"), steps: [.layout(rig.saved.layout.id), .hideOthers(kept: [])])
+    _ = rig.library.save(one)
+    _ = await rig.start(one)
+    #expect(rig.launcher.hidden == [notesApp])
+}
+
+@Test func tryingLeavesNothingToHappenLater() async {
+    let rig = Rig([])
+    let one = automation(
+        trigger: .appOpens(chrome), steps: [.layout(rig.saved.layout.id), .sound(uid: "studio", name: "S")],
+        putsBack: true)
+    _ = rig.library.save(one)
+    _ = await rig.runner.tryNow(one.id)
+    #expect(await rig.end(one) == [])
+    #expect(rig.system.frame(2) == left && rig.sound.current() == "studio")
+    #expect(await rig.engine.putBack() == .restored)
+}

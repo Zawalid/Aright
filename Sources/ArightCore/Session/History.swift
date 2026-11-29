@@ -78,10 +78,15 @@ public struct History: Sendable {
         return Restoration(frames: frames, order: order.filter { alive.contains($0) })
     }
 
-    /// As `take`, but only for windows still where they were left. The history is empty afterwards.
+    /// As `take`, but only for windows nobody has moved since: those still where they were left, and those left on a
+    /// screen that has since gone, which the system moved itself. The history is empty afterwards.
     public mutating func takeUntouched(_ current: [WindowID: CGRect], screens: [ScreenInfo]) -> Restoration? {
         entries = entries.filter { window, entry in
-            current[window].map { now in entry.left.contains { $0.isClose(to: now) } } ?? false
+            guard let now = current[window] else { return false }
+            if entry.left.contains(where: { $0.isClose(to: now) }) { return true }
+            // One that also started on that screen has no place to go back to; it stays where it landed.
+            return entry.left.allSatisfy { Self.isGone($0, from: screens) }
+                && !Self.isGone(entry.original, from: screens)
         }
         return take(alive: Set(current.keys), screens: screens)
     }
@@ -100,6 +105,15 @@ public struct History: Sendable {
     /// Apps shown again by other means.
     public mutating func forgetHidden() {
         hidden = []
+    }
+
+    /// Less than half of it is on any connected screen.
+    private static func isGone(_ frame: CGRect, from screens: [ScreenInfo]) -> Bool {
+        let seen = screens.reduce(CGFloat(0)) { total, screen in
+            let shared = screen.frame.intersection(frame)
+            return total + (shared.isNull ? 0 : shared.width * shared.height)
+        }
+        return seen < frame.width * frame.height / 2
     }
 
     /// A frame that is less than half visible, because its screen is gone or smaller, is pulled inside a screen.

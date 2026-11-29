@@ -91,7 +91,7 @@ public actor AutomationRunner {
     public func tryNow(_ id: UUID) async -> RunReport? {
         guard !coming.contains(id), library.automations.contains(where: { $0.id == id }) else { return nil }
         coming.insert(id)
-        return await inTurn { await self.work(ends: [], starts: [id]) }.first
+        return await inTurn { await self.work(ends: [], starts: [id], trying: true) }.first
     }
 
     private func inTurn(_ work: @escaping @Sendable () async -> [RunReport]) async -> [RunReport] {
@@ -104,7 +104,7 @@ public actor AutomationRunner {
         return await task.value
     }
 
-    private func work(ends: [UUID], starts: [UUID]) async -> [RunReport] {
+    private func work(ends: [UUID], starts: [UUID], trying: Bool = false) async -> [RunReport] {
         var reports: [RunReport] = []
         for id in ends {
             if let report = await end(id) { reports.append(report) }
@@ -121,18 +121,24 @@ public actor AutomationRunner {
                 reports.append(RunReport(automation: id, skipped: [], stopped: true, outcome: nil))
                 continue
             }
-            let (report, byPerson) = await run(automation)
+            let (report, byPerson) = await run(automation, trying: trying)
             overtaken = byPerson
             reports.append(report)
         }
         return reports
     }
 
-    private func run(_ automation: Automation) async -> (RunReport, byPerson: Bool) {
+    /// A try has no trigger that could be over, so it leaves nothing to undo later; put back still undoes it.
+    private func run(_ automation: Automation, trying: Bool) async -> (RunReport, byPerson: Bool) {
         let id = automation.id
         var skipped: [AutomationStep] = []
         var outcome: Outcome?
-        var opened: Set<String> = []
+        // Apps this run is about, which its own hiding spares.
+        var used: Set<String> = []
+        if case .appOpens(let app) = automation.trigger { used.insert(app) }
+        let ends = automation.trigger.canEnd && !trying
+        // A try keeps its moves apart from those of a real run still waiting for its ending.
+        let record = trying ? UUID() : id
         let report = { (stopped: Bool) in
             RunReport(automation: id, skipped: skipped, stopped: stopped, outcome: outcome)
         }
@@ -141,11 +147,11 @@ public actor AutomationRunner {
             return (report(true), false)
         }
         await engine.waitForPerson()
-        await engine.resume(id)
+        await engine.resume(record)
         let requests = await engine.requests
         // What a screen starts goes to that screen.
         let screen = await connected(automation.trigger)
-        if automation.trigger.canEnd { active.insert(id) }
+        if ends { active.insert(id) }
         for step in automation.steps {
             if cancelled.contains(id) { return (report(true), false) }
             if await engine.requests != requests { return (report(true), true) }
@@ -155,24 +161,28 @@ public actor AutomationRunner {
                     skipped.append(step)
                     continue
                 }
-                outcome = await engine.apply(layout, on: screen, record: id)
+                outcome = await engine.apply(layout, on: screen, record: record)
+                used.formUnion(LayoutRunner.seatApps(layout))
+                for item in layout.items where LayoutRunner.mayRun(item, in: layout) {
+                    if let opener = await launcher.opener(of: item) { used.insert(opener) }
+                }
             case .shape(let wanted):
                 guard shapes.shapes.contains(where: { $0.id == wanted }) else {
                     skipped.append(step)
                     continue
                 }
-                let result = await engine.arrange(screen: screen, shape: wanted, record: id)
+                let result = await engine.arrange(screen: screen, shape: wanted, record: record)
+                if case .arranged(let map) = result { used.formUnion(map.apps) }
                 if result == .doesNotFit || result == .nothingToArrange { skipped.append(step) }
                 outcome = result
             case .open(let item):
                 if ItemCheck.mayOpen(item), await launcher.open(item) {
-                    if let opener = await launcher.opener(of: item) { opened.insert(opener) }
+                    if let opener = await launcher.opener(of: item) { used.insert(opener) }
                 } else {
                     skipped.append(step)
                 }
             case .hideOthers(let kept):
-                // What this run opened is part of it.
-                await engine.hide(except: Set(kept).union(opened), record: id)
+                await engine.hide(except: used.union(kept), record: record)
             case .link(let address):
                 // Any address the person typed, such as one that runs a shortcut, but never a file.
                 let scheme = address.scheme?.lowercased()
@@ -183,14 +193,14 @@ public actor AutomationRunner {
                 }
                 skipped.append(step)
             case .sound(let uid, _):
-                if !choose(uid, for: automation) { skipped.append(step) }
+                if !choose(uid, for: automation, ends: ends) { skipped.append(step) }
             }
             if outcome == .superseded {
                 return (report(true), !cancelled.contains(id))
             }
         }
         let overtaken = await engine.requests != requests
-        if !automation.trigger.canEnd { await engine.discard(id) }
+        if !ends { await engine.discard(record) }
         return (report(cancelled.contains(id)), overtaken)
     }
 
@@ -199,11 +209,11 @@ public actor AutomationRunner {
         return await system.snapshot().screens.first { $0.name == name }?.id
     }
 
-    private func choose(_ uid: String, for automation: Automation) -> Bool {
+    private func choose(_ uid: String, for automation: Automation, ends: Bool) -> Bool {
         guard sound.outputs().contains(where: { $0.uid == uid }) else { return false }
         let before = sound.current()
         guard sound.choose(uid) else { return false }
-        guard automation.trigger.canEnd, automation.putsBack else { return true }
+        guard ends, automation.putsBack else { return true }
         if sounded[automation.id] != nil {
             sounded[automation.id]?.chosen = uid
         } else if let before {

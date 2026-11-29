@@ -21,21 +21,40 @@ struct Settling {
 /// A Mac that wakes to a locked screen has woken for the person once they unlock it.
 struct WakeGate {
     private static let patience: TimeInterval = 600
+    /// Screens, above all those behind a dock, can take some seconds to come back after a wake.
+    private static let returning: TimeInterval = 10
     private(set) var isLocked = false
+    private var isAsleep = false
     private var woken: Date?
+    private var stirred: Date?
+
+    mutating func sleep() {
+        isAsleep = true
+    }
 
     mutating func lock() {
         isLocked = true
     }
 
+    /// When the connected screens may be believed, no earlier than `date`. Nil while asleep or locked.
+    func screensReady(after date: Date) -> Date? {
+        guard !isAsleep, !isLocked else { return nil }
+        return max(date, stirred?.addingTimeInterval(Self.returning) ?? date)
+    }
+
     /// Whether the wake counts now.
     mutating func woke(at date: Date) -> Bool {
+        isAsleep = false
+        stirred = date
         woken = isLocked ? date : nil
         return !isLocked
     }
 
     mutating func unlock(at date: Date) -> Bool {
         isLocked = false
+        // An unlock means the Mac is awake, whether or not the wake was heard.
+        isAsleep = false
+        stirred = date
         defer { woken = nil }
         return woken.map { date.timeIntervalSince($0) <= Self.patience } ?? false
     }

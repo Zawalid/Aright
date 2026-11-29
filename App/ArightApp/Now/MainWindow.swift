@@ -49,6 +49,9 @@ final class MainWindow: NSObject, NSWindowDelegate {
         self.arranged = arranged
     }
 
+    /// Whether the window is on screen or in the Dock.
+    var isOpen: Bool { window?.isVisible == true || window?.isMiniaturized == true }
+
     /// Opens the window, on a particular page when one is asked for.
     func show(_ page: Page? = nil) {
         if let page { shell.page = page }

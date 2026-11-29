@@ -30,6 +30,7 @@ public final class TriggerWatch {
         let workspace = NSWorkspace.shared.notificationCenter
         let distributed = DistributedNotificationCenter.default()
         on(.default, NSApplication.didChangeScreenParametersNotification) { $0.screensChanged() }
+        on(workspace, NSWorkspace.willSleepNotification) { $0.gate.sleep() }
         app(workspace, NSWorkspace.didLaunchApplicationNotification) { watch, app, _ in
             watch.deliver(.appOpened(app))
         }
@@ -40,10 +41,12 @@ public final class TriggerWatch {
         on(workspace, NSWorkspace.didWakeNotification) { watch in
             if watch.gate.woke(at: Date()) { watch.deliver(.woke) }
             watch.schedule()
+            watch.screensChanged()
         }
         on(distributed, Notification.Name("com.apple.screenIsLocked")) { $0.gate.lock() }
         on(distributed, Notification.Name("com.apple.screenIsUnlocked")) { watch in
             if watch.gate.unlock(at: Date()) { watch.deliver(.woke) }
+            watch.screensChanged()
         }
         on(.default, .NSSystemClockDidChange) { $0.schedule() }
         on(.default, .NSSystemTimeZoneDidChange) { $0.schedule() }
@@ -78,12 +81,21 @@ public final class TriggerWatch {
         observers.append((center, observer))
     }
 
+    /// Reads the screens once they are quiet and can be believed. A screen that left and came back meanwhile is no
+    /// change at all.
     private func screensChanged() {
         settling.change(at: Date())
         settle?.cancel()
         settle = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Settling.quiet))
-            guard !Task.isCancelled, let self, settling.isDue(at: Date()) else { return }
+            var wait = Settling.quiet
+            while true {
+                try? await Task.sleep(for: .seconds(wait))
+                // Asleep or locked: the wake or the unlock asks again.
+                guard !Task.isCancelled, let self, let ready = gate.screensReady(after: Date()) else { return }
+                wait = ready.timeIntervalSinceNow
+                if wait <= 0.05 { break }
+            }
+            guard let self, settling.isDue(at: Date()) else { return }
             deliver(.displays(Self.screenNames))
         }
     }

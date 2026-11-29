@@ -64,6 +64,9 @@ public struct Triggers: Sendable {
             starts.append(automation.id)
         }
         // One switched off since it started still has things to put back.
-        return Firing(starts: starts, ends: automations.filter(over).map(\.id))
+        let ends = automations.filter(over).map(\.id)
+        // Once over, it may start again at once: a cable pushed back in is a new start.
+        for id in ends { started[id] = nil }
+        return Firing(starts: starts, ends: ends)
     }
 }

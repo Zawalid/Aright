@@ -168,3 +168,26 @@ private func settle() async {
     #expect(desk.system.frame(2) == left.offsetBy(dx: 1000, dy: 0))
     #expect(desk.system.frame(1) == right.offsetBy(dx: 1000, dy: 0))
 }
+
+/// When a screen goes, the system moves its windows itself before the ending is heard of.
+@Test func windowsOfAScreenThatWentStillReturn() async {
+    let (desk, record) = (Desk(), UUID())
+    _ = await desk.engine.apply(two(), on: sideScreen.id, record: record)
+    desk.system.setScreens([mainScreen])
+    desk.system.change(1) { $0.window.frame = CGRect(x: 300, y: 50, width: 494, height: 900) }
+    desk.system.change(2) { $0.window.frame = CGRect(x: 200, y: 80, width: 494, height: 900) }
+    #expect(await desk.engine.end(record) == .restored)
+    #expect(desk.system.frame(1) == start && desk.system.frame(2) == start)
+}
+
+@Test func aWindowThatCameFromTheScreenThatWentIsLeftWhereItLanded() async {
+    let (desk, record) = (Desk(), UUID())
+    let there = CGRect(x: 1100, y: 100, width: 400, height: 300)
+    desk.system.change(1) { $0.window.frame = there }
+    _ = await desk.engine.apply(two(), on: sideScreen.id, record: record)
+    desk.system.setScreens([mainScreen])
+    let landed = CGRect(x: 300, y: 50, width: 494, height: 900)
+    desk.system.change(1) { $0.window.frame = landed }
+    _ = await desk.engine.end(record)
+    #expect(desk.system.frame(1) == landed)
+}

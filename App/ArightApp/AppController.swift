@@ -62,7 +62,11 @@ final class AppController {
     private lazy var welcomeWindow = WelcomeWindow(
         welcome: welcome, desktop: CanvasModel(engine: engine, system: system, store: store),
         keys: { [weak self] in self?.settings.shortcut(for: $0)?.display ?? [] },
-        openApp: { [weak self] in self?.showWindow() })
+        openApp: { [weak self] in self?.showWindow() },
+        closed: { [weak self] in
+            guard let self, !mainWindow.isOpen else { return }
+            NSApp.setActivationPolicy(store.showsDockIcon ? .regular : .accessory)
+        })
     private lazy var mainWindow = MainWindow(
         model: model, shapes: shapes, drawOnScreen: { [weak self] in self?.draw() },
         openPermission: { [weak self] in self?.permission.show() }, arranged: { [weak self] in self?.report($0) },

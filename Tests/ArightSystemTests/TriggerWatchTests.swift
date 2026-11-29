@@ -126,3 +126,29 @@ private func at(_ hour: Int, _ minute: Int, _ second: Int = 0) -> Date {
     let got21 = alarm.due(calendar: london, now: at(10, 0, 21), locked: false)
     #expect(got21 == [])
 }
+
+@Test func screensAreNotReadAsleepLockedOrJustAfterWaking() {
+    var gate = WakeGate()
+    let ready1 = gate.screensReady(after: noon)
+    #expect(ready1 == noon)
+    gate.sleep()
+    let ready2 = gate.screensReady(after: noon)
+    #expect(ready2 == nil)
+    gate.lock()
+    _ = gate.woke(at: noon + 100)
+    let ready3 = gate.screensReady(after: noon + 100)
+    #expect(ready3 == nil)
+    _ = gate.unlock(at: noon + 200)
+    let ready4 = gate.screensReady(after: noon + 201)
+    #expect(ready4 == noon + 210)
+    let ready5 = gate.screensReady(after: noon + 300)
+    #expect(ready5 == noon + 300)
+}
+
+@Test func screensWaitAfterWakingWithoutALock() {
+    var gate = WakeGate()
+    gate.sleep()
+    _ = gate.woke(at: noon)
+    let ready6 = gate.screensReady(after: noon + 2)
+    #expect(ready6 == noon + 10)
+}

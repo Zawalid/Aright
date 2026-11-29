@@ -8,6 +8,6 @@
   to change it.
 - A menu bar panel, a map of the shapes after each press, and the app icon.
 - Three to six windows per screen, with new arrangements for five and six.
-- Your own shapes: start from a ready made one or your windows, split, remove and resize their boxes, or make one
+- Your own shapes: start from a ready made one or your windows, draw lines to cut their boxes, split, remove and resize them, or make one
   over the screen itself (Control-Option-D). Each box says what goes in it, and your shapes join the cycle.
 - `aright://` links, and a local log of each press.

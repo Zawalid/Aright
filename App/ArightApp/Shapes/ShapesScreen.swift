@@ -51,6 +51,13 @@ struct EditorUI: Equatable {
     /// The shape as a dragged handle would leave it, and where that handle is.
     var preview: ShapeEditor?
     var dragged: Drag?
+    /// The line being drawn to cut, in the board's points.
+    var stroke: Stroke?
+
+    struct Stroke: Equatable {
+        var from: CGPoint
+        var to: CGPoint
+    }
 
     struct Split: Equatable {
         var seat: Int

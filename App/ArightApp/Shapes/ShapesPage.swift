@@ -40,6 +40,7 @@ struct ShapesPage: View {
             ui.preview = nil
             ui.dragged = nil
             ui.split = nil
+            ui.stroke = nil
         }
         .focusable()
         .focused($editing)

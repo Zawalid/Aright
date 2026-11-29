@@ -60,6 +60,7 @@ All 11 checks passed. Slowest press 350 ms, above the 300 ms target; a press tha
 - [ ] The sidebar switches between Now and Shapes, and lists your shapes
 - [ ] Five and six windows per screen arrange real windows without overlap
 - [ ] A starting shape opens in one click; "My windows right now" copies the screen
+- [ ] A drawn line cuts where its dashed preview shows, on the page and on the screen; a click still opens a box
 - [ ] Pointing at a box shows Side by side, Top and bottom and Remove, with the split previewed
 - [ ] Clicking a box opens "What goes here?"; each choice takes at once; Escape and the cross close it
 - [ ] Dragging a handle resizes and snaps; Command turns snapping off

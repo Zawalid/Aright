@@ -37,7 +37,7 @@ enum Branding {
         static let undo = "Undo"
         static let redo = "Redo"
         static let editorHint =
-            "Click a box to choose what goes in it. Point at it to split or remove it. Drag a handle to resize."
+            "Drag a line across a box to cut it. Click a box to choose what goes in it. Drag a handle to resize."
         static let newShape = "New shape"
         static let shapeName = "Shape name"
         static let saveShape = "Save shape"
@@ -66,7 +66,7 @@ enum Branding {
         static let moveCurrentWindow =
             "The window you are working in goes here. To move it, choose it on another box."
         static let elseAnyWindow = "If none is open, use any window"
-        static let drawHint = "Point at a box to split or remove it. Click it to choose what goes there."
+        static let drawHint = "Drag a line to cut. Click a box to choose what goes there."
         static let keepEditing = "Keep editing"
         static let discard = "Discard"
         static let cancel = "Cancel"
@@ -124,6 +124,7 @@ enum Branding {
             case .tooSmall: "That would make a box smaller than a tenth of the screen."
             case .tooMany: "A shape has at most six boxes."
             case .lastSeat: "A shape needs at least one box."
+            case .nothingCrossed: "Draw across at least half of a box to cut it."
             }
         }
         static let emptyDesktop = "Open a window and it appears here."

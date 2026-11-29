@@ -14,6 +14,16 @@ public struct Divider: Equatable, Sendable {
 
 public enum EditRefusal: Equatable, Sendable {
     case tooSmall, tooMany, lastSeat
+    /// A drawn line that crosses no box by half.
+    case nothingCrossed
+}
+
+/// Where a drawn line would cut.
+public struct ProposedCut: Equatable, Sendable {
+    /// `horizontal` leaves boxes side by side, so the line itself is upright.
+    public let axis: LayoutNode.Axis
+    public let position: CGFloat
+    public let seats: [Int]
 }
 
 /// Changes to one shape, each either whole or refused. Positions are fractions of the screen's usable area; `size` is
@@ -138,6 +148,56 @@ public struct ShapeEditor: Equatable, Sendable {
             }
             return grown
         }
+    }
+
+    /// A drawn line cuts every box it crosses by at least half of that box, along the line's main direction and at
+    /// its average position. Nil when it would cut nothing.
+    public func proposedCut(from: CGPoint, to: CGPoint, size: CGSize, snapping: Bool) -> ProposedCut? {
+        let reading = crossing(from: from, to: to, size: size, snapping: snapping)
+        return reading.cut.seats.isEmpty ? nil : reading.cut
+    }
+
+    public mutating func cut(from: CGPoint, to: CGPoint, size: CGSize, snapping: Bool) -> EditRefusal? {
+        let (cut, crossed) = crossing(from: from, to: to, size: size, snapping: snapping)
+        guard !cut.seats.isEmpty else { return crossed ? .tooSmall : .nothingCrossed }
+        guard shape.partition.seats.count + cut.seats.count <= Partition.maximumSeats else { return .tooMany }
+        var seats = shape.partition.seats
+        var rules = shape.rules
+        // From the last, so that inserting does not move the ones still to be cut.
+        for index in cut.seats.reversed() {
+            let (first, second) = Self.halves(of: seats[index], axis: cut.axis, at: cut.position)
+            seats[index] = first
+            seats.insert(second, at: index + 1)
+            rules.insert(.next, at: index + 1)
+        }
+        return commit(seats, rules)
+    }
+
+    /// The cut a line asks for, and whether it crossed any box that is then too small to cut.
+    private func crossing(
+        from: CGPoint, to: CGPoint, size: CGSize, snapping: Bool
+    ) -> (cut: ProposedCut, crossed: Bool) {
+        let level = abs(to.x - from.x) * size.width >= abs(to.y - from.y) * size.height
+        let axis: LayoutNode.Axis = level ? .vertical : .horizontal
+        var position = level ? (from.y + to.y) / 2 : (from.x + to.x) / 2
+        if snapping {
+            position = Self.snapped(position, to: dividers.filter { $0.axis == axis }.map(\.position))
+        }
+        let stroke = level ? (min(from.x, to.x), max(from.x, to.x)) : (min(from.y, to.y), max(from.y, to.y))
+        var seats: [Int] = []
+        var crossed = false
+        for (index, seat) in shape.partition.seats.enumerated() {
+            let along = level ? (seat.minX, seat.maxX) : (seat.minY, seat.maxY)
+            let across = level ? (seat.minY, seat.maxY) : (seat.minX, seat.maxX)
+            let covered = min(stroke.1, along.1) - max(stroke.0, along.0)
+            guard covered >= (along.1 - along.0) / 2 - Partition.tolerance,
+                position > across.0 + Partition.tolerance, position < across.1 - Partition.tolerance
+            else { continue }
+            crossed = true
+            let smallest = Partition.smallestSide - Partition.tolerance
+            if position - across.0 >= smallest, across.1 - position >= smallest { seats.append(index) }
+        }
+        return (ProposedCut(axis: axis, position: position, seats: seats), crossed)
     }
 
     public var dividers: [Divider] {

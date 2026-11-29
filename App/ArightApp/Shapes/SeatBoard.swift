@@ -2,8 +2,9 @@ import AppKit
 import ArightCore
 import SwiftUI
 
-/// The boxes of the shape being edited, filling the room given. Point at a box to split or remove it, click it to say
-/// what goes in it, drag a handle to resize. Used inside the page's picture of the screen and over the screen itself.
+/// The boxes of the shape being edited, filling the room given. Draw a line across a box to cut it, point at it to
+/// split or remove it, click it to say what goes in it, drag a handle to resize. Used inside the page's picture of the
+/// screen and over the screen itself.
 struct SeatBoard: View {
     let editor: ShapeEditor
     let apps: [SeatApp]
@@ -27,15 +28,19 @@ struct SeatBoard: View {
                     box(index, frame(seat, in: size))
                 }
                 if let split = ui.split { splitLine(split, in: size) }
+                if let stroke = ui.stroke { drawing(stroke, in: size) }
                 // The lines of the saved shape: they stay the same views for as long as one is being dragged.
                 ForEach(Array(editor.dividers.enumerated()), id: \.offset) { _, divider in
                     handle(divider, in: size)
                 }
-                if let drag = ui.dragged { tag(drag, in: size) }
+                if let drag = ui.dragged { measure(drag.share, at: drag.at, in: size) }
                 if let menu = ui.menu, shown.shape.rules.indices.contains(menu) { card(menu, in: size) }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .coordinateSpace(name: Self.space)
+            // On the boxes and their gaps alike; a click stays a click because a line must travel to count.
+            .contentShape(Rectangle())
+            .gesture(pencil(size))
         }
     }
 
@@ -54,7 +59,7 @@ struct SeatBoard: View {
         )
         .onTapGesture { open(index) }
         .overlay(alignment: .bottom) {
-            if hovered, ui.menu != index, ui.dragged == nil { tools(index, size: frame.size) }
+            if hovered, ui.menu != index, ui.dragged == nil, ui.stroke == nil { tools(index, size: frame.size) }
         }
         .frame(width: max(frame.width, 1), height: max(frame.height, 1))
         // Followed as the pointer moves, so a box that changed under a resting pointer is picked up again.
@@ -166,6 +171,66 @@ struct SeatBoard: View {
         }
     }
 
+    // MARK: Drawing
+
+    private func pencil(_ size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .named(Self.space))
+            .onChanged { drag in
+                // A slip on the open choices must not cut the box behind them.
+                guard ui.menu == nil else { return }
+                if ui.stroke == nil {
+                    touched()
+                    ui.split = nil
+                }
+                ui.stroke = EditorUI.Stroke(from: drag.startLocation, to: drag.location)
+            }
+            .onEnded { drag in
+                guard ui.stroke != nil else { return }
+                ui.stroke = nil
+                let from = unit(drag.startLocation, size)
+                let to = unit(drag.location, size)
+                let snapping = !NSEvent.modifierFlags.contains(.command)
+                actions.edit { $0.cut(from: from, to: to, size: size, snapping: snapping) }
+            }
+    }
+
+    private func unit(_ point: CGPoint, _ size: CGSize) -> CGPoint {
+        CGPoint(x: point.x / max(size.width, 1), y: point.y / max(size.height, 1))
+    }
+
+    /// The stroke as drawn, and dashed where it will really cut.
+    private func drawing(_ stroke: EditorUI.Stroke, in size: CGSize) -> some View {
+        let cut = editor.proposedCut(
+            from: unit(stroke.from, size), to: unit(stroke.to, size), size: size,
+            snapping: !NSEvent.modifierFlags.contains(.command))
+        return ZStack(alignment: .topLeading) {
+            Path { path in
+                path.move(to: stroke.from)
+                path.addLine(to: stroke.to)
+            }
+            .stroke(Graphite.mark.opacity(0.55), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            if let cut {
+                Path { path in
+                    for seat in cut.seats {
+                        let box = frame(editor.shape.partition.seats[seat], in: size)
+                        if cut.axis == .horizontal {
+                            let x = cut.position * size.width
+                            path.move(to: CGPoint(x: x, y: box.minY))
+                            path.addLine(to: CGPoint(x: x, y: box.maxY))
+                        } else {
+                            let y = cut.position * size.height
+                            path.move(to: CGPoint(x: box.minX, y: y))
+                            path.addLine(to: CGPoint(x: box.maxX, y: y))
+                        }
+                    }
+                }
+                .stroke(Graphite.mark, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+                measure(cut.position, at: stroke.to, in: size)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
     private func handle(_ divider: ArightCore.Divider, in size: CGSize) -> some View {
         let held = ui.dragged?.line == divider
         return DividerHandle(divider: divider, at: held ? ui.dragged?.share : nil, size: size)
@@ -202,8 +267,8 @@ struct SeatBoard: View {
             }
     }
 
-    private func tag(_ drag: EditorUI.Drag, in size: CGSize) -> some View {
-        Text(Branding.Copy.percent(drag.share))
+    private func measure(_ share: CGFloat, at point: CGPoint, in size: CGSize) -> some View {
+        Text(Branding.Copy.percent(share))
             .font(.system(size: 11, weight: .bold))
             .monospacedDigit()
             .foregroundStyle(Graphite.ink)
@@ -211,7 +276,7 @@ struct SeatBoard: View {
             .padding(.vertical, 3)
             .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Graphite.mark))
             .fixedSize()
-            .position(x: min(max(drag.at.x, 28), size.width - 28), y: max(drag.at.y - 24, 12))
+            .position(x: min(max(point.x, 28), size.width - 28), y: max(point.y - 24, 12))
             .allowsHitTesting(false)
     }
 

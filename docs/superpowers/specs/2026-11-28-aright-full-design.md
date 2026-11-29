@@ -121,7 +121,10 @@ starts from a ready made one or from the windows as they are. There are no tool 
 side, Top and bottom and Remove, with the split previewed; clicking a box opens "What goes here?" on it; handles
 between boxes resize, with the same snapping. Changes save as they are made; Delete can be undone; "Try it now"
 arranges with the shape. Drawing on the screen uses the same boxes and is saved only with Save. Where this differs from
-the list below and from "Drawing on the screen", this wins: no draw or join gesture, no grid, no seat inspector.
+the list below and from "Drawing on the screen", this wins: no join gesture, no grid, no seat inspector.
+
+Added the same day: dragging a line across a box cuts it (and every box it crosses by half), along the line's main
+direction, with the cut previewed and snapped; the buttons stay.
 
 ### Editing on the Shapes page, first version (replaced)
 

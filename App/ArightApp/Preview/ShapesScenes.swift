@@ -30,6 +30,8 @@ extension PreviewCatalog {
         hover.split = EditorUI.Split(seat: 2, sideBySide: true)
         var wide = EditorUI()
         wide.hovered = 0
+        var stroke = EditorUI()
+        stroke.stroke = EditorUI.Stroke(from: CGPoint(x: 30, y: 360), to: CGPoint(x: 470, y: 384))
         var menu = EditorUI()
         menu.menu = 1
         var gone = editing
@@ -48,6 +50,7 @@ extension PreviewCatalog {
             shapesPage("shapes-editing", editing, EditorUI()),
             shapesPage("shapes-hover", editing, hover),
             shapesPage("shapes-hover-wide", editing, wide),
+            shapesPage("shapes-drawing", editing, stroke),
             shapesPage("shapes-menu", editing, menu),
             shapesPage("shapes-deleted", gone, EditorUI()),
             overlay("draw-overlay", .drawing),

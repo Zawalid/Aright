@@ -136,3 +136,53 @@ private func near(_ got: [CGRect], _ wanted: [CGRect]) -> Bool {
     #expect(side.partition.seats[0].width == 1 && abs(side.partition.seats[0].height - 0.69) < 0.001)
     #expect(side.rules.first == .inUse)
 }
+
+private func stroke(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> (CGPoint, CGPoint) {
+    (CGPoint(x: x0, y: y0), CGPoint(x: x1, y: y1))
+}
+
+@Test func aDrawnLineCutsEveryBoxItCrossesByHalf() {
+    var editor = editor(columns, [.inUse, .next])
+    // Across all of the left box and 40% of the right one.
+    let (from, to) = stroke(0, 0.4, 0.7, 0.4)
+    #expect(editor.cut(from: from, to: to, size: screen, snapping: false) == nil)
+    #expect(near(editor.shape.partition.seats, [unit(0, 0, 0.5, 0.4), unit(0, 0.4, 0.5, 0.6), columns[1]]))
+    #expect(editor.shape.rules == [.inUse, .next, .next])
+}
+
+@Test func theLinesDirectionIsJudgedOnTheScreenAndItsPlaceSnaps() {
+    var level = ShapeEditor.new(orientation: .landscape)
+    #expect(
+        level.cut(from: stroke(0, 0.48, 1, 0.54).0, to: stroke(0, 0.48, 1, 0.54).1, size: screen, snapping: true) == nil
+    )
+    #expect(near(level.shape.partition.seats, [unit(0, 0, 1, 0.5), unit(0, 0.5, 1, 0.5)]))
+    // Further down in fractions, but further across in points.
+    var wide = ShapeEditor.new(orientation: .landscape)
+    let (from, to) = stroke(0.1, 0.2, 0.9, 0.9)
+    #expect(wide.cut(from: from, to: to, size: CGSize(width: 3000, height: 1000), snapping: false) == nil)
+    #expect(wide.shape.partition.seats.first?.width == 1)
+}
+
+@Test func theCutCanBeSeenBeforeItIsMade() throws {
+    let editor = editor(columns, [.inUse, .next])
+    let (from, to) = stroke(0.7, 0.05, 0.72, 0.95)
+    let cut = try #require(editor.proposedCut(from: from, to: to, size: screen, snapping: true))
+    #expect(cut.axis == .horizontal && abs(cut.position - 0.71) < 0.02 && cut.seats == [1])
+    #expect(editor.proposedCut(from: from, to: stroke(0, 0, 0.7, 0.1).1, size: screen, snapping: true) == nil)
+    #expect(editor.shape.partition.seats.count == 2)
+}
+
+@Test func aLineThatCannotCutSaysWhy() {
+    var short = ShapeEditor.new(orientation: .landscape)
+    let (from, to) = stroke(0.4, 0.5, 0.6, 0.5)
+    #expect(short.cut(from: from, to: to, size: screen, snapping: false) == .nothingCrossed)
+    var edge = ShapeEditor.new(orientation: .landscape)
+    let edgewise = stroke(0.97, 0, 0.97, 1)
+    #expect(edge.cut(from: edgewise.0, to: edgewise.1, size: screen, snapping: false) == .tooSmall)
+    var full = editor(
+        (0..<6).map { unit(CGFloat($0 % 3) / 3, CGFloat($0 / 3) / 2, 1.0 / 3, 0.5) },
+        [.inUse] + Array(repeating: .next, count: 5))
+    let level = stroke(0, 0.25, 1, 0.25)
+    #expect(full.cut(from: level.0, to: level.1, size: screen, snapping: false) == .tooMany)
+    #expect(!short.canUndo && !edge.canUndo && !full.canUndo)
+}

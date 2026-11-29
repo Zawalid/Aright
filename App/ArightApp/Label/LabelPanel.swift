@@ -40,9 +40,21 @@ final class LabelPanel {
 struct LabelView: View {
     let text: String
 
+    private static let widest: CGFloat = 460
+
+    /// Its words on one line, or the widest the label gets, where they wrap.
+    private var width: CGFloat {
+        let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+        let line = (text as NSString).size(withAttributes: [.font: font]).width
+        return min(line.rounded(.up) + 2, Self.widest)
+    }
+
     var body: some View {
         Text(text)
             .font(.system(size: 13, weight: .semibold))
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: width)
             .foregroundStyle(Graphite.text)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)

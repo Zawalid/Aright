@@ -263,3 +263,14 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
     _ = await desk.engine.arrange()
     #expect(desk.system.glides == [true, false])
 }
+
+/// An app may still be applying a correction when it answers. What it says then must not be taken for where it is.
+@Test func aStaleAnswerToACorrectionDoesNotSpoilPutBack() async {
+    let desk = Desk()
+    desk.system.setMinimum(CGSize(width: 600, height: 100), 3)
+    desk.system.answerStale(1, onMove: 2)
+    _ = await desk.engine.arrange()
+    _ = await desk.engine.arrange()
+    _ = await desk.engine.putBack()
+    #expect(desk.system.frame(1) == start)
+}

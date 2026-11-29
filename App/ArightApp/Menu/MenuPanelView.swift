@@ -29,8 +29,49 @@ struct MenuPanelView: View {
     var layouts: [MenuLayout] = []
     var drawKeys: [String]?
 
+    /// The row the arrow keys are on.
+    @State private var chosen: Int?
+    @FocusState private var focused: Bool
+
     /// A longer list is in the window.
     private static let most = 5
+
+    /// Everything that can be chosen, from top to bottom, as the keyboard goes through it.
+    private var items: [(enabled: Bool, run: () -> Void)] {
+        var items: [(Bool, () -> Void)] = []
+        if state?.trusted == false {
+            items.append((true, actions.openPermission))
+        } else {
+            items.append((state?.seats.isEmpty == false, actions.arrange))
+            items += layouts.prefix(Self.most).map { layout in (true, { actions.openLayout(layout.id) }) }
+            if layouts.count > Self.most { items.append((true, actions.openLayouts)) }
+            items.append((state?.canPutBack == true, actions.putBack))
+            if drawKeys != nil { items.append((true, actions.draw)) }
+        }
+        items.append((true, actions.open))
+        items.append((true, actions.quit))
+        return items
+    }
+
+    /// Places in `items`.
+    private var putBackPlace: Int { 1 + min(layouts.count, Self.most) + (layouts.count > Self.most ? 1 : 0) }
+    private var openPlace: Int {
+        state?.trusted == false ? 1 : putBackPlace + (drawKeys == nil ? 1 : 2)
+    }
+
+    private func step(_ by: Int) -> KeyPress.Result {
+        chosen = MenuCursor.move(from: chosen, by: by, enabled: items.map(\.enabled))
+        return .handled
+    }
+
+    /// Return runs the chosen row, or the first that can be run.
+    private func press() -> KeyPress.Result {
+        let all = items
+        let place = chosen ?? MenuCursor.move(from: nil, by: 1, enabled: all.map(\.enabled))
+        guard let place, all.indices.contains(place), all[place].enabled else { return .ignored }
+        all[place].run()
+        return .handled
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -44,23 +85,33 @@ struct MenuPanelView: View {
                     saved
                 }
                 divider
-                MenuRow(symbol: "arrow.uturn.backward", title: Branding.Copy.putBack, action: actions.putBack)
-                    .disabled(state?.canPutBack != true)
+                MenuRow(
+                    symbol: "arrow.uturn.backward", title: Branding.Copy.putBack, chosen: chosen == putBackPlace,
+                    action: actions.putBack
+                )
+                .disabled(state?.canPutBack != true)
                 if let drawKeys {
                     MenuRow(
                         symbol: "pencil.and.outline", title: Branding.Copy.drawShape, keys: drawKeys,
-                        action: actions.draw)
+                        chosen: chosen == putBackPlace + 1, action: actions.draw)
                 }
             }
             divider
-            MenuRow(symbol: "macwindow", title: Branding.Copy.open, action: actions.open)
-            MenuRow(symbol: "power", title: Branding.Copy.quit, action: actions.quit)
+            MenuRow(symbol: "macwindow", title: Branding.Copy.open, chosen: chosen == openPlace, action: actions.open)
+            MenuRow(symbol: "power", title: Branding.Copy.quit, chosen: chosen == openPlace + 1, action: actions.quit)
         }
         .padding(8)
         .frame(width: 300)
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
         .modifier(Raised(radius: 14))
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onAppear { focused = true }
+        .onKeyPress(.downArrow) { step(1) }
+        .onKeyPress(.upArrow) { step(-1) }
+        .onKeyPress(.return) { press() }
     }
 
     private var arrange: some View {
@@ -74,6 +125,11 @@ struct MenuPanelView: View {
         }
         .buttonStyle(KeyButtonStyle(wide: true))
         .disabled(empty)
+        .overlay {
+            if chosen == 0 {
+                RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Graphite.text, lineWidth: 2)
+            }
+        }
         .padding(.horizontal, 2)
         .padding(.top, 4)
         .padding(.bottom, 6)
@@ -111,13 +167,16 @@ struct MenuPanelView: View {
                 .foregroundStyle(Graphite.soft)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
-            ForEach(layouts.prefix(Self.most)) { layout in
-                MenuRow(seats: layout.seats, title: layout.name, keys: layout.keys) {
+            ForEach(Array(layouts.prefix(Self.most).enumerated()), id: \.element.id) { index, layout in
+                MenuRow(seats: layout.seats, title: layout.name, keys: layout.keys, chosen: chosen == index + 1) {
                     actions.openLayout(layout.id)
                 }
             }
             if layouts.count > Self.most {
-                MenuRow(symbol: "ellipsis", title: Branding.Copy.more(layouts.count - Self.most)) {
+                MenuRow(
+                    symbol: "ellipsis", title: Branding.Copy.more(layouts.count - Self.most),
+                    chosen: chosen == Self.most + 1
+                ) {
                     actions.openLayouts()
                 }
             }
@@ -132,6 +191,11 @@ struct MenuPanelView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Button(Branding.Copy.openSettings, action: actions.openPermission)
                 .buttonStyle(AccentButtonStyle())
+                .overlay {
+                    if chosen == 0 {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Graphite.text, lineWidth: 2)
+                    }
+                }
                 .padding(.top, 4)
         }
         .padding(8)
@@ -149,6 +213,8 @@ private struct MenuRow: View {
     var seats: [CGRect]?
     let title: String
     var keys: [String] = []
+    /// The arrow keys are on it.
+    var chosen = false
     let action: () -> Void
 
     @Environment(\.isEnabled) private var enabled
@@ -172,7 +238,7 @@ private struct MenuRow: View {
             }
             .padding(.horizontal, 8)
             .frame(height: seats == nil ? 30 : 38)
-            .background(shape.fill(hovered && enabled ? Graphite.chosen : .clear))
+            .background(shape.fill((hovered || chosen) && enabled ? Graphite.chosen : .clear))
             .contentShape(shape)
             .opacity(enabled ? 1 : 0.4)
         }

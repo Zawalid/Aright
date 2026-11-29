@@ -283,22 +283,40 @@ struct SeatBoard: View {
     private func card(_ seat: Int, in size: CGSize) -> some View {
         let box = frame(shown.shape.partition.seats[seat], in: size)
         let rule = shown.shape.rules[seat]
-        let half = ChoiceCard.width / 2
-        let tall = ChoiceCard.height(for: rule) / 2
-        return ChoiceCard(
-            rule: rule, apps: apps, icons: icons, appName: appName,
-            choose: { next in
-                actions.edit { editor in
-                    editor.setRule(next, for: seat)
-                    return nil
-                }
-            },
-            close: { open(seat) }
-        )
-        .position(
-            x: min(max(box.midX, half + 4), max(size.width - half - 4, half)),
-            // Held by its top edge, so that it grows downward as the choices change instead of jumping.
-            y: min(max(box.midY - ChoiceCard.tallest / 2, 4), max(size.height - ChoiceCard.tallest - 4, 4)) + tall)
+        return Anchored(box: box, area: size, width: ChoiceCard.width, height: ChoiceCard.height(for: rule)) {
+            ChoiceCard(
+                rule: rule, apps: apps, icons: icons, appName: appName,
+                choose: { next in
+                    actions.edit { editor in
+                        editor.setRule(next, for: seat)
+                        return nil
+                    }
+                },
+                close: { open(seat) }
+            )
+        }
+        .id(seat)
+    }
+}
+
+/// A card centred on a box when it opens. It keeps its top edge as its height changes, so that the choices stay under
+/// the pointer, and moves only when it would leave the picture.
+private struct Anchored<Content: View>: View {
+    let box: CGRect
+    let area: CGSize
+    let width: CGFloat
+    let height: CGFloat
+    @ViewBuilder let content: () -> Content
+
+    /// The height it had when it opened.
+    @State private var opened: CGFloat?
+
+    var body: some View {
+        let half = width / 2
+        let top = min(max(box.midY - (opened ?? height) / 2, 4), max(area.height - height - 4, 4))
+        content()
+            .position(x: min(max(box.midX, half + 4), max(area.width - half - 4, half)), y: top + height / 2)
+            .onAppear { opened = height }
     }
 }
 

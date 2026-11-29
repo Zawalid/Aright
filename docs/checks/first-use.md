@@ -154,3 +154,7 @@ layouts, aim, shapes or automations.
 ## Self test after the polish pass, 2026-11-29 (usable 1728 x 1084)
 
 All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. It covers arranging and put back only.
+- [ ] In the menu panel the arrows move through the rows and Return runs one; Return in the permission window opens
+      Settings
+- [ ] A press with an app that cannot shrink, in a browser or editor, then Put back: every window returns
+

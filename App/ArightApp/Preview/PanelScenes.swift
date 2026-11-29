@@ -24,6 +24,11 @@ extension PreviewCatalog {
                     map: PreviewStates.map(seats: 3, groups: 1, current: 0), icons: PreviewIcons.chosen(),
                     note: "At the desk: 1 step skipped. Not opened: Claude")
             },
+            PreviewScene("label-long", width: 560, height: 120) {
+                LabelView(
+                    text: "Not opened: Claude, Chrome, site. No window here: Terminal, Finder. "
+                        + "2 things wait for you to allow them")
+            },
             PreviewScene("permission-window", width: PermissionView.size.width, height: PermissionView.size.height) {
                 PreviewShell { PermissionView(granted: false) }
             },

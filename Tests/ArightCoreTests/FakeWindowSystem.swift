@@ -18,6 +18,7 @@ final class FakeWindowSystem: WindowSystem, @unchecked Sendable {
     private var previous: WindowID?
     private var ignoring: Set<WindowID> = []
     private var late: [WindowID: CGSize] = [:]
+    private var stale: [WindowID: Int] = [:]
     private var silent: [WindowID: Bool] = [:]
 
     init(_ windows: [RawWindow], focused: UInt32?) {
@@ -47,6 +48,8 @@ final class FakeWindowSystem: WindowSystem, @unchecked Sendable {
     func ignoreResizes(_ number: UInt32) { lock.withLock { _ = ignoring.insert(id(number)) } }
     /// The move reports this size once, while the window really takes the asked one.
     func answerLate(_ number: UInt32, with size: CGSize) { lock.withLock { late[id(number)] = size } }
+    /// The move with this number reports where the window was before it, as an app still applying it would.
+    func answerStale(_ number: UInt32, onMove move: Int) { lock.withLock { stale[id(number)] = move } }
     /// The next move does not report the window, which either moved or did not.
     func staySilentOnce(_ number: UInt32, afterMoving: Bool = false) {
         lock.withLock { silent[id(number)] = afterMoving }
@@ -97,8 +100,13 @@ final class FakeWindowSystem: WindowSystem, @unchecked Sendable {
                     if moved { windows[index].window.frame = frame }
                     continue
                 }
+                let before = windows[index].window.frame
                 windows[index].window.frame = frame
                 actual[window] = frame
+                if let left = stale[window] {
+                    stale[window] = left - 1
+                    if left == 1 { actual[window] = before }
+                }
                 if let size = late.removeValue(forKey: window) { actual[window]?.size = size }
             }
             return actual

@@ -605,7 +605,7 @@ public actor Engine {
             for window in targets.keys where second[window] == nil { second[window] = before[window] }
             for window in second.keys where targets[window] == nil { actual[window] = before[window] }
             second = second.filter { actual[$0.key] != nil }
-            let moved = await move(second, from: actual, order: order, glides: false)
+            let moved = await correct(second, from: actual, order: order)
             for window in second.keys { actual[window] = moved[window] }
             targets = second
         }
@@ -743,7 +743,7 @@ public actor Engine {
             // A shape moved on to may seat windows the first move left alone; they are still where they were.
             for window in second.keys where targets[window] == nil { actual[window] = before[window] }
             second = second.filter { actual[$0.key] != nil }
-            let moved = await move(second, from: actual, order: order, glides: false)
+            let moved = await correct(second, from: actual, order: order)
             for window in second.keys { actual[window] = moved[window] }
             arrangement = replanned
             targets = second
@@ -809,6 +809,21 @@ public actor Engine {
         // A window that did not answer keeps its earlier place on record; put back skips it if it is gone.
         settle(actual)
         return actual
+    }
+
+    /// Moves again around a window that refused. Without a glide an app may answer before it has finished, so one that
+    /// does not answer with what was asked is read again after a moment.
+    private func correct(
+        _ targets: [WindowID: CGRect], from: [WindowID: CGRect], order: [WindowID]
+    ) async -> [WindowID: CGRect] {
+        var moved = await move(targets, from: from, order: order, glides: false)
+        let unsure = moved.filter { window, got in targets[window].map { !got.isClose(to: $0) } ?? false }.map(\.key)
+        guard !unsure.isEmpty else { return moved }
+        try? await Task.sleep(for: Self.settling)
+        let again = await system.frames(of: unsure)
+        settle(again)
+        moved.merge(again) { _, new in new }
+        return moved
     }
 
     private func settle(_ actual: [WindowID: CGRect]) {

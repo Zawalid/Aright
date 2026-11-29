@@ -74,9 +74,13 @@ struct PermissionView: View {
                 .frame(maxWidth: 380)
                 .fixedSize(horizontal: false, vertical: true)
             if granted {
-                Button(Branding.Copy.close, action: close).buttonStyle(QuietButtonStyle(height: 30))
+                Button(Branding.Copy.close, action: close)
+                    .buttonStyle(QuietButtonStyle(height: 30))
+                    .keyboardShortcut(.defaultAction)
             } else {
-                Button(Branding.Copy.openSettings, action: openSettings).buttonStyle(AccentButtonStyle(height: 34))
+                Button(Branding.Copy.openSettings, action: openSettings)
+                    .buttonStyle(AccentButtonStyle(height: 34))
+                    .keyboardShortcut(.defaultAction)
                 Text(Branding.Copy.welcomeWaiting).font(.system(size: 12)).foregroundStyle(Graphite.soft)
             }
         }

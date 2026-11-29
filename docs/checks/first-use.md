@@ -57,7 +57,7 @@ All 11 checks passed. Slowest press 350 ms, above the 300 ms target; a press tha
 
 ## Stage 2, to check by hand (not verified)
 
-- [ ] The sidebar switches between Now and Shapes, and lists your shapes
+- [ ] The tabs switch between the pages, and Shapes lists your shapes at the left
 - [ ] Five and six windows per screen arrange real windows without overlap
 - [ ] A starting shape opens in one click; "My windows right now" copies the screen
 - [ ] A drawn line cuts where its dashed preview shows, on the page and on the screen; a click still opens a box
@@ -157,4 +157,15 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 - [ ] In the menu panel the arrows move through the rows and Return runs one; Return in the permission window opens
       Settings
 - [ ] A press with an app that cannot shrink, in a browser or editor, then Put back: every window returns
+
+## One stage window, to check by hand (not verified)
+
+- [ ] Match Mac, Light and Dark change the window, menu panel, shape map, labels and welcome at once
+- [ ] The tabs answer clicks, and the window still drags by the empty parts of the title bar
+- [ ] The window cannot go under 1080 by 680 or over 1360 by 880
+- [ ] Dragging a waiting window from the right column onto the screen swaps it in
+- [ ] Typing a name: digits, Command-Z and Return belong to the typing
+- [ ] Dropdowns and the dashed New and Add tiles open their menus
+- [ ] Add a step with the right column scrolled down: the choices come into sight
+- [ ] Try it adds one line to Last runs, which is still there after a relaunch
 

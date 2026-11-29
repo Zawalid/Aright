@@ -13,7 +13,7 @@ Status: in development, not released. Verified only on macOS 26; the minimum is 
 - **Control-Option-Shift-A** puts everything back.
 - The menu bar icon opens a panel with the same actions and **Open Aright**, whose Now page shows what the key will do.
   Drag one app onto another to swap them, pick a shape, set the main width, the gap and the windows per screen.
-- **Shapes** in the window's sidebar: start from a ready made shape or your windows as they are, cut boxes by drawing
+- **Shapes** on the window's Shapes page: start from a ready made shape or your windows as they are, cut boxes by drawing
   lines or with buttons, remove and resize them, and say what goes in each. **Control-Option-D** draws one on the screen itself.
 - **Layouts** saves a whole setup: **Save current screen**, or **Keep as a layout** on Now. A layout remembers where
   apps sit and can open folders, files, web pages and a start command, and hide everything else. Open it from the page,
@@ -27,8 +27,8 @@ Status: in development, not released. Verified only on macOS 26; the minimum is 
   apps it hid and the sound it set. Your own press stops a running automation. One starts at most once in ten seconds, a
   time missed while the Mac slept or was locked is skipped, and quitting Aright forgets what was to be put back.
   Deleting one, or changing what starts it, undoes it first. Nothing runs without the Accessibility permission.
-- The first launch asks for the permission and waits for a first press. **Settings** shows it again.
-- **Apps** says how each app likes to sit and what kind it is. **Settings** records your own shortcuts (they need
+- The first launch asks for the permission and waits for a first press. **General** shows it again.
+- **Apps** says how each app likes to sit and what kind it is. **General** records your own shortcuts and chooses light or dark (they need
   Control, or Command with Option) and holds the other options.
 - Links: `aright://arrange`, `aright://putback`, `aright://open`.
 

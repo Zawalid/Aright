@@ -21,6 +21,9 @@
 - `aright://` links, and a local log of each press.
 
 ### Changed
+- A new window: pages as tabs in the title bar, your own things listed at the left, the drawn screen in the middle and
+  its settings at the right. Light and dark, chosen under General, Appearance. Settings is now called General.
+- Each automation shows its last runs.
 - One look for the menu bar panel, shape map, labels, permission window and every page.
 - A press that meets a window refusing its size is quicker.
 - Deleting an automation, or giving it another trigger, first undoes what it did.

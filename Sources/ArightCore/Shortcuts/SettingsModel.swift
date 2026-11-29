@@ -122,7 +122,8 @@ public final class SettingsModel {
         switch action {
         case .arrange, .putBack, .draw: true
         case .shape(let id): shapes.shapes.contains { $0.id == id }
-        case .layout(let id): !layouts.isComplete || layouts.layouts.contains { $0.id == id }
+        case .layout(let id):
+            layouts.layouts.contains { $0.id == id } || (!layouts.isComplete && !layouts.removed.contains(id))
         }
     }
 

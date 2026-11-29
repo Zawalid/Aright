@@ -209,3 +209,13 @@ private struct Page {
     await model.appear()
     #expect(model.screen.message == nil)
 }
+
+@MainActor @Test func oneCentredWindowCanBeKept() async throws {
+    let page = Page()
+    let entry = MapEntry(shape: .builtIn(.oneCentered), seats: [unit(0.1, 0.05, 0.8, 0.9)], windows: [id(2)])
+    #expect(await page.model.keep(entry, screen: mainScreen.id, name: "Layout"))
+    let kept = try #require(page.library.layouts.first)
+    #expect(kept.seats == [nil, chrome, nil])
+    let columns = kept.partition.seats.map { [($0.minX * 100).rounded(), ($0.width * 100).rounded(), $0.height] }
+    #expect(columns == [[0, 10, 1], [10, 80, 1], [90, 10, 1]])
+}

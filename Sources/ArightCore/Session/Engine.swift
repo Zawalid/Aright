@@ -21,6 +21,8 @@ public actor Engine {
     private var records: [UUID: History] = [:]
     /// The record the move in progress belongs to.
     private var recording: UUID?
+    /// What each layout still being opened has opened, and the request that is opening it.
+    private var opening: [UUID: (ticket: Int, done: [OpenItem])] = [:]
     /// Records whose automation is to move nothing more.
     private var stopped: Set<UUID> = []
     /// The person's requests still being carried out, and the automations waiting for them.
@@ -177,8 +179,17 @@ public actor Engine {
         var awaited: [String: Duration] = [:]
         var running: [String] = []
         var openedThings = false
+        // Pressed again before it was done: what was just opened is not opened a second time.
+        var done = opening[layout.id]?.done ?? []
+        let mine = (opening[layout.id]?.ticket ?? 0) &+ 1
+        opening[layout.id] = (mine, done)
+        defer { if opening[layout.id]?.ticket == mine { opening[layout.id] = nil } }
         for item in LayoutRunner.toOpen(layout, present: present) {
             guard !isOver(ticket, record) else { return .superseded }
+            if done.contains(item) {
+                openedThings = true
+                continue
+            }
             var wasRunning = false
             if case .app(let app) = item { wasRunning = await launcher.isRunning(app) }
             guard LayoutRunner.mayRun(item, in: layout), await launcher.open(item) else {
@@ -191,6 +202,8 @@ public actor Engine {
                 if wasRunning { running.append(app) }
             } else {
                 openedThings = true
+                done.append(item)
+                opening[layout.id]?.done = done
             }
         }
 

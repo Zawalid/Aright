@@ -302,6 +302,7 @@ enum Branding {
         static let layoutShortcut = "Shortcut"
         static let whichApp = "Which app goes here?"
         static let leaveEmpty = "Leave it empty"
+        static let anotherApp = "Another app"
         static let emptySeat = "Empty"
         static let addWithoutCommands = "Add, do not allow"
         static let addAndAllow = "Add and allow them"

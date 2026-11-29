@@ -82,6 +82,7 @@ final class MenuPanel: NSObject, NSWindowDelegate {
         wrapped.open = closing(actions.open)
         wrapped.openPermission = closing(actions.openPermission)
         wrapped.draw = closing(actions.draw)
+        wrapped.openLayouts = closing(actions.openLayouts)
         wrapped.openLayout = { [weak self, actions] id in
             self?.close()
             actions.openLayout(id)

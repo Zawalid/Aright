@@ -85,6 +85,9 @@ struct LayoutsHost: View {
         actions.undoDelete = model.undoDelete
         actions.dismiss = model.dismiss
         actions.setApp = model.setApp
+        actions.chooseApp = { seat in
+            if case .app(let bundleID) = FileChooser.item(.app) { model.setApp(bundleID, seat: seat) }
+        }
         actions.add = add
         actions.addTyped = model.add
         actions.remove = model.remove

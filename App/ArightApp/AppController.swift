@@ -297,6 +297,7 @@ final class AppController {
         actions.putBack = { [weak self] in self?.perform(.putBack) }
         actions.open = { [weak self] in self?.showWindow() }
         actions.draw = { [weak self] in self?.draw() }
+        actions.openLayouts = { [weak self] in self?.mainWindow.show(.layouts) }
         actions.openLayout = { [weak self] id in
             guard let self else { return }
             Task { self.report(await self.apply(id)) }

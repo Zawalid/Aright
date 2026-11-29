@@ -27,6 +27,7 @@ private final class Saved: LayoutProviding, ShapeProviding, @unchecked Sendable 
     let layout = ArightCoreTests.layout(seats: [chrome, claudeApp])
     var layouts: [Layout] { [layout] }
     var isComplete: Bool { true }
+    var removed: Set<UUID> { [] }
     var shapes: [UserShape] { [] }
 }
 

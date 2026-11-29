@@ -318,3 +318,17 @@ func aNewerPressStopsALayoutThatIsStillWaiting(_ kind: Int) async {
     let result = report(await desk.engine.apply(two(items: [.file("/etc/hosts")])))
     #expect(desk.launcher.opened.isEmpty && result?.missing == [.file("/etc/hosts")])
 }
+
+@Test func pressingALayoutAgainWhileItWaitsDoesNotOpenItsThingsTwice() async {
+    let desk = Desk([raw(2, chrome)], focused: 2)
+    let engine = desk.engine
+    let folder = OpenItem.folder("/tmp")
+    let mine = two(items: [folder, .command("make")], approved: ["make"])
+    desk.clock.at(1) { _ = await engine.apply(mine) }
+    #expect(await engine.apply(mine) == .superseded)
+    #expect(desk.launcher.opened.filter { $0 == folder }.count == 1)
+    #expect(desk.launcher.opened.filter { $0 == .command("make") }.count == 1)
+    // Once it is over, opening it again opens everything again.
+    _ = await engine.apply(mine)
+    #expect(desk.launcher.opened.filter { $0 == folder }.count == 2)
+}

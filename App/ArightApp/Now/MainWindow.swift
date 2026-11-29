@@ -49,7 +49,9 @@ final class MainWindow: NSObject, NSWindowDelegate {
         self.arranged = arranged
     }
 
-    func show() {
+    /// Opens the window, on a particular page when one is asked for.
+    func show(_ page: Page? = nil) {
+        if let page { shell.page = page }
         let window = self.window ?? makeWindow()
         self.window = window
         // Each opening starts from the windows as they are.

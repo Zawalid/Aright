@@ -13,6 +13,8 @@ struct LayoutsActions {
     var rename: (String) -> Void = { _ in }
     var delete: () -> Void = {}
     var setApp: (String?, Int) -> Void = { _, _ in }
+    /// Picks any installed app for a seat.
+    var chooseApp: (Int) -> Void = { _ in }
     var add: (OpenItemKind) -> Void = { _ in }
     var addTyped: (OpenItem) -> Void = { _ in }
     var remove: (Int) -> Void = { _ in }

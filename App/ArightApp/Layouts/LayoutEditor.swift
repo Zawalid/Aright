@@ -115,7 +115,7 @@ struct LayoutEditorView: View {
 
     private func seatCard(_ seat: Int) -> some View {
         let current = layout.seats.indices.contains(seat) ? layout.seats[seat] : nil
-        let apps = Array(state.apps.prefix(10))
+        let apps = Array(state.apps.prefix(14))
         let rows = stride(from: 0, to: apps.count, by: 5).map { Array(apps.dropFirst($0).prefix(5)) }
         return VStack(alignment: .leading, spacing: 6) {
             Text(Branding.Copy.whichApp).font(.system(size: 13, weight: .semibold)).padding(.horizontal, 6)
@@ -128,6 +128,10 @@ struct LayoutEditorView: View {
                         }
                     }
                 }
+            }
+            choice("ellipsis", Branding.Copy.anotherApp) {
+                actions.chooseApp(seat)
+                ui.seat = nil
             }
             Button {
                 actions.setApp(nil, seat)
@@ -147,6 +151,20 @@ struct LayoutEditorView: View {
         .padding(10)
         .frame(width: 296)
         .modifier(Raised(radius: 14))
+    }
+
+    private func choice(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).frame(width: 18)
+                Text(title)
+                Spacer()
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 30)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func appButton(_ app: SeatApp, on: Bool, choose: @escaping () -> Void) -> some View {

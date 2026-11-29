@@ -194,6 +194,7 @@ private struct Panel {
 private final class Saved: LayoutProviding, @unchecked Sendable {
     var layouts: [Layout] = []
     var isComplete = true
+    var removed: Set<UUID> = []
 }
 
 @MainActor
@@ -253,4 +254,18 @@ private func settings(_ saved: Saved, _ suite: Suite, _ keys: Keys) -> SettingsM
     let model = settings(saved, suite, keys)
     model.refresh()
     #expect(suite.store().shortcuts[.layout(id)] == combo(38))
+}
+
+@MainActor @Test func keysOfADeletedLayoutGoEvenWhileSomeCannotBeRead() {
+    let (suite, keys, saved) = (Suite(), Keys(), Saved())
+    let mine = layout()
+    saved.layouts = [mine]
+    saved.isComplete = false
+    let model = settings(saved, suite, keys)
+    model.record(.layout(mine.id))
+    model.capture(combo(38))
+    saved.layouts = []
+    saved.removed = [mine.id]
+    model.refresh()
+    #expect(keys.bound[.layout(mine.id)] == nil && suite.store().shortcuts[.layout(mine.id)] == nil)
 }

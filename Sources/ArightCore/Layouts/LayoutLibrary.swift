@@ -22,12 +22,15 @@ public struct ImportPlan: Equatable, Sendable {
 public protocol LayoutProviding: Sendable {
     var layouts: [Layout] { get }
     var isComplete: Bool { get }
+    /// Those deleted since the app started.
+    var removed: Set<UUID> { get }
 }
 
 public struct NoLayouts: LayoutProviding {
     public init() {}
     public var layouts: [Layout] { [] }
     public var isComplete: Bool { true }
+    public var removed: Set<UUID> { [] }
 }
 
 /// The person's layouts, kept in one file, with import and export.
@@ -41,6 +44,9 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
     private var kept: [Layout] = []
     private var found: LibraryProblem?
     private var locked = false
+    private var deleted: Set<UUID> = []
+
+    public var removed: Set<UUID> { lock.withLock { deleted.subtracting(kept.map(\.id)) } }
 
     public init(file: URL, now: @Sendable () -> Date = { Date() }) {
         self.file = file
@@ -80,7 +86,9 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
     }
 
     public func delete(_ id: UUID) -> Bool {
-        change { layouts in layouts.removeAll { $0.id == id } }
+        guard change({ layouts in layouts.removeAll { $0.id == id } }) else { return false }
+        lock.withLock { _ = deleted.insert(id) }
+        return true
     }
 
     /// Agrees to one item of one layout. False when the layout does not hold it.

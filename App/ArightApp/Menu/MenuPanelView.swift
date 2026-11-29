@@ -9,6 +9,7 @@ struct MenuActions {
     var openPermission: () -> Void = {}
     var openLayout: (UUID) -> Void = { _ in }
     var draw: () -> Void = {}
+    var openLayouts: () -> Void = {}
 }
 
 /// A layout as the menu lists it.
@@ -119,7 +120,7 @@ struct MenuPanelView: View {
                 .buttonStyle(.plain)
             }
             if layouts.count > Self.most {
-                Button(Branding.Copy.more(layouts.count - Self.most), action: actions.open)
+                Button(Branding.Copy.more(layouts.count - Self.most), action: actions.openLayouts)
                     .buttonStyle(.plain)
                     .foregroundStyle(Theme.soft)
                     .frame(height: 26)

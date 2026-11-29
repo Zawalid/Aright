@@ -84,14 +84,33 @@ public final class LayoutsModel {
         guard system.isTrusted else { return false }
         let snapshot = await system.snapshot()
         let apps = entry.windows.map { id in snapshot.windows.first { $0.window.id == id }?.window.bundleID }
-        let drawn = Partition(seats: entry.seats) ?? (try? Capture.partition(entry.seats).get())
-        guard let partition = drawn, let info = snapshot.screens.first(where: { $0.id == wanted }) else {
+        let drawn =
+            Partition(seats: entry.seats) ?? (try? Capture.partition(entry.seats).get())
+            ?? Self.centred(entry.seats)
+        guard let (partition, middle) = drawn.map({ ($0, $0.seats.count == 3 && entry.seats.count == 1) }),
+            let info = snapshot.screens.first(where: { $0.id == wanted })
+        else {
             screen.message = .cannotSave(.notStraightCuts)
             return false
         }
-        let seats = partition.seats.indices.map { apps.indices.contains($0) ? apps[$0] : nil }
+        // A centred window's seat is the middle one of three.
+        let seats = partition.seats.indices.map { index in
+            let window = middle ? index - 1 : index
+            return apps.indices.contains(window) ? apps[window] : nil
+        }
         return add(
             Layout(id: UUID(), name: unused(name), partition: partition, seats: seats, screenName: info.name))
+    }
+
+    /// One window held in the middle of the screen, as a column with an empty seat on each side. The narrow margin
+    /// above and below is too small to be a seat, so the column is the full height.
+    private static func centred(_ seats: [CGRect]) -> Partition? {
+        guard seats.count == 1, let only = seats.first else { return nil }
+        let side = (1 - only.width) / 2
+        return Partition(seats: [
+            CGRect(x: 0, y: 0, width: side, height: 1), CGRect(x: side, y: 0, width: only.width, height: 1),
+            CGRect(x: side + only.width, y: 0, width: side, height: 1),
+        ])
     }
 
     public func edit(_ id: UUID?) {

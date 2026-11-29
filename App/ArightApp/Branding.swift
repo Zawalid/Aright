@@ -298,6 +298,23 @@ enum Branding {
         }
 
         static let saveScreen = "Save current screen"
+        static let saveScreenNote = "From what is open"
+        static let yourLayouts = "Your layouts"
+        static let appsInLayout = "Apps in this layout"
+        static let whenItOpens = "When it opens"
+        static let needsYou = "Needs your permission"
+        static let opensApp = "Opens with the layout"
+        static let opensFolder = "Opens in Finder"
+        static let opensFile = "Opens with the layout"
+        static let opensWeb = "Opens in your browser"
+        static func appCount(_ count: Int) -> String { count == 1 ? "1 app" : "\(count) apps" }
+        /// Where a box is, in a few words.
+        static func place(_ frame: CGRect) -> String {
+            let across =
+                frame.width > 0.99
+                ? "Full width" : frame.minX < 0.01 ? "Left" : frame.maxX > 0.99 ? "Right" : "Middle"
+            return "\(across), \(percent(frame.width)) wide"
+        }
         static let importLayouts = "Import"
         static let exportLayouts = "Export"
         static let layoutsEmptyTitle = "Save a whole setup"
@@ -345,7 +362,7 @@ enum Branding {
         }
 
         static func savedOn(_ screen: String) -> String {
-            "Saved on \(screen). On another screen it is scaled to fit."
+            "Saved on \(screen). Scaled to fit other screens."
         }
 
         static func leftOut(_ count: Int) -> String {

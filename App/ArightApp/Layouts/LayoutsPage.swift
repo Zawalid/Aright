@@ -58,37 +58,123 @@ struct LayoutsUI: Equatable {
     var text = ""
 }
 
-/// Saved setups, each shown as the screen it makes.
+/// Saved setups: the list, and the screen the open one makes.
 struct LayoutsPage: View {
     let state: LayoutsScreen
     let icons: any IconProviding
-    var actions = LayoutsActions()
-    var aspect: CGFloat = 1.55
-    var ui = LayoutsUI()
-    var shortcut = ShortcutEntry()
+    var actions: LayoutsActions
+    var aspect: CGFloat
+    var shortcut: ShortcutEntry
 
-    private static let columns = 3
+    @State private var ui: LayoutsUI
+
+    init(
+        state: LayoutsScreen, icons: any IconProviding, actions: LayoutsActions = LayoutsActions(),
+        aspect: CGFloat = 1.55, ui: LayoutsUI = LayoutsUI(), shortcut: ShortcutEntry = ShortcutEntry()
+    ) {
+        self.state = state
+        self.icons = icons
+        self.actions = actions
+        self.aspect = aspect
+        self.shortcut = shortcut
+        _ui = State(initialValue: ui)
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
+        Group {
             if let layout = state.editing {
-                LayoutEditorView(
-                    layout: layout, state: state, icons: icons, appName: appName, actions: actions, aspect: aspect,
-                    ui: ui, shortcut: shortcut
-                )
-                .id(layout.id)
+                editor(layout)
             } else {
-                header.frame(height: Graphite.headerHeight).padding(.horizontal, 16)
-                if state.layouts.isEmpty { empty } else { grid }
+                empty
             }
         }
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
+        .onChange(of: state.editing?.id) { ui = LayoutsUI() }
+        .onExitCommand { ui.seat = nil }
         .overlay(alignment: .bottom) { toast }
         .overlay {
             if let plan = state.importing {
                 ImportCard(plan: plan, actions: actions, appName: appName)
             }
+        }
+    }
+
+    private func editor(_ layout: Layout) -> some View {
+        StageFrame {
+            list
+        } head: {
+            StageHead(note: Branding.Copy.savedOn(layout.screenName)) {
+                name(layout)
+            } actions: {
+                Button(Branding.Copy.importLayouts, action: actions.importFile)
+                    .buttonStyle(QuietButtonStyle(height: 30))
+                Button(Branding.Copy.exportLayouts, action: actions.exportFile)
+                    .buttonStyle(QuietButtonStyle(height: 30))
+                Button(Branding.Copy.delete, action: actions.delete).buttonStyle(QuietButtonStyle(height: 30))
+            }
+        } stage: {
+            ScreenStage(aspect: aspect) {
+                LayoutPicture(
+                    layout: layout, icons: icons, appName: appName, named: true, chosen: ui.seat,
+                    choose: { ui.seat = ui.seat == $0 ? nil : $0 })
+            }
+        } controls: {
+            HStack {
+                Label(Branding.Copy.saved, systemImage: "checkmark")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Graphite.soft)
+                Spacer(minLength: 0)
+                Button(Branding.Copy.openLayout) { actions.open(layout.id) }.buttonStyle(KeyButtonStyle())
+            }
+        } tray: {
+            LayoutTray(layout: layout, appName: appName, actions: actions, ui: $ui)
+        } side: {
+            LayoutSide(
+                layout: layout, state: state, icons: icons, appName: appName, actions: actions, shortcut: shortcut,
+                ui: $ui)
+        }
+    }
+
+    private var list: some View {
+        ListColumn(title: Branding.Copy.yourLayouts) {
+            ForEach(state.layouts) { layout in
+                let on = layout.id == state.editing?.id
+                ListRow(title: layout.name, note: summary(layout), on: on) {
+                    actions.edit(layout.id)
+                } lead: {
+                    ShapeThumb(
+                        seats: layout.partition.seats, on: on, hovered: false, size: CGSize(width: 36, height: 24)
+                    )
+                    .frame(width: 42, height: 30)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Graphite.shell))
+                }
+            }
+            Button(action: actions.saveScreen) {
+                NewRowLabel(title: Branding.Copy.saveScreen, note: Branding.Copy.saveScreenNote)
+            }
+            .buttonStyle(.plain)
+            .disabled(state.current == nil)
+            .opacity(state.current == nil ? 0.45 : 1)
+            .help(state.current == nil ? Branding.Copy.layoutsNoScreen : "")
+        }
+    }
+
+    private func summary(_ layout: Layout) -> String {
+        let apps = Branding.Copy.appCount(layout.seats.compactMap { $0 }.count)
+        guard let keys = state.shortcuts[layout.id] else { return apps }
+        return "\(apps), \(keys.display.joined())"
+    }
+
+    @ViewBuilder
+    private func name(_ layout: Layout) -> some View {
+        if Graphite.offscreen {
+            Text(layout.name)
+        } else {
+            TextField(Branding.Copy.layoutName, text: Binding(get: { layout.name }, set: actions.rename))
+                .textFieldStyle(.plain)
+                .frame(maxWidth: 240)
+                .id(layout.id)
         }
     }
 
@@ -106,7 +192,7 @@ struct LayoutsPage: View {
             .padding(.leading, 14)
             .padding(6)
             .modifier(Raised(radius: 10))
-            .padding(.bottom, 24)
+            .padding(.bottom, TrayMetrics.height + 90)
         } else if let message = state.message {
             Button(action: actions.dismiss) {
                 Text(Branding.Copy.message(message))
@@ -117,29 +203,12 @@ struct LayoutsPage: View {
             }
             .buttonStyle(.plain)
             .modifier(Raised(radius: 10))
-            .padding(.bottom, 24)
+            .padding(.bottom, TrayMetrics.height + 90)
         }
     }
 
     private func appName(_ bundleID: String) -> String {
         state.apps.first { $0.bundleID == bundleID }?.name ?? Branding.Copy.appName(bundleID)
-    }
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            Text(Branding.Copy.pageLayouts).font(.system(size: 17, weight: .semibold))
-            Spacer()
-            Button(Branding.Copy.importLayouts, action: actions.importFile)
-                .buttonStyle(QuietButtonStyle(height: 30))
-            if !state.layouts.isEmpty {
-                Button(Branding.Copy.exportLayouts, action: actions.exportFile)
-                    .buttonStyle(QuietButtonStyle(height: 30))
-                Button(Branding.Copy.saveScreen, action: actions.saveScreen)
-                    .buttonStyle(AccentButtonStyle(height: 30))
-                    .disabled(state.current == nil)
-                    .help(state.current == nil ? Branding.Copy.layoutsNoScreen : "")
-            }
-        }
     }
 
     /// Shows what saving now would keep.
@@ -157,72 +226,20 @@ struct LayoutsPage: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(Branding.Copy.saveScreen, action: actions.saveScreen)
-                .buttonStyle(AccentButtonStyle(height: 34))
-                .disabled(state.current == nil)
-                .opacity(state.current == nil ? 0.4 : 1)
-                .padding(.top, 4)
+            HStack(spacing: 8) {
+                Button(Branding.Copy.importLayouts, action: actions.importFile)
+                    .buttonStyle(QuietButtonStyle(height: 34))
+                Button(Branding.Copy.saveScreen, action: actions.saveScreen)
+                    .buttonStyle(AccentButtonStyle(height: 34))
+                    .disabled(state.current == nil)
+                    .opacity(state.current == nil ? 0.4 : 1)
+            }
+            .padding(.top, 4)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, Graphite.headerHeight)
-    }
-
-    private var grid: some View {
-        let rows = stride(from: 0, to: state.layouts.count, by: Self.columns).map {
-            Array(state.layouts.dropFirst($0).prefix(Self.columns))
-        }
-        let content = VStack(alignment: .leading, spacing: 30) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(alignment: .top, spacing: 22) {
-                    ForEach(row) { card($0) }
-                    ForEach(0..<(Self.columns - row.count), id: \.self) { _ in
-                        Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, 28)
-        .padding(.vertical, 14)
-        return Group {
-            if Graphite.offscreen {
-                VStack(spacing: 0) {
-                    content
-                    Spacer(minLength: 0)
-                }
-            } else {
-                ScrollView { content }
-            }
-        }
-    }
-
-    private func card(_ layout: Layout) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Button {
-                actions.edit(layout.id)
-            } label: {
-                LayoutPicture(layout: layout, icons: icons, appName: appName, named: true)
-                    .aspectRatio(max(aspect, 0.8), contentMode: .fit)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(layout.name)
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(layout.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                    HStack(spacing: 8) {
-                        if let shortcut = state.shortcuts[layout.id] { Keycaps(keys: shortcut.display) }
-                        ForEach(Array(layout.items.prefix(5).enumerated()), id: \.offset) { _, item in
-                            Image(systemName: item.symbol).foregroundStyle(Graphite.soft)
-                        }
-                    }
-                    .frame(height: 22)
-                }
-                Spacer(minLength: 0)
-                Button(Branding.Copy.openLayout) { actions.open(layout.id) }
-                    .buttonStyle(QuietButtonStyle(height: 28))
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .panel()
+        .padding([.horizontal, .bottom], Graphite.gutter)
     }
 }
 
@@ -235,7 +252,7 @@ struct ImportCard: View {
     var body: some View {
         let asking = plan.asking
         ZStack {
-            Color.black.opacity(0.55)
+            Color.black.opacity(0.45)
                 .onTapGesture(perform: actions.cancelImport)
             VStack(alignment: .leading, spacing: 14) {
                 Text(Branding.Copy.importTitle(plan.layouts.count)).font(.system(size: 17, weight: .semibold))
@@ -272,7 +289,7 @@ struct ImportCard: View {
         return VStack(alignment: .leading, spacing: 10) {
             if !asking.isEmpty {
                 Text(Branding.Copy.asking(asking.count)).font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Graphite.mark)
+                    .foregroundStyle(Graphite.markText)
                 Text(Branding.Copy.importWarning).fixedSize(horizontal: false, vertical: true)
             }
             if long, !Graphite.offscreen {

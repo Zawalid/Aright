@@ -22,8 +22,10 @@ struct LayoutPicture: View {
             }
         }
         .padding(named ? 6 : 5)
-        .background(frame.fill(Graphite.desk))
-        .overlay(frame.strokeBorder(Graphite.line, lineWidth: 1.5))
+        .background {
+            if named { Wallpaper().clipShape(frame) } else { frame.fill(Graphite.desk) }
+        }
+        .overlay(frame.strokeBorder(Graphite.rim))
     }
 
     private func app(_ index: Int) -> String? {
@@ -76,10 +78,11 @@ struct LayoutPicture: View {
             .padding(.horizontal, 6)
             .frame(width: size.width, height: size.height)
         }
-        .background(shape.fill(bundleID == nil ? Graphite.hover.opacity(0.4) : Graphite.window))
+        .background(shape.fill(bundleID.flatMap(icons.tint)?.opacity(Graphite.wash) ?? .clear))
+        .background(shape.fill(bundleID == nil ? Graphite.panel.opacity(0.7) : Graphite.window))
         .overlay(
             shape.strokeBorder(
-                on ? Graphite.mark : Graphite.rim,
+                on ? Graphite.markLine : Graphite.rim,
                 style: StrokeStyle(lineWidth: on ? 2 : 1.5, dash: bundleID == nil && !on ? [5, 4] : []))
         )
         .contentShape(shape)

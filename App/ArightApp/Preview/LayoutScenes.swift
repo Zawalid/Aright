@@ -98,7 +98,8 @@ private struct LayoutSamples {
             shipping.id: Shortcut(keyCode: 1, modifiers: [.control, .option]),
             writing.id: Shortcut(keyCode: 13, modifiers: [.control, .option]),
         ]
-        var screen = LayoutsScreen(layouts: [shipping, writing, calls, review], current: shipping, shortcuts: keys)
+        var screen = LayoutsScreen(
+            layouts: [shipping, writing, calls, review], open: shipping.id, current: shipping, shortcuts: keys)
         screen.apps = [
             (Self.claude, "Claude"), (Self.chrome, "Chrome"), (Self.finder, "Finder"), (Self.terminal, "Terminal"),
             (Self.notes, "Notes"), (Self.chat, "WhatsApp"),

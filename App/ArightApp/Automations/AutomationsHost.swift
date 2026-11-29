@@ -24,6 +24,9 @@ struct AutomationsHost: View {
         actions.delete = model.delete
         actions.undoDelete = model.undoDelete
         actions.dismiss = model.dismiss
+        actions.chooseApp = { chosen in
+            if case .app(let bundleID) = FileChooser.item(.app) { chosen(bundleID) }
+        }
         actions.tryIt = tryIt
         actions.openSteps = { id in
             ui.adding = id

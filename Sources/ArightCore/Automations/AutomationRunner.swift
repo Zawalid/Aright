@@ -26,8 +26,13 @@ public struct RunReport: Equatable, Sendable {
     public let stopped: Bool
     /// What the last step that moved windows did.
     public let outcome: Outcome?
+    /// Whether this is the undoing after a trigger was over.
+    public let ending: Bool
 
-    public init(automation: UUID, skipped: [AutomationStep], stopped: Bool, outcome: Outcome?) {
+    public init(
+        automation: UUID, skipped: [AutomationStep], stopped: Bool, outcome: Outcome?, ending: Bool = false
+    ) {
+        self.ending = ending
         self.automation = automation
         self.skipped = skipped
         self.stopped = stopped
@@ -56,7 +61,7 @@ public actor AutomationRunner {
     /// Those whose trigger ended before they finished.
     private var cancelled: Set<UUID> = []
     /// Those that ran and have an ending still to come.
-    private var active: Set<UUID> = []
+    private var active: [UUID: Bool] = [:]
     private var sounded: [UUID: Sounded] = [:]
 
     public init(
@@ -80,11 +85,16 @@ public actor AutomationRunner {
             await engine.stop(id)
         }
         let starts = firing.starts.filter { !coming.contains($0) }
-        let ends = firing.ends.filter { coming.contains($0) || active.contains($0) }
+        let ends = firing.ends.filter { coming.contains($0) || active[$0] != nil }
         // With nothing to do there is no turn to wait for.
         guard !starts.isEmpty || !ends.isEmpty else { return [] }
         coming.formUnion(starts)
         return await inTurn { await self.work(ends: ends, starts: starts) }
+    }
+
+    /// Ends one whose trigger will not be heard of any more, because it was deleted or given another.
+    public func forget(_ id: UUID) async -> RunReport? {
+        await handle(Firing(starts: [], ends: [id])).first
     }
 
     /// Runs one now, whether or not it is switched on.
@@ -151,7 +161,7 @@ public actor AutomationRunner {
         let requests = await engine.requests
         // What a screen starts goes to that screen.
         let screen = await connected(automation.trigger)
-        if ends { active.insert(id) }
+        if ends { active[id] = automation.putsBack }
         for step in automation.steps {
             if cancelled.contains(id) { return (report(true), false) }
             if await engine.requests != requests { return (report(true), true) }
@@ -222,17 +232,25 @@ public actor AutomationRunner {
         return true
     }
 
-    /// Nil when there was nothing to end.
+    /// Nil when there was nothing to undo.
     private func end(_ id: UUID) async -> RunReport? {
-        guard active.remove(id) != nil else { return nil }
+        guard let putBackThen = active[id] else { return nil }
+        // Left to be ended later: nothing can be undone now.
+        guard system.isTrusted else {
+            return RunReport(automation: id, skipped: [], stopped: false, outcome: .needsPermission, ending: true)
+        }
+        active[id] = nil
         let heard = sounded.removeValue(forKey: id)
-        // The switch may have changed since it ran; what it says now is what the person wants.
-        guard library.automations.first(where: { $0.id == id })?.putsBack == true else {
+        // The switch may have changed since it ran; what it says now is what the person wants. One deleted since has
+        // only what it said then.
+        guard library.automations.first(where: { $0.id == id })?.putsBack ?? putBackThen else {
             await engine.discard(id)
             return nil
         }
-        if let heard, sound.current() == heard.chosen { _ = sound.choose(heard.before) }
+        var soundBack = false
+        if let heard, sound.current() == heard.chosen { soundBack = sound.choose(heard.before) }
         let outcome = await engine.end(id)
-        return RunReport(automation: id, skipped: [], stopped: false, outcome: outcome)
+        guard outcome == .restored || soundBack else { return nil }
+        return RunReport(automation: id, skipped: [], stopped: false, outcome: .restored, ending: true)
     }
 }

@@ -313,7 +313,7 @@ struct LayoutEditorView: View {
         guard !text.isEmpty else { return }
         if kind == .command {
             actions.addTyped(.command(text))
-        } else if let address = URL(string: text.contains("://") ? text : "https://" + text) {
+        } else if let address = LinkText.url(from: text) {
             actions.addTyped(.web(address))
         }
         ui.typing = nil

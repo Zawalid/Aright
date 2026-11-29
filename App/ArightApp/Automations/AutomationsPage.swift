@@ -14,6 +14,8 @@ struct AutomationsActions {
     /// Adds a step that needs something chosen from the Mac.
     var chooseToOpen: (Automation.ID, OpenItemKind) -> Void = { _, _ in }
     var dismiss: () -> Void = {}
+    /// Picks any installed app.
+    var chooseApp: (@escaping (String) -> Void) -> Void = { _ in }
     /// Opens the step menu of one, or closes it.
     var openSteps: (Automation.ID?) -> Void = { _ in }
 }

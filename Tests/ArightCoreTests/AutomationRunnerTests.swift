@@ -238,3 +238,42 @@ private func page(_ path: String) -> OpenItem {
     #expect(rig.system.frame(2) == left && rig.sound.current() == "studio")
     #expect(await rig.engine.putBack() == .restored)
 }
+
+@Test func anEndingWithNothingToUndoSaysNothing() async {
+    let one = automation(trigger: .appOpens(chrome), steps: [.open(page("a"))], putsBack: true)
+    let rig = Rig([one])
+    _ = await rig.start(one)
+    #expect(await rig.end(one) == [])
+}
+
+@Test func anEndingIsReportedAsOne() async {
+    let one = automation(trigger: .appOpens(chrome), steps: [.sound(uid: "studio", name: "S")], putsBack: true)
+    let rig = Rig([one])
+    _ = await rig.start(one)
+    let report = await rig.end(one).first
+    #expect(report?.ending == true && report?.outcome == .restored)
+}
+
+@Test func anEndingWithoutPermissionChangesNothingAndStaysToBeEnded() async {
+    let one = automation(
+        trigger: .appOpens(chrome), steps: [.sound(uid: "studio", name: "S")], putsBack: true)
+    let rig = Rig([one])
+    _ = await rig.start(one)
+    rig.system.distrust()
+    #expect(await rig.end(one).first?.outcome == .needsPermission)
+    #expect(rig.sound.current() == "studio")
+    rig.system.trust()
+    #expect(await rig.end(one).first?.outcome == .restored)
+    #expect(rig.sound.current() == "built-in")
+}
+
+@Test func aDeletedAutomationCanStillBeEnded() async {
+    let rig = Rig([])
+    let one = automation(trigger: .appOpens(chrome), steps: [.layout(rig.saved.layout.id)], putsBack: true)
+    _ = rig.library.save(one)
+    _ = await rig.start(one)
+    _ = rig.library.delete(one.id)
+    #expect(await rig.runner.forget(one.id)?.outcome == .restored)
+    #expect(rig.system.frame(2) == start)
+    #expect(await rig.runner.forget(one.id) == nil)
+}

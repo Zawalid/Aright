@@ -172,7 +172,7 @@ enum Branding {
             if report.outcome == .needsPermission { return "\(name) needs the Accessibility permission" }
             // Whoever stopped it knows.
             if report.stopped { return nil }
-            if report.outcome == .restored { return "\(name): put back" }
+            if report.ending { return "\(name): put back" }
             var parts: [String] = []
             if !report.skipped.isEmpty {
                 parts.append(report.skipped.count == 1 ? "1 step skipped" : "\(report.skipped.count) steps skipped")

@@ -55,7 +55,8 @@ final class AppController {
         changed: { [weak self] in
             guard let self else { return }
             watch.start(times: automations.times)
-        })
+        },
+        ended: { [weak self] in self?.ran($0) })
     private var triggers = Triggers(displays: [])
     private lazy var watch: TriggerWatch = TriggerWatch { [weak self] event in self?.happened(event) }
     private lazy var welcome = WelcomeModel(store: store, system: system)
@@ -200,7 +201,7 @@ final class AppController {
     private func ran(_ report: RunReport) {
         automations.note(report)
         pressLog.write(
-            "automation: \(report.outcome == .restored ? "ended" : "ran"), skipped \(report.skipped.count)"
+            "automation: \(report.ending ? "ended" : "ran"), skipped \(report.skipped.count)"
                 + (report.stopped ? ", stopped" : ""))
         let name =
             automationLibrary.automations.first { $0.id == report.automation }?.name

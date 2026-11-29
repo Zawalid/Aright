@@ -129,6 +129,10 @@ struct AutomationChain: View {
             ForEach(state.apps) { app in
                 Button(app.name) { change { $0.trigger = make(app.bundleID) } }
             }
+            Divider()
+            Button(Branding.Copy.anotherApp) {
+                actions.chooseApp { bundleID in change { $0.trigger = make(bundleID) } }
+            }
         }
     }
 
@@ -221,6 +225,12 @@ struct AutomationChain: View {
             GlassMenu {
                 ForEach(state.apps.filter { !kept.contains($0.bundleID) }) { app in
                     Button(app.name) { replace(index, .hideOthers(kept: kept + [app.bundleID])) }
+                }
+                Divider()
+                Button(Branding.Copy.anotherApp) {
+                    actions.chooseApp { bundleID in
+                        replace(index, .hideOthers(kept: kept.filter { $0 != bundleID } + [bundleID]))
+                    }
                 }
             } label: {
                 Image(systemName: "plus")
@@ -337,7 +347,7 @@ struct AutomationChain: View {
         guard !words.isEmpty else { return }
         if kind == .command {
             actions.add(.open(.command(words)), automation.id)
-        } else if let address = URL(string: words.contains(":") ? words : "https://" + words) {
+        } else if let address = LinkText.url(from: words) {
             actions.add(.link(address), automation.id)
         }
         actions.type(nil)

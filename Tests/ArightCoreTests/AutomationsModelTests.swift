@@ -6,14 +6,26 @@ import Testing
 private let chrome = "com.google.Chrome"
 
 private final class Quiet: SoundSwitching, @unchecked Sendable {
-    func outputs() -> [SoundOutput] { [SoundOutput(uid: "u", name: "Speakers")] }
-    func current() -> String? { "u" }
-    func choose(_ uid: String) -> Bool { true }
+    private let lock = NSLock()
+    private var chosen = "u"
+    func outputs() -> [SoundOutput] {
+        [SoundOutput(uid: "u", name: "Speakers"), SoundOutput(uid: "other", name: "Other")]
+    }
+    func current() -> String? { lock.withLock { chosen } }
+    func choose(_ uid: String) -> Bool {
+        lock.withLock { chosen = uid }
+        return true
+    }
 }
 
 @MainActor
 private final class Count {
     var value = 0
+}
+
+@MainActor
+private final class Ended {
+    var reports: [RunReport] = []
 }
 
 @MainActor
@@ -24,6 +36,8 @@ private struct Page {
     let system: FakeWindowSystem
     let launcher: FakeLauncher
     let changes = Count()
+    let ended = Ended()
+    let runner: AutomationRunner
     let model: AutomationsModel
 
     init(_ automations: [Automation] = []) {
@@ -32,13 +46,16 @@ private struct Page {
         system = FakeWindowSystem([raw(1, chrome)], focused: 1)
         launcher = FakeLauncher(system)
         let engine = Engine(system: system, store: suite.store(), launcher: launcher, pause: { _ in })
-        let runner = AutomationRunner(
+        let sound = Quiet()
+        runner = AutomationRunner(
             engine: engine, library: library, layouts: NoLayouts(), shapes: NoShapes(), system: system,
-            launcher: launcher, sound: Quiet())
+            launcher: launcher, sound: sound)
         let changes = self.changes
+        let ended = self.ended
         model = AutomationsModel(
-            library: library, layouts: NoLayouts(), shapes: NoShapes(), system: system, sound: Quiet(),
-            runner: runner, name: { $0.uppercased() }, changed: { changes.value += 1 })
+            library: library, layouts: NoLayouts(), shapes: NoShapes(), system: system, sound: sound,
+            runner: runner, name: { $0.uppercased() }, changed: { changes.value += 1 },
+            ended: { ended.reports.append($0) })
     }
 
     var first: Automation? { model.screen.automations.first }
@@ -49,7 +66,7 @@ private struct Page {
     let page = Page([gone])
     await page.model.appear()
     #expect(page.model.screen.displays == ["Built-in", "Side"])
-    #expect(page.model.screen.outputs.map(\.uid) == ["u"])
+    #expect(page.model.screen.outputs.map(\.uid) == ["u", "other"])
     #expect(page.model.screen.apps.map(\.bundleID) == [chrome, "gone.app", "kept.app"])
 }
 
@@ -126,4 +143,22 @@ private struct Page {
     let on = automation(trigger: .time(time), steps: [.hideOthers(kept: [])])
     let page = Page([on, automation(on: false, trigger: .time(time)), automation()])
     #expect(page.model.times.map(\.0) == [on.id] && page.model.times.map(\.1) == [time])
+}
+
+@MainActor @Test func deletingOrRetriggeringAnActiveAutomationEndsIt() async {
+    for retrigger in [false, true] {
+        let one = automation(
+            trigger: .appOpens(chrome), steps: [.sound(uid: "other", name: "O")], putsBack: true)
+        let page = Page([one])
+        _ = await page.runner.handle(Firing(starts: [one.id], ends: []))
+        if retrigger {
+            var next = one
+            next.trigger = .wake
+            page.model.change(next)
+        } else {
+            page.model.delete(one.id)
+        }
+        await page.model.settled()
+        #expect(page.ended.reports.map(\.automation) == [one.id], "retrigger \(retrigger)")
+    }
 }

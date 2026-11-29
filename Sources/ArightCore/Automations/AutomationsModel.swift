@@ -15,6 +15,9 @@ public final class AutomationsModel {
     private let runner: AutomationRunner
     private let name: (String) -> String?
     private let changed: () -> Void
+    /// Told of what was undone because an automation was deleted or given another trigger.
+    private let ended: (RunReport) -> Void
+    private var ending: Task<Void, Never>?
     /// The apps with a window open.
     private var open: [SeatApp] = []
     private var deletedPlace = 0
@@ -23,8 +26,10 @@ public final class AutomationsModel {
     public init(
         library: AutomationLibrary, layouts: any LayoutProviding, shapes: any ShapeProviding,
         system: any WindowSystem, sound: any SoundSwitching, runner: AutomationRunner,
-        name: @escaping (String) -> String?, changed: @escaping () -> Void = {}
+        name: @escaping (String) -> String?, changed: @escaping () -> Void = {},
+        ended: @escaping (RunReport) -> Void = { _ in }
     ) {
+        self.ended = ended
         self.library = library
         self.layouts = layouts
         self.shapes = shapes
@@ -89,6 +94,7 @@ public final class AutomationsModel {
         if shown.steps != before.steps { screen.skipped[shown.id] = nil }
         screen.message = nil
         screen.deleted = nil
+        if shown.trigger != before.trigger { end(shown.id) }
         changed()
     }
 
@@ -114,6 +120,7 @@ public final class AutomationsModel {
         screen.message = nil
         screen.deleted = gone
         list()
+        end(id)
         changed()
     }
 
@@ -139,6 +146,20 @@ public final class AutomationsModel {
     /// Keeps what a run could not do, to say it beside the step.
     public func note(_ report: RunReport) {
         screen.skipped[report.automation] = report.skipped.isEmpty ? nil : report.skipped
+    }
+
+    /// Waits until everything being undone is done.
+    public func settled() async {
+        await ending?.value
+    }
+
+    private func end(_ id: UUID) {
+        let before = ending
+        let runner = self.runner
+        ending = Task { [ended] in
+            await before?.value
+            if let report = await runner.forget(id) { ended(report) }
+        }
     }
 
     private func fail() {

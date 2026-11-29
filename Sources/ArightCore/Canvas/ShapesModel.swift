@@ -49,6 +49,7 @@ public final class ShapesModel {
     private let autosaves: Bool
     private let changed: @Sendable () async -> Void
     private var telling: Task<Void, Never>?
+    private var deletedPlace = 0
     /// The shape as it was opened, to tell whether anything was done to it.
     private var opened: UserShape?
 
@@ -174,6 +175,7 @@ public final class ShapesModel {
 
     public func delete() async {
         guard let shape = editor?.shape else { return }
+        let place = library.shapes.firstIndex { $0.id == shape.id }
         guard library.delete(shape.id) else {
             message = .library(library.problem ?? .cannotSave)
             return
@@ -186,13 +188,19 @@ public final class ShapesModel {
             isChoosing = true
         }
         deleted = shape
+        deletedPlace = place ?? shapes.count
         await changed()
     }
 
     public func undoDelete() async {
         guard let shape = deleted else { return }
-        deleted = nil
-        add(shape)
+        guard library.insert(shape, at: deletedPlace) else {
+            message = .library(library.problem ?? .cannotSave)
+            return
+        }
+        show(ShapeEditor(shape: shape))
+        shapes = library.shapes
+        await changed()
     }
 
     /// Waits until everyone has been told of the last change.

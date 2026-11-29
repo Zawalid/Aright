@@ -10,7 +10,8 @@ public protocol ShortcutRegistrar: AnyObject {
     func unbind(_ action: ShortcutAction)
     /// Gives every key up for a moment, so that new ones can be typed.
     func suspend()
-    func resume()
+    /// Takes the keys back, and says which ones can no longer be had.
+    func resume() -> [ShortcutAction]
 }
 
 public enum LoginState: Equatable, Sendable {
@@ -148,7 +149,7 @@ public final class SettingsModel {
             refusal = refused
             return
         }
-        keys.resume()
+        taken.formUnion(keys.resume())
         keys.unbind(action)
         guard keys.bind(shortcut, to: action) else {
             if let old, !keys.bind(old, to: action) { taken.insert(action) }
@@ -168,7 +169,8 @@ public final class SettingsModel {
         guard listening != nil else { return }
         listening = nil
         refusal = nil
-        keys.resume()
+        taken.formUnion(keys.resume())
+        read()
     }
 
     public func clear(_ action: ShortcutAction) {

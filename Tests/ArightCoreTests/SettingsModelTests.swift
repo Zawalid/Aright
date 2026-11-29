@@ -22,7 +22,10 @@ private final class Keys: ShortcutRegistrar, @unchecked Sendable {
     }
 
     func suspend() { suspended = true }
-    func resume() { suspended = false }
+    func resume() -> [ShortcutAction] {
+        suspended = false
+        return bound.filter { refused.contains($0.value) }.map(\.key)
+    }
 }
 
 private final class Login: LoginItem, @unchecked Sendable {
@@ -268,4 +271,15 @@ private func settings(_ saved: Saved, _ suite: Suite, _ keys: Keys) -> SettingsM
     saved.removed = [mine.id]
     model.refresh()
     #expect(keys.bound[.layout(mine.id)] == nil && suite.store().shortcuts[.layout(mine.id)] == nil)
+}
+
+@MainActor @Test func aShortcutThatCannotBeTakenAgainIsMarked() {
+    let panel = Panel()
+    _ = panel.model.bindAll()
+    panel.model.record(.draw)
+    // Another app took put back's keys while Aright had given them up.
+    panel.keys.refused = [combo(0, [.control, .option, .shift])]
+    panel.model.cancelRecording()
+    #expect(panel.model.rows.first { $0.action == .putBack }?.isTaken == true)
+    #expect(panel.model.rows.first { $0.action == .arrange }?.isTaken == false)
 }

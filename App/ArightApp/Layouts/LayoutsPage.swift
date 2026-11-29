@@ -239,6 +239,9 @@ struct ImportCard: View {
                 .onTapGesture(perform: actions.cancelImport)
             VStack(alignment: .leading, spacing: 14) {
                 Text(Branding.Copy.importTitle(plan.layouts.count)).font(.system(size: 17, weight: .semibold))
+                if plan.leftOut > 0 {
+                    Text(Branding.Copy.leftOut(plan.leftOut)).foregroundStyle(Graphite.soft)
+                }
                 scrolling(asking)
                 HStack(spacing: 8) {
                     Button(Branding.Copy.cancel, action: actions.cancelImport)

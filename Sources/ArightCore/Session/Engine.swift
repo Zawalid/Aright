@@ -190,6 +190,8 @@ public actor Engine {
                 openedThings = true
                 continue
             }
+            // Said apart from what failed: the person only has to allow it.
+            if layout.waiting.contains(item) { continue }
             var wasRunning = false
             if case .app(let app) = item { wasRunning = await launcher.isRunning(app) }
             guard LayoutRunner.mayRun(item, in: layout), await launcher.open(item) else {
@@ -637,7 +639,9 @@ public actor Engine {
         log(
             "layout: placed \(seated.count) of \(layout.seats.count) seats, not opened \(missing.count), "
                 + "too large \(tooLarge.count), hidden \(hidden.count)")
-        return .laidOut(LayoutReport(map: map, missing: missing, tooLarge: tooLarge, elsewhere: elsewhere))
+        return .laidOut(
+            LayoutReport(
+                map: map, missing: missing, tooLarge: tooLarge, elsewhere: elsewhere, waiting: layout.waiting))
     }
 
     /// The arrangement resized for what windows insist on, leaving out those that cannot be given it.

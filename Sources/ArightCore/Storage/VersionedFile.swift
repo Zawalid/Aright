@@ -60,8 +60,8 @@ struct VersionedFile<Item: Codable & Sendable>: Sendable {
     enum Content {
         case newer
         case unreadable
-        /// The items that read, and whether any did not.
-        case items([Item], partial: Bool)
+        /// The items that read, and how many did not.
+        case items([Item], dropped: Int)
     }
 
     let name: String
@@ -73,7 +73,7 @@ struct VersionedFile<Item: Codable & Sendable>: Sendable {
         if let header = try? decoder.decode(Header.self, from: data), header.version > Self.version { return .newer }
         guard let entries = (try? decoder.decode(Reading.self, from: data))?.entries else { return .unreadable }
         let items = entries.compactMap(\.item).filter(isValid)
-        return .items(items, partial: items.count != entries.count)
+        return .items(items, dropped: entries.count - items.count)
     }
 
     func data(for items: [Item]) throws -> Data {
@@ -95,8 +95,8 @@ struct VersionedFile<Item: Codable & Sendable>: Sendable {
         switch content(of: data) {
         case .newer: return ([], .newerVersion, true)
         case .unreadable: (items, whole) = ([], false)
-        case .items(let read, partial: false): return (read, nil, false)
-        case .items(let read, partial: true): (items, whole) = (read, true)
+        case .items(let read, dropped: 0): return (read, nil, false)
+        case .items(let read, dropped: _): (items, whole) = (read, true)
         }
         let aside = file.appendingPathExtension("unreadable-\(Int(date.timeIntervalSince1970))")
         do {

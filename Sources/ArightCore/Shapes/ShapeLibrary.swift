@@ -29,6 +29,15 @@ public final class ShapeLibrary: ShapeProviding, @unchecked Sendable {
         }
     }
 
+    /// Puts a shape at a place in the list.
+    public func insert(_ shape: UserShape, at index: Int) -> Bool {
+        guard shape.isValid else { return false }
+        return change { shapes in
+            shapes.removeAll { $0.id == shape.id }
+            shapes.insert(shape, at: min(max(index, 0), shapes.count))
+        }
+    }
+
     public func delete(_ id: UUID) -> Bool {
         change { shapes in shapes.removeAll { $0.id == id } }
     }

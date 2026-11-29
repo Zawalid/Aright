@@ -31,8 +31,13 @@ public struct LayoutReport: Equatable, Sendable {
     public let tooLarge: [String]
     /// Apps already running that showed no window here: it is on another desktop, full screen, or there is none.
     public let elsewhere: [String]
+    /// What was not opened because the person has not allowed it yet.
+    public let waiting: [OpenItem]
 
-    public init(map: ShapeMap?, missing: [OpenItem], tooLarge: [String], elsewhere: [String] = []) {
+    public init(
+        map: ShapeMap?, missing: [OpenItem], tooLarge: [String], elsewhere: [String] = [], waiting: [OpenItem] = []
+    ) {
+        self.waiting = waiting
         self.elsewhere = elsewhere
         self.map = map
         self.missing = missing

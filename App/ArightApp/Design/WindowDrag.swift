@@ -1,5 +1,15 @@
 import ArightCore
 import SwiftUI
+import UniformTypeIdentifiers
+
+/// A window's picture being dragged. Its kind is Aright's own, so it drops nowhere else and nothing else drops here.
+private struct DraggedWindow: Codable, Transferable {
+    let window: WindowID
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: UTType(exportedAs: Branding.draggedWindowType))
+    }
+}
 
 /// Drag one window's picture onto another's. Offscreen renders cannot draw drag targets, so they are left out there.
 private struct WindowDrag: ViewModifier {
@@ -12,10 +22,10 @@ private struct WindowDrag: ViewModifier {
             content
         } else {
             content
-                .draggable(String(window.raw))
-                .dropDestination(for: String.self) { items, _ in
-                    guard let raw = items.first.flatMap(UInt32.init) else { return false }
-                    dropped(WindowID(raw: raw))
+                .draggable(DraggedWindow(window: window))
+                .dropDestination(for: DraggedWindow.self) { items, _ in
+                    guard let item = items.first else { return false }
+                    dropped(item.window)
                     return true
                 }
         }

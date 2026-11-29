@@ -10,7 +10,11 @@ public enum ImportRefusal: Error, Equatable, Sendable {
 public struct ImportPlan: Equatable, Sendable {
     public let layouts: [Layout]
 
-    public init(layouts: [Layout]) {
+    /// How many entries of the file could not be read.
+    public let leftOut: Int
+
+    public init(layouts: [Layout], leftOut: Int = 0) {
+        self.leftOut = leftOut
         self.layouts = layouts
     }
 
@@ -120,15 +124,20 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
 
     /// Reads a file without adding anything or running anything.
     public func reading(_ place: URL) -> Result<ImportPlan, ImportRefusal> {
-        guard let size = (try? FileManager.default.attributesOfItem(atPath: place.path))?[.size] as? Int else {
+        // Read with a limit, which holds for what a link leads to as well.
+        guard let handle = try? FileHandle(forReadingFrom: place) else { return .failure(.unreadable) }
+        defer { try? handle.close() }
+        let data: Data
+        do {
+            data = try handle.read(upToCount: Self.largest + 1) ?? Data()
+        } catch {
             return .failure(.unreadable)
         }
-        guard size <= Self.largest else { return .failure(.tooLarge) }
-        guard let data = try? Data(contentsOf: place) else { return .failure(.unreadable) }
+        guard data.count <= Self.largest else { return .failure(.tooLarge) }
         switch format.content(of: data) {
         case .newer: return .failure(.newerVersion)
         case .unreadable: return .failure(.unreadable)
-        case .items(let layouts, partial: _):
+        case .items(let layouts, dropped: let leftOut):
             guard !layouts.isEmpty else { return .failure(.empty) }
             guard layouts.allSatisfy({ $0.items.allSatisfy(ItemCheck.showsAsItIs) }) else { return .failure(.hidden) }
             return .success(
@@ -137,7 +146,7 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
                         var copy = layout
                         copy.approved = []
                         return copy
-                    }))
+                    }, leftOut: leftOut))
         }
     }
 
@@ -146,6 +155,12 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
         change { layouts in
             for var layout in plan.layouts {
                 if layouts.contains(where: { $0.id == layout.id }) { layout.id = UUID() }
+                let used = Set(layouts.map(\.name))
+                if used.contains(layout.name) {
+                    var number = 2
+                    while used.contains("\(layout.name) \(number)") { number += 1 }
+                    layout.name = "\(layout.name) \(number)"
+                }
                 layout.approved = allowing ? Set(layout.items.filter(Layout.needsApproval)) : []
                 layouts.append(layout)
             }

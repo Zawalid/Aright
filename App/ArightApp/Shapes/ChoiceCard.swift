@@ -12,6 +12,9 @@ struct ChoiceCard: View {
 
     static let width: CGFloat = 300
 
+    /// The height of the largest card.
+    static let tallest: CGFloat = 380
+
     /// Close to the card's height, to keep it inside the picture.
     static func height(for rule: SeatRule) -> CGFloat {
         switch rule {

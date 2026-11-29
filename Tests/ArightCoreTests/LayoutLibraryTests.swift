@@ -170,3 +170,33 @@ func aCommandThatCouldHideSomethingIsRefusedWhole(_ line: String) throws {
     #expect(library.reading(folder.other) == .failure(.hidden))
     #expect(!ItemCheck.mayOpen(.command(line)))
 }
+
+@Test func anImportSaysWhatItLeftOut() throws {
+    let folder = Folder()
+    let library = folder.library()
+    #expect(library.save(layout()))
+    #expect(library.export(to: folder.other))
+    let text = try String(contentsOf: folder.other, encoding: .utf8)
+    try folder.write(
+        text.replacingOccurrences(of: #""layouts":["#, with: #""layouts":[{"nonsense":1},"#), to: folder.other)
+    let plan = try library.reading(folder.other).get()
+    #expect(plan.layouts.count == 1 && plan.leftOut == 1)
+}
+
+@Test func anImportedNameAlreadyUsedIsNumbered() throws {
+    let folder = Folder()
+    let library = folder.library()
+    #expect(library.save(layout()))
+    #expect(library.export(to: folder.other))
+    let plan = try library.reading(folder.other).get()
+    #expect(library.accept(plan, allowing: false) && library.accept(plan, allowing: false))
+    #expect(library.layouts.map(\.name) == ["Shipping", "Shipping 2", "Shipping 3"])
+}
+
+@Test func theImportSizeLimitFollowsALink() throws {
+    let folder = Folder()
+    try folder.write(String(repeating: " ", count: 1_100_000), to: folder.other)
+    let link = folder.url.appendingPathComponent("link.json")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.other)
+    #expect(folder.library().reading(link) == .failure(.tooLarge))
+}

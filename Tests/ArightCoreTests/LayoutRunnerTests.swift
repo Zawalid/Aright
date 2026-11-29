@@ -183,7 +183,7 @@ private func two(
     let result = report(
         await desk.engine.apply(two(items: [.command("make"), .command("make run")], approved: ["make run"])))
     #expect(desk.launcher.opened == [.command("make run")])
-    #expect(result?.missing == [.command("make")])
+    #expect(result?.waiting == [.command("make")] && result?.missing == [])
 }
 
 @Test func anItemThatWouldRunSomethingIsNeverOpened() async throws {
@@ -191,7 +191,7 @@ private func two(
     let web = OpenItem.web(try #require(URL(string: "file:///usr/bin/true")))
     let result = report(await desk.engine.apply(two(items: [web, .file("/usr/bin/true")])))
     #expect(desk.launcher.opened.isEmpty)
-    #expect(result?.missing == [web, .file("/usr/bin/true")])
+    #expect(result?.missing == [web] && result?.waiting == [.file("/usr/bin/true")])
 }
 
 @Test func anAppsMostRecentWindowsFillItsSeats() async {
@@ -316,7 +316,7 @@ func aNewerPressStopsALayoutThatIsStillWaiting(_ kind: Int) async {
 @Test func aFileNotYetAllowedIsNotOpened() async {
     let desk = Desk()
     let result = report(await desk.engine.apply(two(items: [.file("/etc/hosts")])))
-    #expect(desk.launcher.opened.isEmpty && result?.missing == [.file("/etc/hosts")])
+    #expect(desk.launcher.opened.isEmpty && result?.waiting == [.file("/etc/hosts")] && result?.missing == [])
 }
 
 @Test func pressingALayoutAgainWhileItWaitsDoesNotOpenItsThingsTwice() async {

@@ -41,10 +41,10 @@ final class ShortcutCenter: ShortcutRegistrar {
         suspended = true
     }
 
-    func resume() {
-        guard suspended else { return }
+    func resume() -> [ShortcutAction] {
+        guard suspended else { return [] }
         suspended = false
-        for (action, shortcut) in bound { _ = register(shortcut, action) }
+        return bound.filter { !register($0.value, $0.key) }.map(\.key)
     }
 
     private func register(_ shortcut: Shortcut, _ action: ShortcutAction) -> Bool {

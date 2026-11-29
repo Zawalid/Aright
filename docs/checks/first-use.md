@@ -141,3 +141,12 @@ layouts, aim or shapes.
 
 All 11 checks passed. Slowest press 352 ms, still above the 300 ms target. It covers arranging and put back only, not
 layouts, aim, shapes or automations.
+
+## Polish, to check by hand (not verified)
+
+- [ ] Dragging one window picture onto another still swaps them; dragging one into another app drops nothing
+- [ ] The resize cursor stays while a line between boxes is dragged
+- [ ] The choices card does not jump as choices change
+- [ ] Command-Z in a shape's name undoes the typing (fixed in the stage 2 rebuild; confirm)
+- [ ] The menu panel, shape map, labels and permission window look as approved and answer clicks
+

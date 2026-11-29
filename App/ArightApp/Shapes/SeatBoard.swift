@@ -297,7 +297,8 @@ struct SeatBoard: View {
         )
         .position(
             x: min(max(box.midX, half + 4), max(size.width - half - 4, half)),
-            y: min(max(box.midY, tall + 4), max(size.height - tall - 4, tall)))
+            // Held by its top edge, so that it grows downward as the choices change instead of jumping.
+            y: min(max(box.midY - ChoiceCard.tallest / 2, 4), max(size.height - ChoiceCard.tallest - 4, 4)) + tall)
     }
 }
 
@@ -309,6 +310,7 @@ private struct DividerHandle: View {
     let size: CGSize
 
     @State private var hovered = false
+    @State private var pointing = false
 
     var body: some View {
         let across = divider.axis == .horizontal
@@ -328,14 +330,22 @@ private struct DividerHandle: View {
             .contentShape(Rectangle())
             .onHover { over in
                 hovered = over
-                if over {
-                    (across ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push()
-                } else {
-                    NSCursor.pop()
-                }
+                point(over || at != nil, across: across)
             }
-            .onDisappear { if hovered { NSCursor.pop() } }
+            // The cursor stays while the line is dragged, wherever the pointer gets to.
+            .onChange(of: at != nil) { _, dragging in point(hovered || dragging, across: across) }
+            .onDisappear { point(false, across: across) }
             .position(center)
+    }
+
+    private func point(_ resizing: Bool, across: Bool) {
+        guard resizing != pointing else { return }
+        pointing = resizing
+        if resizing {
+            (across ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push()
+        } else {
+            NSCursor.pop()
+        }
     }
 }
 

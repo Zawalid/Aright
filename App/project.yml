@@ -36,6 +36,10 @@ targets:
           - CFBundleURLName: com.zawalid.aright
             CFBundleURLSchemes: [aright]
         NSHumanReadableCopyright: Copyright 2026 Walid Zakan
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.zawalid.aright.window
+            UTTypeDescription: A window picture being dragged inside Aright
+            UTTypeConformsTo: [public.data]
     settings:
       base:
         PRODUCT_NAME: Aright

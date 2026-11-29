@@ -5,6 +5,8 @@ import Foundation
 /// Everything that names the app. The URL scheme is also declared in `project.yml`.
 enum Branding {
     static let name = "Aright"
+    /// Also declared in `project.yml`.
+    static let draggedWindowType = "com.zawalid.aright.window"
     static let menuBarSymbol = "rectangle.split.2x1"
 
     enum Copy {
@@ -267,6 +269,11 @@ enum Branding {
             if !report.elsewhere.isEmpty {
                 parts.append("No window here: \(report.elsewhere.map(appName).joined(separator: ", "))")
             }
+            if !report.waiting.isEmpty {
+                let count = report.waiting.count
+                parts.append(
+                    count == 1 ? "1 thing waits for you to allow it" : "\(count) things wait for you to allow them")
+            }
             if !report.tooLarge.isEmpty {
                 parts.append("Did not fit: \(report.tooLarge.map(appName).joined(separator: ", "))")
             }
@@ -322,6 +329,11 @@ enum Branding {
 
         static func savedOn(_ screen: String) -> String {
             "Saved on \(screen). On another screen it is scaled to fit."
+        }
+
+        static func leftOut(_ count: Int) -> String {
+            count == 1
+                ? "1 entry could not be read and is left out." : "\(count) entries could not be read and are left out."
         }
 
         static func importTitle(_ count: Int) -> String {

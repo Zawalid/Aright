@@ -244,3 +244,16 @@ private func placed(_ number: UInt32, _ app: String, _ frame: CGRect) -> RawWind
     studio.model.edit { $0.split(0, sideBySide: false) }
     #expect(studio.model.message == nil)
 }
+
+@MainActor @Test func undoingADeletedShapePutsItBackWhereItWas() async {
+    let shapes = ["a", "b", "c"].map { name in
+        var shape = userShape([.inUse], seats: [unit(0, 0, 1, 1)])
+        shape.name = name
+        return shape
+    }
+    let studio = Studio(shapes)
+    await studio.model.open(shapes[0].id)
+    await studio.model.delete()
+    await studio.model.undoDelete()
+    #expect(studio.library.shapes.map(\.name) == ["a", "b", "c"])
+}

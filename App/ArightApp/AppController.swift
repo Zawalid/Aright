@@ -19,6 +19,11 @@ final class AppController {
     private let shapes: ShapesModel
     private let drawing: ShapesModel
     private var statusItem: StatusItem?
+    private let pressLog = PressLog()
+    private let store: DefaultsStore
+    private lazy var aim = AimController(
+        engine: engine, store: store, hotKeys: hotKeys, report: { [weak self] in self?.report($0) },
+        log: { [pressLog] in pressLog.write($0) })
     private lazy var overlay = DrawOverlay(
         model: drawing, system: system, saved: { [weak self] in self?.shapes.reload() },
         arrange: { [weak self] screen, shape in self?.arrange(screen: screen, shape: shape) })
@@ -30,8 +35,9 @@ final class AppController {
     private var waiting: [Route] = []
 
     init() {
-        let pressLog = PressLog()
         let store = DefaultsStore(defaults: .standard)
+        self.store = store
+        let pressLog = self.pressLog
         let library = ShapeLibrary(
             file: URL.applicationSupportDirectory.appendingPathComponent("Aright/shapes.json"))
         let engine = Engine(system: system, store: store, shapes: library) { pressLog.write($0) }
@@ -54,9 +60,8 @@ final class AppController {
         guard !started else { return }
         started = true
         let controlOption = UInt32(controlKey | optionKey)
-        let arrange = hotKeys.register(id: 1, keyCode: UInt32(kVK_ANSI_A), modifiers: controlOption) { [weak self] in
-            self?.perform(.arrange)
-        }
+        // A tap arranges; holding aims.
+        let arrange = aim.start()
         let putBack = hotKeys.register(
             id: 2, keyCode: UInt32(kVK_ANSI_A), modifiers: controlOption | UInt32(shiftKey)
         ) { [weak self] in
@@ -82,6 +87,7 @@ final class AppController {
             showWindow()
             return
         }
+        aim.interrupt()
         Task {
             let outcome = route == .arrange ? await engine.arrange() : await engine.putBack()
             report(outcome)

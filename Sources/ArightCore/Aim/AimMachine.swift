@@ -24,7 +24,8 @@ public struct AimMachine: Sendable {
         case resting, pressed, aiming
     }
 
-    private let confirmsWithReturn: Bool
+    /// Set before a press: with VoiceOver on, letting go does not apply, Return does.
+    public var confirmsWithReturn: Bool
     private var state = State.resting
 
     /// With VoiceOver on, letting go does not apply: Return does.
@@ -33,6 +34,8 @@ public struct AimMachine: Sendable {
     }
 
     public var isAiming: Bool { state == .aiming }
+    /// Down, and not yet known to be a tap or a hold.
+    public var isPressed: Bool { state == .pressed }
 
     /// Aim could not open.
     public mutating func failed() {

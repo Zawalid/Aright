@@ -73,3 +73,12 @@ private func run(_ events: [AimEvent], voiceOver: Bool = false) -> [[AimAction]]
     #expect(machine.handle(.modifiersUp) == [])
     #expect(machine.handle(.keyDown) == [.startTimer])
 }
+
+@Test func itSaysWhetherTheShortcutIsStillBeingTimed() {
+    var machine = AimMachine(confirmsWithReturn: false)
+    #expect(!machine.isPressed)
+    _ = machine.handle(.keyDown)
+    #expect(machine.isPressed)
+    _ = machine.handle(.held)
+    #expect(!machine.isPressed && machine.isAiming)
+}

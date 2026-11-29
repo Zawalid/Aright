@@ -86,7 +86,14 @@ final class MainWindow: NSObject, NSWindowDelegate {
     private func content() -> NSView {
         var shapesActions = ShapesActions.following(shapes)
         shapesActions.drawOnScreen = drawOnScreen
-        shapesActions.tryIt = { [weak self] id in self?.arrange { await $0.arrange(shape: id) } }
+        let shapes = self.shapes
+        shapesActions.tryIt = { [weak self] id in
+            self?.arrange { model in
+                // The last change must have been taken in before it is tried.
+                await shapes.settled()
+                return await model.arrange(shape: id)
+            }
+        }
         let open = shapesActions.open
         let new = shapesActions.new
         let shell = self.shell

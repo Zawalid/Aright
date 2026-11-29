@@ -8,6 +8,7 @@ struct EditorCanvas: View {
     let appName: (String) -> String
     let actions: ShapesActions
     @Binding var ui: EditorUI
+    var touched: () -> Void = {}
 
     var body: some View {
         GeometryReader { proxy in
@@ -24,7 +25,8 @@ struct EditorCanvas: View {
             DeskMenuBar(height: area.minY - DeskScreen.inset, appName: Branding.Copy.yourScreen)
             if let editor = state.editor {
                 SeatBoard(
-                    editor: editor, apps: state.apps, icons: icons, appName: appName, actions: actions, ui: $ui
+                    editor: editor, apps: state.apps, icons: icons, appName: appName, actions: actions, ui: $ui,
+                    touched: touched
                 )
                 .frame(width: area.width, height: area.height)
                 .offset(x: area.minX, y: area.minY)

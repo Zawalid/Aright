@@ -66,7 +66,8 @@ private func placed(_ number: UInt32, _ app: String, _ frame: CGRect) -> RawWind
     #expect(studio.library.shapes.map(\.name) == ["Main and side", "Main and side 2"])
     #expect(studio.model.editor?.shape == studio.library.shapes.last)
     #expect(!studio.model.isChoosing)
-    #expect(studio.changes.value == 2)
+    // Two changes close together are told once.
+    #expect(studio.changes.value == 1)
 }
 
 @MainActor @Test func everyChangeIsSaved() async {
@@ -206,4 +207,40 @@ private func placed(_ number: UInt32, _ app: String, _ frame: CGRect) -> RawWind
     #expect(studio.library.shapes.isEmpty)
     #expect(await studio.model.save())
     #expect(studio.library.shapes.first?.name == "Shape 1")
+}
+
+@MainActor @Test func typingANameTellsTheRestOnce() async {
+    let studio = Studio([userShape([.inUse], seats: [unit(0, 0, 1, 1)])])
+    await studio.model.appear()
+    for name in ["W", "Wr", "Wri", "Writ", "Write"] { studio.model.rename(name) }
+    await studio.model.settled()
+    #expect(studio.library.shapes.first?.name == "Write")
+    #expect(studio.changes.value == 1)
+}
+
+@MainActor @Test func theNextChangeClosesTheOfferToUndoADelete() async {
+    let studio = Studio([
+        userShape([.inUse, .next], seats: halves), userShape([.inUse], seats: [unit(0, 0, 1, 1)]),
+    ])
+    await studio.model.appear()
+    await studio.model.delete()
+    #expect(studio.model.deleted != nil)
+    studio.model.edit { $0.split(0, sideBySide: true) }
+    #expect(studio.model.deleted == nil)
+}
+
+@MainActor @Test func aFailedSaveStaysOnShowUntilOneWorks() async throws {
+    let studio = Studio([userShape([.inUse], seats: [unit(0, 0, 1, 1)])])
+    await studio.model.appear()
+    // A folder in the file's place makes the write fail.
+    try FileManager.default.removeItem(at: studio.file)
+    try FileManager.default.createDirectory(
+        at: studio.file.appendingPathComponent("in-the-way"), withIntermediateDirectories: true)
+    studio.model.edit { $0.split(0, sideBySide: true) }
+    #expect(studio.model.message == .library(.cannotSave))
+    studio.model.edit { $0.remove(9) }
+    #expect(studio.model.message == .library(.cannotSave))
+    try FileManager.default.removeItem(at: studio.file)
+    studio.model.edit { $0.split(0, sideBySide: false) }
+    #expect(studio.model.message == nil)
 }

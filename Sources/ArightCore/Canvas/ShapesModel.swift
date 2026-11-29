@@ -41,6 +41,8 @@ public final class ShapesModel {
     /// The shape just deleted, which can be brought back.
     public private(set) var deleted: UserShape?
 
+    private static let quiet = Duration.milliseconds(200)
+
     private let library: ShapeLibrary
     private let system: any WindowSystem
     private let preference: @Sendable (String) -> AppPreference
@@ -135,10 +137,11 @@ public final class ShapesModel {
     public func edit(_ change: (inout ShapeEditor) -> EditRefusal?) {
         guard var next = editor else { return }
         refusal = change(&next)
-        message = nil
         let altered = next.shape != editor?.shape
         editor = next
-        if altered { keep() }
+        guard altered else { return }
+        deleted = nil
+        keep()
     }
 
     public func select(_ seat: Int?) {
@@ -218,6 +221,7 @@ public final class ShapesModel {
         change(&shape)
         guard shape != editor?.shape else { return }
         editor?.shape = shape
+        deleted = nil
         keep()
     }
 
@@ -233,11 +237,15 @@ public final class ShapesModel {
             return
         }
         shapes = library.shapes
+        message = nil
+        // Several changes close together, such as letters of a name, are told once.
         let changed = self.changed
         let before = telling
+        before?.cancel()
         telling = Task {
             await before?.value
-            await changed()
+            try? await Task.sleep(for: Self.quiet)
+            if !Task.isCancelled { await changed() }
         }
     }
 

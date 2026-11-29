@@ -27,7 +27,8 @@ struct DrawOverlayView: View {
     @FocusState private var naming: Bool
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        // The bar sits at the top, clear of the tools that open along the bottom of a box.
+        ZStack(alignment: .top) {
             Color.black.opacity(0.62)
             if let editor = state.editor {
                 SeatBoard(
@@ -43,7 +44,7 @@ struct DrawOverlayView: View {
                 }
                 bar.padding(8).modifier(Raised(radius: 14))
             }
-            .padding(.bottom, 28)
+            .padding(.top, 28)
         }
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)

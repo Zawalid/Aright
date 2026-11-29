@@ -11,6 +11,8 @@ struct SeatBoard: View {
     let appName: (String) -> String
     let actions: ShapesActions
     @Binding var ui: EditorUI
+    /// Called when a box or a line is used, so that typing elsewhere ends.
+    var touched: () -> Void = {}
 
     private static let inset: CGFloat = 4
     private static let space = "board"
@@ -25,10 +27,9 @@ struct SeatBoard: View {
                     box(index, frame(seat, in: size))
                 }
                 if let split = ui.split { splitLine(split, in: size) }
-                ForEach(Array(shown.dividers.enumerated()), id: \.offset) { index, divider in
-                    handle(
-                        divider, original: editor.dividers.indices.contains(index) ? editor.dividers[index] : nil,
-                        in: size)
+                // The lines of the saved shape: they stay the same views for as long as one is being dragged.
+                ForEach(Array(editor.dividers.enumerated()), id: \.offset) { _, divider in
+                    handle(divider, in: size)
                 }
                 if let drag = ui.dragged { tag(drag, in: size) }
                 if let menu = ui.menu, shown.shape.rules.indices.contains(menu) { card(menu, in: size) }
@@ -56,10 +57,13 @@ struct SeatBoard: View {
             if hovered, ui.menu != index, ui.dragged == nil { tools(index, size: frame.size) }
         }
         .frame(width: max(frame.width, 1), height: max(frame.height, 1))
-        .onHover { over in
-            if over {
-                ui.hovered = index
-            } else if ui.hovered == index {
+        // Followed as the pointer moves, so a box that changed under a resting pointer is picked up again.
+        .onContinuousHover { phase in
+            switch phase {
+            case .active:
+                if ui.hovered != index { ui.hovered = index }
+            case .ended:
+                guard ui.hovered == index else { return }
                 ui.hovered = nil
                 ui.split = nil
             }
@@ -82,6 +86,7 @@ struct SeatBoard: View {
     }
 
     private func open(_ index: Int) {
+        touched()
         let next = ui.menu == index ? nil : index
         ui.menu = next
         ui.split = nil
@@ -89,12 +94,15 @@ struct SeatBoard: View {
     }
 
     private func split(_ index: Int, _ sideBySide: Bool) {
+        touched()
+        ui.hovered = nil
         ui.menu = nil
         ui.split = nil
         actions.edit { $0.split(index, sideBySide: sideBySide) }
     }
 
     private func remove(_ index: Int) {
+        touched()
         ui.menu = nil
         ui.split = nil
         ui.hovered = nil
@@ -129,9 +137,11 @@ struct SeatBoard: View {
         }
         .disabled(!editor.canSplit(index, sideBySide: sideBySide))
         .onHover { over in
+            let this = EditorUI.Split(seat: index, sideBySide: sideBySide)
             if over, editor.canSplit(index, sideBySide: sideBySide) {
-                ui.split = EditorUI.Split(seat: index, sideBySide: sideBySide)
-            } else {
+                ui.split = this
+            } else if ui.split == this {
+                // Another button may already have claimed the preview.
                 ui.split = nil
             }
         }
@@ -156,35 +166,31 @@ struct SeatBoard: View {
         }
     }
 
-    private func handle(_ divider: ArightCore.Divider, original: ArightCore.Divider?, in size: CGSize) -> some View {
-        DividerHandle(divider: divider, size: size, held: ui.dragged != nil && divider.position == ui.dragged?.share)
+    private func handle(_ divider: ArightCore.Divider, in size: CGSize) -> some View {
+        let held = ui.dragged?.line == divider
+        return DividerHandle(divider: divider, at: held ? ui.dragged?.share : nil, size: size)
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .named(Self.space))
                     .onChanged { drag in
-                        // The line being held is the one the saved shape has, whatever the preview now shows.
-                        guard let held = original else { return }
+                        touched()
                         ui.menu = nil
                         var next = editor
-                        let across = held.axis == .horizontal
+                        let across = divider.axis == .horizontal
                         let to = across ? drag.location.x / size.width : drag.location.y / size.height
                         let snapping = !NSEvent.modifierFlags.contains(.command)
-                        guard next.move(held, to: to, snapping: snapping) == nil else { return }
-                        let share =
-                            snapping
-                            ? ShapeEditor.snapped(
-                                to,
-                                to: editor.dividers.filter { $0.axis == held.axis && $0 != held }.map(\.position))
-                            : to
+                        let others = editor.dividers.filter { $0.axis == divider.axis && $0 != divider }
+                            .map(\.position)
+                        let share = snapping ? ShapeEditor.snapped(to, to: others) : to
+                        guard next.move(divider, to: share, snapping: false) == nil else { return }
                         ui.preview = next
-                        ui.dragged = EditorUI.Drag(at: drag.location, share: share)
+                        ui.dragged = EditorUI.Drag(line: divider, at: drag.location, share: share)
                     }
                     .onEnded { _ in
-                        let result = ui.preview
                         let share = ui.dragged?.share
                         ui.preview = nil
                         ui.dragged = nil
-                        guard result != nil, let held = original, let share else { return }
-                        actions.edit { $0.move(held, to: share, snapping: false) }
+                        guard let share else { return }
+                        actions.edit { $0.move(divider, to: share, snapping: false) }
                     }
             )
             .accessibilityElement()
@@ -233,8 +239,9 @@ struct SeatBoard: View {
 /// A handle in the middle of a line between boxes; the whole line can be dragged.
 private struct DividerHandle: View {
     let divider: ArightCore.Divider
+    /// Where it is while being dragged.
+    let at: CGFloat?
     let size: CGSize
-    let held: Bool
 
     @State private var hovered = false
 
@@ -242,13 +249,14 @@ private struct DividerHandle: View {
         let across = divider.axis == .horizontal
         let length = (divider.span.upperBound - divider.span.lowerBound) * (across ? size.height : size.width)
         let middle = (divider.span.lowerBound + divider.span.upperBound) / 2
+        let position = at ?? divider.position
         let center =
             across
-            ? CGPoint(x: divider.position * size.width, y: middle * size.height)
-            : CGPoint(x: middle * size.width, y: divider.position * size.height)
+            ? CGPoint(x: position * size.width, y: middle * size.height)
+            : CGPoint(x: middle * size.width, y: position * size.height)
         let long = min(44, length * 0.7)
         Capsule()
-            .fill(hovered || held ? Graphite.mark : Color.white.opacity(0.55))
+            .fill(hovered || at != nil ? Graphite.mark : Color.white.opacity(0.55))
             .frame(width: across ? 5 : long, height: across ? long : 5)
             // Short of the ends, so that two lines meeting do not cover each other.
             .frame(width: across ? 16 : max(length - 32, 20), height: across ? max(length - 32, 20) : 16)

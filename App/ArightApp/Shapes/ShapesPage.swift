@@ -10,6 +10,8 @@ struct ShapesPage: View {
     @State private var ui: EditorUI
     /// Digits typed into the name are not box numbers.
     @FocusState private var typing: Bool
+    /// The page itself, which takes the keys once a box or a line is used.
+    @FocusState private var editing: Bool
 
     init(
         state: ShapesScreen, icons: any IconProviding, actions: ShapesActions = ShapesActions(),
@@ -34,7 +36,13 @@ struct ShapesPage: View {
         .foregroundStyle(Graphite.text)
         .overlay(alignment: .bottom) { toast }
         .onChange(of: state.editor?.shape.id) { ui = EditorUI() }
+        .onChange(of: state.editor?.shape.partition) {
+            ui.preview = nil
+            ui.dragged = nil
+            ui.split = nil
+        }
         .focusable()
+        .focused($editing)
         .focusEffectDisabled()
         .onKeyPress(characters: CharacterSet(charactersIn: "123456")) { press in
             guard !typing, let number = Int(press.characters), let editor = state.editor,
@@ -47,7 +55,12 @@ struct ShapesPage: View {
         .onExitCommand(perform: closeMenu)
     }
 
+    private func takeKeys() {
+        if !editing { editing = true }
+    }
+
     private func closeMenu() {
+        takeKeys()
         ui.menu = nil
         actions.select(nil)
     }
@@ -107,9 +120,11 @@ struct ShapesPage: View {
 
     private func canvas(_ editor: ShapeEditor) -> some View {
         VStack(spacing: 14) {
-            EditorCanvas(state: state, icons: icons, appName: appName, actions: actions, ui: $ui)
-                .aspectRatio(
-                    state.screen.map { $0.frame.width / max($0.frame.height, 1) } ?? 1.55, contentMode: .fit)
+            EditorCanvas(
+                state: state, icons: icons, appName: appName, actions: actions, ui: $ui, touched: takeKeys
+            )
+            .aspectRatio(
+                state.screen.map { $0.frame.width / max($0.frame.height, 1) } ?? 1.55, contentMode: .fit)
             HStack(spacing: 4) {
                 history("arrow.uturn.backward", Branding.Copy.undo, enabled: editor.canUndo, key: [.command]) {
                     $0.undo()

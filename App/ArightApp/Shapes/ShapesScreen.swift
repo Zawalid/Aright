@@ -58,6 +58,7 @@ struct EditorUI: Equatable {
     }
 
     struct Drag: Equatable {
+        var line: ArightCore.Divider
         var at: CGPoint
         var share: CGFloat
     }

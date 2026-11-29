@@ -3,6 +3,19 @@ import Foundation
 
 /// Makes a layout from the windows of a screen.
 public enum LayoutCapture {
+    /// The windows that can be seen: one mostly behind those in front of it is left out. Takes them front to back.
+    public static func inSight(_ windows: [ManagedWindow]) -> [ManagedWindow] {
+        var kept: [ManagedWindow] = []
+        for window in windows {
+            let covered = kept.reduce(CGFloat(0)) { total, front in
+                let shared = front.frame.intersection(window.frame)
+                return total + (shared.isNull ? 0 : shared.width * shared.height)
+            }
+            if covered <= window.frame.width * window.frame.height / 2 { kept.append(window) }
+        }
+        return kept
+    }
+
     public static func layout(
         name: String, screen: ScreenInfo, windows: [ManagedWindow]
     ) -> Result<Layout, Capture.Failure> {

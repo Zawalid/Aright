@@ -190,3 +190,67 @@ private struct Panel {
     #expect(panel.keys.bound[.shape(panel.shape.id)] == nil)
     #expect(panel.store.shortcuts[.shape(panel.shape.id)] == nil)
 }
+
+private final class Saved: LayoutProviding, @unchecked Sendable {
+    var layouts: [Layout] = []
+    var isComplete = true
+}
+
+@MainActor
+private func settings(_ saved: Saved, _ suite: Suite, _ keys: Keys) -> SettingsModel {
+    SettingsModel(store: suite.store(), shapes: NoShapes(), layouts: saved, keys: keys, login: Login())
+}
+
+@MainActor @Test func aLayoutCanHaveItsOwnKeys() {
+    let (suite, keys, saved) = (Suite(), Keys(), Saved())
+    let mine = layout()
+    saved.layouts = [mine]
+    let model = settings(saved, suite, keys)
+    #expect(model.rows.last == ShortcutLine(action: .layout(mine.id), name: "Shipping", shortcut: nil, isTaken: false))
+    model.record(.layout(mine.id))
+    model.capture(combo(38))
+    #expect(keys.bound[.layout(mine.id)] == combo(38) && model.shortcut(for: .layout(mine.id)) == combo(38))
+}
+
+@MainActor @Test func keysOfADeletedLayoutAreGivenUpAndComeBackWithIt() {
+    let (suite, keys, saved) = (Suite(), Keys(), Saved())
+    let mine = layout()
+    saved.layouts = [mine]
+    let model = settings(saved, suite, keys)
+    model.record(.layout(mine.id))
+    model.capture(combo(38))
+    saved.layouts = []
+    model.refresh()
+    #expect(keys.bound[.layout(mine.id)] == nil && suite.store().shortcuts[.layout(mine.id)] == nil)
+    saved.layouts = [mine]
+    model.refresh()
+    #expect(keys.bound[.layout(mine.id)] == combo(38) && suite.store().shortcuts[.layout(mine.id)] == combo(38))
+}
+
+@MainActor @Test func keysGivenToSomethingElseMeanwhileStayThere() {
+    let (suite, keys, saved) = (Suite(), Keys(), Saved())
+    let (mine, other) = (layout(), layout("Other"))
+    saved.layouts = [mine, other]
+    let model = settings(saved, suite, keys)
+    model.record(.layout(mine.id))
+    model.capture(combo(38))
+    saved.layouts = [other]
+    model.refresh()
+    model.record(.layout(other.id))
+    model.capture(combo(38))
+    saved.layouts = [mine, other]
+    model.refresh()
+    #expect(model.shortcut(for: .layout(mine.id)) == nil && keys.bound[.layout(other.id)] == combo(38))
+}
+
+@MainActor @Test func keysAreKeptWhileTheLayoutsCannotAllBeRead() {
+    let (suite, keys, saved) = (Suite(), Keys(), Saved())
+    let id = UUID()
+    var book = ShortcutBook.standard
+    _ = book.set(combo(38), for: .layout(id))
+    suite.store().shortcuts = book
+    saved.isComplete = false
+    let model = settings(saved, suite, keys)
+    model.refresh()
+    #expect(suite.store().shortcuts[.layout(id)] == combo(38))
+}

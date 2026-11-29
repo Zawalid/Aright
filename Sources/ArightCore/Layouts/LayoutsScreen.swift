@@ -12,6 +12,9 @@ public struct LayoutsScreen: Equatable, Sendable {
     public var shortcuts: [UUID: Shortcut]
     /// Apps that may be put in a seat.
     public var apps: [SeatApp]
+    public var message: LayoutsMessage?
+    /// The layout just deleted, which can be brought back.
+    public var deleted: Layout?
 
     public init(
         layouts: [Layout] = [], open: UUID? = nil, current: Layout? = nil, importing: ImportPlan? = nil,

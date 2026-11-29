@@ -30,7 +30,7 @@ public protocol LoginItem: AnyObject {
 /// One line of the shortcuts list.
 public struct ShortcutLine: Equatable, Sendable {
     public let action: ShortcutAction
-    /// The name of a person's shape; nil for Aright's own actions.
+    /// The name of a person's shape or layout; nil for Aright's own actions.
     public let name: String?
     public let shortcut: Shortcut?
     /// The system refused it, so it does nothing until changed.
@@ -56,6 +56,9 @@ public final class SettingsModel {
 
     private let store: any ChoiceStore
     private let shapes: any ShapeProviding
+    private let layouts: any LayoutProviding
+    /// Keys of shapes and layouts deleted while the app has run, for when one is brought back.
+    private var parked: [ShortcutAction: Shortcut] = [:]
     private let keys: any ShortcutRegistrar
     private let loginItem: any LoginItem
     private let changed: @Sendable () async -> Void
@@ -64,11 +67,13 @@ public final class SettingsModel {
     private var taken: Set<ShortcutAction> = []
 
     public init(
-        store: any ChoiceStore, shapes: any ShapeProviding, keys: any ShortcutRegistrar, login: any LoginItem,
+        store: any ChoiceStore, shapes: any ShapeProviding, layouts: any LayoutProviding = NoLayouts(),
+        keys: any ShortcutRegistrar, login: any LoginItem,
         dockChanged: @escaping (Bool) -> Void = { _ in }, changed: @escaping @Sendable () async -> Void = {}
     ) {
         self.store = store
         self.shapes = shapes
+        self.layouts = layouts
         self.keys = keys
         loginItem = login
         self.dockChanged = dockChanged
@@ -93,18 +98,32 @@ public final class SettingsModel {
         return refused
     }
 
-    /// Reads everything again, dropping the shortcuts of shapes that are gone.
+    /// Reads everything again, dropping the shortcuts of shapes and layouts that are gone, and giving them back to
+    /// those that returned.
     public func refresh() {
         var book = store.shortcuts
-        let known = Set(shapes.shapes.map(\.id))
-        let keeps = { (action: ShortcutAction) in
-            if case .shape(let id) = action { return known.contains(id) }
-            return true
+        for action in book.actions where !exists(action) {
+            parked[action] = book[action]
+            keys.unbind(action)
         }
-        for action in book.actions where !keeps(action) { keys.unbind(action) }
-        book.forget(missing: keeps)
+        book.forget(missing: exists)
+        for (action, shortcut) in parked where exists(action) {
+            parked[action] = nil
+            guard book.set(shortcut, for: action) == nil else { continue }
+            // While a shortcut is being typed the keys are given up; they are all taken again after.
+            if keys.bind(shortcut, to: action) { taken.remove(action) } else { taken.insert(action) }
+        }
         if book != store.shortcuts { store.shortcuts = book }
         read()
+    }
+
+    /// Whether what the action belongs to is still there, or cannot be known.
+    private func exists(_ action: ShortcutAction) -> Bool {
+        switch action {
+        case .arrange, .putBack, .draw: true
+        case .shape(let id): shapes.shapes.contains { $0.id == id }
+        case .layout(let id): !layouts.isComplete || layouts.layouts.contains { $0.id == id }
+        }
     }
 
     public func record(_ action: ShortcutAction) {
@@ -116,7 +135,8 @@ public final class SettingsModel {
     /// The keys typed while listening.
     public func capture(_ shortcut: Shortcut) {
         guard let action = listening else { return }
-        if case .shape(let id) = action, !shapes.shapes.contains(where: { $0.id == id }) {
+        // Deleted while it waited for keys.
+        if !exists(action) {
             cancelRecording()
             refresh()
             return
@@ -214,12 +234,11 @@ public final class SettingsModel {
         let fixed = [ShortcutAction.arrange, .putBack, .draw].map {
             ShortcutLine(action: $0, name: nil, shortcut: book[$0], isTaken: taken.contains($0))
         }
+        let line = { (action: ShortcutAction, name: String) in
+            ShortcutLine(action: action, name: name, shortcut: book[action], isTaken: self.taken.contains(action))
+        }
         rows =
-            fixed
-            + shapes.shapes.map {
-                ShortcutLine(
-                    action: .shape($0.id), name: $0.name, shortcut: book[.shape($0.id)],
-                    isTaken: taken.contains(.shape($0.id)))
-            }
+            fixed + shapes.shapes.map { line(.shape($0.id), $0.name) }
+            + layouts.layouts.map { line(.layout($0.id), $0.name) }
     }
 }

@@ -16,8 +16,20 @@ public struct ImportPlan: Equatable, Sendable {
     public var commands: [String] { layouts.flatMap(\.commands) }
 }
 
+/// The saved layouts, for those that only look.
+public protocol LayoutProviding: Sendable {
+    var layouts: [Layout] { get }
+    var isComplete: Bool { get }
+}
+
+public struct NoLayouts: LayoutProviding {
+    public init() {}
+    public var layouts: [Layout] { [] }
+    public var isComplete: Bool { true }
+}
+
 /// The person's layouts, kept in one file, with import and export.
-public final class LayoutLibrary: @unchecked Sendable {
+public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
     /// A file of layouts larger than this is not one.
     private static let largest = 1_000_000
 
@@ -45,6 +57,23 @@ public final class LayoutLibrary: @unchecked Sendable {
             } else {
                 layouts.append(layout)
             }
+        }
+    }
+
+    /// False when some saved layouts could not be read, so that one not listed may still exist.
+    public var isComplete: Bool {
+        lock.withLock {
+            if case .unreadable = found { return false }
+            return !locked
+        }
+    }
+
+    /// Puts a layout back at its place in the list.
+    public func insert(_ layout: Layout, at index: Int) -> Bool {
+        guard layout.isValid else { return false }
+        return change { layouts in
+            layouts.removeAll { $0.id == layout.id }
+            layouts.insert(layout, at: min(max(index, 0), layouts.count))
         }
     }
 

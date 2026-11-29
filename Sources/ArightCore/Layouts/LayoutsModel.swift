@@ -1,0 +1,271 @@
+import CoreGraphics
+import Foundation
+import Observation
+
+/// What the Layouts page has to tell the person.
+public enum LayoutsMessage: Equatable, Sendable {
+    case cannotSave(Capture.Failure)
+    case noWindows
+    case library(LibraryProblem)
+    case cannotImport(ImportRefusal)
+    /// Opening it would run something.
+    case refusedItem
+    case cannotExport
+}
+
+/// The state behind the Layouts page. Every change is saved as it is made.
+@MainActor
+@Observable
+public final class LayoutsModel {
+    public private(set) var screen = LayoutsScreen()
+
+    private let library: LayoutLibrary
+    private let system: any WindowSystem
+    private let preference: @Sendable (String) -> AppPreference
+    private let name: (String) -> String?
+    private let changed: () -> Void
+    /// The apps with a window open, front to back.
+    private var open: [SeatApp] = []
+    private var deletedPlace = 0
+
+    public init(
+        library: LayoutLibrary, system: any WindowSystem,
+        preference: @escaping @Sendable (String) -> AppPreference, name: @escaping (String) -> String?,
+        changed: @escaping () -> Void = {}
+    ) {
+        self.library = library
+        self.system = system
+        self.preference = preference
+        self.name = name
+        self.changed = changed
+        list()
+    }
+
+    /// The page is shown, or looked at again.
+    public func appear() async {
+        if let (info, windows) = await look(screen: nil) {
+            screen.current = try? LayoutCapture.layout(name: "", screen: info, windows: windows).get()
+        } else {
+            screen.current = nil
+        }
+        if screen.message == nil { screen.message = library.problem.map { .library($0) } }
+        list()
+    }
+
+    /// Keeps the windows of a screen, as they are, as a new layout.
+    @discardableResult
+    public func saveScreen(name: String, screen wanted: ScreenID? = nil) async -> Bool {
+        guard let (info, windows) = await look(screen: wanted), !windows.isEmpty else {
+            screen.message = .noWindows
+            return false
+        }
+        switch LayoutCapture.layout(name: unused(name), screen: info, windows: windows) {
+        case .failure(let failure):
+            screen.message = .cannotSave(failure)
+            return false
+        case .success(let layout):
+            return add(layout)
+        }
+    }
+
+    /// Keeps an arrangement that is only being shown, such as what the next press would do.
+    @discardableResult
+    public func keep(_ entry: MapEntry, screen wanted: ScreenID, name: String) async -> Bool {
+        guard system.isTrusted else { return false }
+        let snapshot = await system.snapshot()
+        let apps = entry.windows.map { id in snapshot.windows.first { $0.window.id == id }?.window.bundleID }
+        let drawn = Partition(seats: entry.seats) ?? (try? Capture.partition(entry.seats).get())
+        guard let partition = drawn, let info = snapshot.screens.first(where: { $0.id == wanted }) else {
+            screen.message = .cannotSave(.notStraightCuts)
+            return false
+        }
+        let seats = partition.seats.indices.map { apps.indices.contains($0) ? apps[$0] : nil }
+        return add(
+            Layout(id: UUID(), name: unused(name), partition: partition, seats: seats, screenName: info.name))
+    }
+
+    public func edit(_ id: UUID?) {
+        screen.open = id
+        screen.message = nil
+        screen.deleted = nil
+        list()
+    }
+
+    public func rename(_ name: String) {
+        update { $0.name = name }
+    }
+
+    public func setApp(_ bundleID: String?, seat: Int) {
+        update { layout in
+            guard layout.seats.indices.contains(seat) else { return }
+            layout.seats[seat] = bundleID
+        }
+    }
+
+    public func add(_ item: OpenItem) {
+        guard ItemCheck.mayOpen(item) else {
+            screen.message = .refusedItem
+            return
+        }
+        update { layout in
+            // A command typed here is the person's own.
+            if case .command(let line) = item { layout.approvedCommands.insert(line) }
+            if !layout.items.contains(item) { layout.items.append(item) }
+        }
+    }
+
+    public func remove(at index: Int) {
+        update { layout in
+            guard layout.items.indices.contains(index) else { return }
+            layout.items.remove(at: index)
+        }
+    }
+
+    /// Agrees to a command that came from a file.
+    public func allow(_ line: String) {
+        update { layout in
+            if layout.commands.contains(line) { layout.approvedCommands.insert(line) }
+        }
+    }
+
+    public func setHidesOthers(_ hides: Bool) {
+        update { $0.hidesOthers = hides }
+    }
+
+    public func keep(app: String, visible: Bool) {
+        update { layout in
+            layout.kept.removeAll { $0 == app }
+            if visible { layout.kept.append(app) }
+        }
+    }
+
+    public func delete() {
+        guard let layout = screen.editing, let place = library.layouts.firstIndex(where: { $0.id == layout.id })
+        else { return }
+        let saved = library.layouts[place]
+        guard library.delete(layout.id) else { return fail() }
+        screen.open = nil
+        screen.layouts = library.layouts
+        screen.message = nil
+        screen.deleted = saved
+        deletedPlace = place
+        changed()
+    }
+
+    public func undoDelete() {
+        guard let layout = screen.deleted else { return }
+        guard library.insert(layout, at: deletedPlace) else { return fail() }
+        screen.deleted = nil
+        list()
+        changed()
+    }
+
+    /// Reads a file to be imported. Nothing is added until `accept`.
+    public func read(_ place: URL) {
+        screen.deleted = nil
+        switch library.reading(place) {
+        case .success(let plan):
+            screen.importing = plan
+            screen.message = nil
+        case .failure(let refusal):
+            screen.importing = nil
+            screen.message = .cannotImport(refusal)
+        }
+    }
+
+    public func cancelImport() {
+        screen.importing = nil
+    }
+
+    public func accept(runningCommands: Bool) {
+        guard let plan = screen.importing else { return }
+        screen.importing = nil
+        guard library.accept(plan, runningCommands: runningCommands) else { return fail() }
+        list()
+        changed()
+    }
+
+    public func export(to place: URL) {
+        screen.message = library.export(to: place) ? nil : .cannotExport
+    }
+
+    private func add(_ layout: Layout) -> Bool {
+        guard library.save(layout) else {
+            fail()
+            return false
+        }
+        screen.open = layout.id
+        screen.message = nil
+        screen.deleted = nil
+        list()
+        changed()
+        return true
+    }
+
+    /// Changes the open layout and saves it.
+    private func update(_ change: (inout Layout) -> Void) {
+        guard var layout = screen.editing,
+            let index = screen.layouts.firstIndex(where: { $0.id == layout.id })
+        else { return }
+        let before = layout
+        change(&layout)
+        guard layout != before else { return }
+        var saved = layout
+        // A name being retyped is empty for a moment; the old one stays on disk meanwhile.
+        if saved.name.trimmingCharacters(in: .whitespaces).isEmpty {
+            saved.name = library.layouts.first { $0.id == saved.id }?.name ?? before.name
+        }
+        guard library.save(saved) else { return fail() }
+        screen.layouts[index] = layout
+        screen.message = nil
+        screen.deleted = nil
+        names()
+        changed()
+    }
+
+    private func fail() {
+        screen.message = .library(library.problem ?? .cannotSave)
+    }
+
+    /// Reads the saved layouts again.
+    private func list() {
+        screen.layouts = library.layouts
+        names()
+    }
+
+    /// The apps that can be chosen, with those the layouts already name.
+    private func names() {
+        var seen = Set(open.map(\.bundleID))
+        let others = screen.layouts.flatMap { layout in
+            layout.seats.compactMap { $0 } + layout.kept
+                + layout.items.compactMap { if case .app(let app) = $0 { app } else { nil } }
+        }
+        screen.apps =
+            open
+            + others.filter { seen.insert($0).inserted }.map { SeatApp(bundleID: $0, name: name($0) ?? $0) }
+    }
+
+    /// The screen being worked on and the windows in sight on it, front to back.
+    private func look(screen wanted: ScreenID?) async -> (ScreenInfo, [ManagedWindow])? {
+        guard system.isTrusted else { return nil }
+        let snapshot = await system.snapshot()
+        let usable = LayoutRunner.usable(snapshot)
+        var seen: Set<String> = []
+        open = usable.map(\.window).filter { seen.insert($0.bundleID).inserted }
+            .map { SeatApp(bundleID: $0.bundleID, name: $0.appName) }
+        let preference = self.preference
+        let leading = CandidateSelector.select(snapshot, preference: preference, screenOverride: wanted)
+        let id = wanted ?? leading?.screen.id ?? snapshot.pointerScreen
+        guard let info = snapshot.screens.first(where: { $0.id == id }) ?? snapshot.screens.first else { return nil }
+        let windows = usable.filter { $0.screen == info.id && preference($0.window.bundleID) != .ignore }
+        return (info, LayoutCapture.inSight(windows.map(\.window)))
+    }
+
+    private func unused(_ name: String) -> String {
+        let used = Set(library.layouts.map(\.name))
+        guard used.contains(name) else { return name }
+        var number = 2
+        while used.contains("\(name) \(number)") { number += 1 }
+        return "\(name) \(number)"
+    }
+}

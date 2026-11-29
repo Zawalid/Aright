@@ -256,3 +256,10 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
     _ = await desk.engine.arrange()
     #expect(await desk.engine.lastTiming.map(\.part) == [.read, .move, .check, .correct, .raise])
 }
+
+@Test func aCorrectingMoveDoesNotGlide() async {
+    let desk = Desk()
+    desk.system.setMinimum(CGSize(width: 600, height: 100), 3)
+    _ = await desk.engine.arrange()
+    #expect(desk.system.glides == [true, false])
+}

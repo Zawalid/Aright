@@ -605,7 +605,7 @@ public actor Engine {
             for window in targets.keys where second[window] == nil { second[window] = before[window] }
             for window in second.keys where targets[window] == nil { actual[window] = before[window] }
             second = second.filter { actual[$0.key] != nil }
-            let moved = await move(second, from: actual, order: order)
+            let moved = await move(second, from: actual, order: order, glides: false)
             for window in second.keys { actual[window] = moved[window] }
             targets = second
         }
@@ -743,7 +743,7 @@ public actor Engine {
             // A shape moved on to may seat windows the first move left alone; they are still where they were.
             for window in second.keys where targets[window] == nil { actual[window] = before[window] }
             second = second.filter { actual[$0.key] != nil }
-            let moved = await move(second, from: actual, order: order)
+            let moved = await move(second, from: actual, order: order, glides: false)
             for window in second.keys { actual[window] = moved[window] }
             arrangement = replanned
             targets = second
@@ -799,12 +799,13 @@ public actor Engine {
 
     /// Records the move for put back, applies it, and notes where windows really ended.
     private func move(
-        _ targets: [WindowID: CGRect], from: [WindowID: CGRect], order: [WindowID]
+        _ targets: [WindowID: CGRect], from: [WindowID: CGRect], order: [WindowID], glides: Bool = true
     ) async -> [WindowID: CGRect] {
         let moves = targets.compactMap { window, to in from[window].map { Move(window: window, from: $0, to: to) } }
         history.record(moves, order: order)
         if let recording { records[recording, default: History()].record(moves, order: order) }
-        let actual = await system.apply(targets, animated: store.animates)
+        // A correction follows a move just seen; a second glide would only make the press slower.
+        let actual = await system.apply(targets, animated: glides && store.animates)
         // A window that did not answer keeps its earlier place on record; put back skips it if it is gone.
         settle(actual)
         return actual

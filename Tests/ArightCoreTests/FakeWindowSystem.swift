@@ -13,6 +13,7 @@ final class FakeWindowSystem: WindowSystem, @unchecked Sendable {
     private var vanishing: Set<WindowID> = []
     private var delay: Duration?
     private var applied: [[WindowID: CGRect]] = []
+    private var glided: [Bool] = []
     private var screens = [mainScreen, sideScreen]
     private var previous: WindowID?
     private var ignoring: Set<WindowID> = []
@@ -26,6 +27,8 @@ final class FakeWindowSystem: WindowSystem, @unchecked Sendable {
 
     var isTrusted: Bool { lock.withLock { trusted } }
     var applyCalls: [[WindowID: CGRect]] { lock.withLock { applied } }
+    /// Whether each move asked to glide.
+    var glides: [Bool] { lock.withLock { glided } }
     var order: [WindowID] { lock.withLock { windows.map(\.window.id) } }
     var focus: WindowID? { lock.withLock { focusedID } }
 
@@ -78,6 +81,7 @@ final class FakeWindowSystem: WindowSystem, @unchecked Sendable {
         if let delay = lock.withLock({ delay }) { try? await Task.sleep(for: delay) }
         return lock.withLock {
             applied.append(frames)
+            glided.append(animated)
             var actual: [WindowID: CGRect] = [:]
             for (window, asked) in frames {
                 if vanishing.contains(window) {

@@ -33,3 +33,14 @@ in front and focused, and A2 stays behind.
 - Whether raising keeps focus on a dialog when no focus window is given.
 - Several screens and Stage Manager.
 - Flicker: waiting for the owner's observation.
+
+## A whole press, 2026-11-29 (self test, usable 1728 x 1084)
+
+| Press | Total | Reading | First move | Waiting | Correcting move | Raising |
+|---|---|---|---|---|---|---|
+| With a window refusing its size | 355 ms | 11 | 108 (glide) | 86 | 112 (glide) | 8 |
+| Plain, pressed again | 134 ms | 3 | 109 (glide) | | | 5 |
+
+A plain press is well inside 300 ms. Only a press that meets a refusing window went over, and half of its extra time was
+a second glide. The correcting move now places windows at once. The wait stays: without it a size still being applied is
+believed. Not measured since the change.

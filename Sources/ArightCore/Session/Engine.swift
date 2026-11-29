@@ -19,6 +19,21 @@ public actor Engine {
     private var history = History()
     private var pending: PendingEdit?
     private var tail: Task<Void, Never>?
+    private var aiming: Aiming?
+
+    /// An aim in progress: what the desktop was, what is picked, and whether anything was changed.
+    private struct Aiming {
+        let snapshot: SystemSnapshot
+        var decision: Decision
+        var changed = false
+    }
+
+    /// What was aimed at, to be found again when it is applied.
+    private struct Target {
+        let screen: ScreenID
+        let leader: WindowID
+        let step: CycleStep
+    }
 
     public init(
         system: any WindowSystem, store: any ChoiceStore, shapes: any ShapeProviding = NoShapes(),
@@ -37,6 +52,30 @@ public actor Engine {
     /// Arranges with one of the person's shapes, starting a new cycle at it. Nothing moves when it cannot be shown.
     public func arrange(screen: ScreenID? = nil, shape: UUID) async -> Outcome {
         await inTurn { await self.performArrange(screen: screen, forcing: shape) }
+    }
+
+    /// Starts aiming at what a press would do now. Nothing moves until it is applied.
+    public func beginAim() async -> Result<AimView, AimRefusal> {
+        await inTurn { await self.performBeginAim() }
+    }
+
+    /// The next or an earlier shape, through every group. Nil when not aiming.
+    public func stepAim(_ by: Int) async -> AimView? {
+        await inTurn { await self.performStep(by) }
+    }
+
+    /// Gives the window with that number the big seat.
+    public func leadAim(_ number: Int) async -> AimView? {
+        await inTurn { await self.performLead(number) }
+    }
+
+    /// Moves the windows as aimed. Nil when not aiming.
+    public func applyAim() async -> Outcome? {
+        await inTurn { await self.performApplyAim() }
+    }
+
+    public func cancelAim() async {
+        await inTurn { await self.endAim() }
     }
 
     public func putBack() async -> Outcome {
@@ -63,7 +102,12 @@ public actor Engine {
         await inTurn { await self.keep(edit) }
     }
 
+    private func endAim() {
+        aiming = nil
+    }
+
     private func clearCycle() {
+        aiming = nil
         cycle = nil
         pending = nil
     }
@@ -99,13 +143,21 @@ public actor Engine {
         var own: [UserShape]
     }
 
-    private func decide(_ snapshot: SystemSnapshot, screen: ScreenID?, forcing: UUID? = nil) -> Decision? {
+    private func decide(
+        _ snapshot: SystemSnapshot, screen: ScreenID?, forcing: UUID? = nil, leader chosen: WindowID? = nil
+    ) -> Decision? {
         let store = self.store
         guard
-            let candidates = CandidateSelector.select(
-                snapshot, preference: { store.preference(for: $0) }, screenOverride: screen),
-            let leader = candidates.ordered.first?.id
+            var candidates = CandidateSelector.select(
+                snapshot, preference: { store.preference(for: $0) }, screenOverride: screen)
         else { return nil }
+        // A window picked while aiming leads in place of the one in use.
+        if let chosen, let index = candidates.ordered.firstIndex(where: { $0.id == chosen }) {
+            var ordered = candidates.ordered
+            ordered.insert(ordered.remove(at: index), at: 0)
+            candidates = Candidates(screen: candidates.screen, ordered: ordered)
+        }
+        guard let leader = candidates.ordered.first?.id else { return nil }
         let ids = candidates.ordered.map(\.id)
         let area = candidates.screen.usable
         let orientation = Orientation(area: area)
@@ -260,9 +312,88 @@ public actor Engine {
         return result
     }
 
+    // MARK: Aiming
+
+    private func performBeginAim() async -> Result<AimView, AimRefusal> {
+        aiming = nil
+        guard system.isTrusted else { return .failure(.needsPermission) }
+        let snapshot = await system.snapshot()
+        guard let decision = decide(snapshot, screen: nil) else { return .failure(.nothingToArrange) }
+        aiming = Aiming(snapshot: snapshot, decision: decision)
+        return .success(view(decision))
+    }
+
+    private func performStep(_ by: Int) -> AimView? {
+        guard var aim = aiming else { return nil }
+        let distinct = aim.decision.distinct
+        if let place = distinct.firstIndex(of: aim.decision.cycle.index), !distinct.isEmpty {
+            let next = ((place + by) % distinct.count + distinct.count) % distinct.count
+            aim.decision = show(distinct[next], in: aim.decision)
+            aim.changed = true
+            aiming = aim
+        }
+        return view(aim.decision)
+    }
+
+    private func performLead(_ number: Int) -> AimView? {
+        guard var aim = aiming else { return nil }
+        let placements = aim.decision.arrangement.placements
+        guard placements.indices.contains(number - 1) else { return view(aim.decision) }
+        let window = placements[number - 1].window
+        let step = aim.decision.cycle.steps[aim.decision.cycle.index]
+        guard
+            var decision = decide(
+                aim.snapshot, screen: aim.decision.candidates.screen.id, leader: window)
+        else { return view(aim.decision) }
+        // The same shape as before, with the new window leading it.
+        if let same = decision.distinct.first(where: { decision.cycle.steps[$0].shape == step.shape }) {
+            decision = show(same, in: decision)
+        }
+        aim.decision = decision
+        aim.changed = true
+        aiming = aim
+        return view(decision)
+    }
+
+    private func performApplyAim() async -> Outcome? {
+        guard let aim = aiming else { return nil }
+        aiming = nil
+        // Nothing changed: letting go does what a tap would have done.
+        guard aim.changed, let leader = aim.decision.candidates.ordered.first?.id else {
+            return await performArrange(screen: nil)
+        }
+        let step = aim.decision.cycle.steps[aim.decision.cycle.index]
+        return await performArrange(
+            screen: nil, aimed: Target(screen: aim.decision.candidates.screen.id, leader: leader, step: step))
+    }
+
+    /// The decision with another of its steps picked.
+    private func show(_ index: Int, in decision: Decision) -> Decision {
+        var next = decision
+        next.cycle.index = index
+        if let arrangement = plan(next.cycle.steps[index], next.candidates, next.cycle, next.own) {
+            next.arrangement = arrangement
+            next.edit = nil
+            next.reason = "aimed"
+        }
+        return next
+    }
+
+    private func view(_ decision: Decision) -> AimView {
+        let windows = Dictionary(uniqueKeysWithValues: decision.candidates.ordered.map { ($0.id, $0) })
+        let ghosts = decision.arrangement.placements.enumerated().compactMap { index, placement in
+            windows[placement.window].map {
+                AimGhost(window: $0, frame: placement.frame, number: index + 1, isLead: index == 0)
+            }
+        }
+        return AimView(
+            screen: decision.candidates.screen, ghosts: ghosts, map: map(decision, showing: decision.arrangement))
+    }
+
     // MARK: Doing
 
-    private func performArrange(screen: ScreenID?, forcing: UUID? = nil) async -> Outcome {
+    private func performArrange(screen: ScreenID?, forcing: UUID? = nil, aimed: Target? = nil) async -> Outcome {
+        aiming = nil
         guard system.isTrusted else { return .needsPermission }
         let snapshot = await system.snapshot()
         // A window already smaller than what was learned shows the learned size was wrong.
@@ -270,7 +401,16 @@ public actor Engine {
             store.relaxMinimum(to: raw.window.frame.size, for: raw.window.bundleID)
         }
         if forcing != nil { clearCycle() }
-        let decided = decide(snapshot, screen: screen, forcing: forcing)
+        // The screen aimed at may have gone since; then the press goes where the windows are.
+        let held = aimed.flatMap { target in snapshot.screens.contains { $0.id == target.screen } ? target : nil }
+        var decided = decide(snapshot, screen: held?.screen ?? screen, forcing: forcing, leader: aimed?.leader)
+        if let aimed, let decision = decided {
+            let same = { (index: Int) in
+                let step = decision.cycle.steps[index]
+                return step.shape == aimed.step.shape && step.groupIndex == aimed.step.groupIndex
+            }
+            if let index = decision.distinct.first(where: same) { decided = show(index, in: decision) }
+        }
         if let forcing, decided.map({ $0.cycle.steps[$0.cycle.index].shape != .user(forcing) }) ?? true {
             log("press: the shape asked for does not fit these windows")
             return .doesNotFit

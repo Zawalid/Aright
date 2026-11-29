@@ -5,7 +5,7 @@ import Carbon.HIToolbox
 /// Turns the arrange shortcut into a tap or an aim: it watches the keys, runs the timer and tells the engine.
 @MainActor
 final class AimController {
-    private static let shortcut: UInt32 = 1
+    private static let shortcutID: UInt32 = 1
     /// How often Control and Option are looked at while they matter.
     private static let watching: TimeInterval = 0.015
     /// An aim left open this long has lost its release somewhere.
@@ -27,6 +27,8 @@ final class AimController {
     /// Counts openings and closings, so a late answer does not bring back a closed overlay.
     private var generation = 0
     private var observers: [NSObjectProtocol] = []
+    /// The arrange shortcut, whose modifiers aim's keys share.
+    private var shortcut = Shortcut(keyCode: UInt32(kVK_ANSI_A), modifiers: [.control, .option])
 
     init(
         engine: Engine, store: any ChoiceStore, hotKeys: HotKeys, report: @escaping (Outcome) -> Void,
@@ -39,8 +41,8 @@ final class AimController {
         self.log = log
     }
 
-    /// False when another app already has the shortcut.
-    func start() -> Bool {
+    /// Closes the aim when the keys can no longer be trusted.
+    func watchTheSystem() {
         let center = NSWorkspace.shared.notificationCenter
         let names = [
             NSWorkspace.screensDidSleepNotification, NSWorkspace.willSleepNotification,
@@ -54,14 +56,25 @@ final class AimController {
         observers.append(
             DistributedNotificationCenter.default().addObserver(
                 forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main, using: lost))
+    }
+
+    /// False when another app already has the shortcut.
+    func bind(_ shortcut: Shortcut) -> Bool {
+        unbind()
+        self.shortcut = shortcut
         return hotKeys.register(
-            id: Self.shortcut, keyCode: UInt32(kVK_ANSI_A), modifiers: UInt32(controlKey | optionKey),
+            id: Self.shortcutID, keyCode: shortcut.keyCode, modifiers: shortcut.modifiers.carbon,
             released: { [weak self] in self?.send(.keyUp) },
             pressed: { [weak self] in
                 guard let self else { return }
                 if !machine.isAiming { machine.confirmsWithReturn = NSWorkspace.shared.isVoiceOverEnabled }
                 send(.keyDown)
             })
+    }
+
+    func unbind() {
+        send(.lost)
+        hotKeys.unregister(id: Self.shortcutID)
     }
 
     /// Something else moved windows; an open aim is no longer wanted.
@@ -179,7 +192,7 @@ final class AimController {
     /// The aim keys, held only while aiming. With VoiceOver on they need no modifiers, since Control-Option is its own.
     private func takeKeys() {
         let confirms = machine.confirmsWithReturn
-        let modifiers = confirms ? 0 : UInt32(controlKey | optionKey)
+        let modifiers = confirms ? 0 : shortcut.modifiers.carbon
         var wanted: [(String, Int, AimEvent)] = [
             ("left", kVK_LeftArrow, .previous), ("right", kVK_RightArrow, .next), ("escape", kVK_Escape, .escape),
         ]
@@ -199,7 +212,7 @@ final class AimController {
         }
     }
 
-    /// Looks at Control and Option while a press or an aim depends on them.
+    /// Looks at the shortcut's modifiers while a press or an aim depends on them.
     private func followModifiers() {
         let needed = machine.isPressed || (machine.isAiming && !machine.confirmsWithReturn)
         guard needed else {
@@ -208,10 +221,11 @@ final class AimController {
             return
         }
         guard watch == nil else { return }
+        let held = shortcut.modifiers.eventFlags
         let timer = Timer(timeInterval: Self.watching, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 let flags = CGEventSource.flagsState(.combinedSessionState)
-                if !flags.contains(.maskControl) || !flags.contains(.maskAlternate) { self?.send(.modifiersUp) }
+                if !flags.isSuperset(of: held) { self?.send(.modifiersUp) }
             }
         }
         RunLoop.main.add(timer, forMode: .common)

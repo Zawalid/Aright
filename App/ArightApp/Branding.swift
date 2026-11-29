@@ -5,7 +5,6 @@ import CoreGraphics
 enum Branding {
     static let name = "Aright"
     static let menuBarSymbol = "rectangle.split.2x1"
-    static let arrangeShortcut = "Control-Option-A"
 
     enum Copy {
         static let arrange = "Arrange"
@@ -18,7 +17,7 @@ enum Branding {
             + "Aright uses it for nothing else, and nothing leaves your Mac."
         static let openSettings = "Open Accessibility Settings"
         static let grantedTitle = "Ready"
-        static let grantedBody = "Press \(Branding.arrangeShortcut) to arrange your windows."
+        static let grantedBody = "Press your arrange shortcut to arrange your windows."
         static let shortcutTaken = "A shortcut is already used by another app"
         static let mainWidth = "Main width"
         static let gap = "Gap between windows"
@@ -55,6 +54,23 @@ enum Branding {
         static let pressLogNote = "App names and positions, never window titles"
         static let show = "Show"
         static let loginNeedsApplications = "Move Aright to the Applications folder to use this."
+        static func loginNote(_ state: LoginState, failed: Bool) -> String? {
+            if failed { return "macOS would not change this." }
+            return switch state {
+            case .needsApproval: "Allow Aright under Login Items in System Settings."
+            case .unavailable: loginNeedsApplications
+            case .on, .off: nil
+            }
+        }
+        static func actionName(_ action: ShortcutAction) -> String {
+            switch action {
+            case .arrange: "Arrange"
+            case .putBack: "Put back"
+            case .draw: "Draw a shape"
+            case .shape: "a shape"
+            case .layout: "a layout"
+            }
+        }
         static func seconds(_ value: CGFloat) -> String { String(format: "%.2f s", Double(value)) }
         static func clearShortcut(_ name: String) -> String { "Remove the shortcut for \(name)" }
         static func shortcutFor(_ name: String) -> String { "Shortcut for \(name)" }
@@ -201,7 +217,8 @@ enum Branding {
         }
     }
 
-    static let arrangeKeys = ["⌃", "⌥", "A"]
+    /// The arrange shortcut before the person changes it.
+    static let standardKeys = ["⌃", "⌥", "A"]
 }
 
 extension MapEntry {

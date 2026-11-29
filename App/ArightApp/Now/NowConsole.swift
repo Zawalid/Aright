@@ -5,6 +5,7 @@ import SwiftUI
 struct NowConsole: View {
     let state: CanvasState
     let actions: NowActions
+    let keys: [String]
     @Binding var ui: DeskUI
     let arrange: () -> Void
 
@@ -107,7 +108,7 @@ struct NowConsole: View {
             HStack(spacing: 14) {
                 Text(Branding.Copy.arrange)
                 HStack(spacing: 3) {
-                    ForEach(Array(Branding.arrangeKeys.enumerated()), id: \.offset) { _, name in
+                    ForEach(Array(keys.enumerated()), id: \.offset) { _, name in
                         Text(name)
                             .font(.system(size: 12, weight: .bold))
                             .frame(width: 26, height: 26)

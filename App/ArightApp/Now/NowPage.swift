@@ -22,13 +22,19 @@ struct NowPage: View {
     let state: CanvasState?
     let icons: any IconProviding
     let actions: NowActions
+    /// The arrange shortcut's key caps.
+    let keys: [String]
 
     @State private var ui: DeskUI
     /// The short wait between showing the seats and moving the real windows.
     @State private var pending: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(state: CanvasState?, icons: any IconProviding, actions: NowActions = NowActions(), ui: DeskUI = DeskUI()) {
+    init(
+        state: CanvasState?, icons: any IconProviding, actions: NowActions = NowActions(), ui: DeskUI = DeskUI(),
+        keys: [String] = Branding.standardKeys
+    ) {
+        self.keys = keys
         self.state = state
         self.icons = icons
         self.actions = actions
@@ -51,7 +57,7 @@ struct NowPage: View {
             }
             // With nothing to arrange there is nothing to say under the desk, which takes the room.
             if let state, state.trusted, !state.seats.isEmpty {
-                NowConsole(state: state, actions: actions, ui: $ui, arrange: arrange)
+                NowConsole(state: state, actions: actions, keys: keys, ui: $ui, arrange: arrange)
                     .frame(height: Graphite.consoleHeight)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)

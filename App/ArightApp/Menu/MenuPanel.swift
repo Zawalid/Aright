@@ -7,11 +7,13 @@ import SwiftUI
 final class MenuPanel: NSObject, NSWindowDelegate {
     private let model: CanvasModel
     private let actions: MenuActions
+    private let keys: () -> [String]
     private var panel: FloatingPanel?
     /// A click on the icon first takes the keys from the open panel, which closes it; that click must not reopen it.
     private var dismissed = Date.distantPast
 
-    init(model: CanvasModel, actions: MenuActions) {
+    init(model: CanvasModel, actions: MenuActions, keys: @escaping () -> [String]) {
+        self.keys = keys
         self.model = model
         self.actions = actions
     }
@@ -38,7 +40,7 @@ final class MenuPanel: NSObject, NSWindowDelegate {
     private func open(below button: NSStatusBarButton) {
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        let host = NSHostingController(rootView: MenuRoot(model: model, actions: closingActions()))
+        let host = NSHostingController(rootView: MenuRoot(model: model, actions: closingActions(), keys: keys()))
         host.sizingOptions = [.preferredContentSize]
         panel.contentViewController = host
         guard let frame = button.window?.frame else { return }
@@ -87,9 +89,10 @@ final class MenuPanel: NSObject, NSWindowDelegate {
 private struct MenuRoot: View {
     let model: CanvasModel
     let actions: MenuActions
+    let keys: [String]
 
     var body: some View {
-        MenuPanelView(state: model.state, actions: actions)
+        MenuPanelView(state: model.state, actions: actions, keys: keys)
             .padding(10)
             .environment(\.colorScheme, .dark)
     }

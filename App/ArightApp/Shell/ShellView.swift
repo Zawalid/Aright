@@ -9,6 +9,13 @@ final class ShellModel {
     var page = Page.now
 }
 
+/// What the Settings page needs from the Mac.
+struct SystemPages {
+    var allowed: () -> Bool = { true }
+    var openPermission: () -> Void = {}
+    var showLog: () -> Void = {}
+}
+
 /// The window's content: the pages down the side, and the chosen one.
 struct ShellView: View {
     let shell: ShellModel
@@ -17,23 +24,32 @@ struct ShellView: View {
     let icons: any IconProviding
     let nowActions: NowActions
     let shapesActions: ShapesActions
+    let apps: AppsModel
+    let settings: SettingsModel
+    let system: SystemPages
 
     var body: some View {
         HStack(spacing: 0) {
             PageSidebar(
-                selection: shell.page, shapes: shapes.shapes, open: shapes.editor?.shape.id,
+                selection: shell.page, pages: Page.allCases, shapes: shapes.shapes, open: shapes.editor?.shape.id,
                 choosing: shapes.isChoosing,
                 choose: { shell.page = $0 }, openShape: shapesActions.open, newShape: shapesActions.new)
             Group {
                 switch shell.page {
                 case .now:
-                    NowPage(state: now.state, icons: icons, actions: nowActions)
+                    NowPage(
+                        state: now.state, icons: icons, actions: nowActions,
+                        keys: settings.shortcut(for: .arrange)?.display ?? [])
                 case .shapes:
                     ShapesPage(state: ShapesScreen(model: shapes), icons: icons, actions: shapesActions)
                         .task { await shapes.appear() }
-                // Not listed in the sidebar until their behaviour is built.
-                case .apps, .settings:
-                    EmptyView()
+                case .apps:
+                    AppsPage(rows: apps.rows, icons: icons, actions: AppsActions.following(apps))
+                        .task { await apps.refresh() }
+                case .settings:
+                    SettingsHost(
+                        model: settings, allowed: system.allowed, openPermission: system.openPermission,
+                        showLog: system.showLog)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

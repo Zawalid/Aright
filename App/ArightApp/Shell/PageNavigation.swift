@@ -4,9 +4,6 @@ import SwiftUI
 enum Page: CaseIterable, Hashable {
     case now, shapes, apps, settings
 
-    /// The pages that are built. The others wait for their behaviour.
-    static let built: [Page] = [.now, .shapes]
-
     var title: String {
         switch self {
         case .now: Branding.Copy.pageNow
@@ -29,7 +26,7 @@ enum Page: CaseIterable, Hashable {
 /// Pages down the left side.
 struct PageSidebar: View {
     let selection: Page
-    var pages = Page.built
+    var pages = Page.allCases
     /// The person's shapes, listed under the Shapes page.
     var shapes: [UserShape] = []
     var open: UUID?

@@ -82,4 +82,14 @@ struct AppsActions {
     var setPreference: (AppPreference, String) -> Void = { _, _ in }
     var setKind: (AppKind??, String) -> Void = { _, _ in }
     var reset: (String) -> Void = { _ in }
+
+    /// Connected to a model.
+    @MainActor
+    static func following(_ model: AppsModel) -> AppsActions {
+        var actions = AppsActions()
+        actions.setPreference = { preference, app in Task { await model.setPreference(preference, for: app) } }
+        actions.setKind = { kind, app in Task { await model.setKind(kind, for: app) } }
+        actions.reset = { app in Task { await model.reset(app) } }
+        return actions
+    }
 }

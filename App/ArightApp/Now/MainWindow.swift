@@ -11,6 +11,11 @@ final class MainWindow: NSObject, NSWindowDelegate {
     private let drawOnScreen: () -> Void
     private let openPermission: () -> Void
     private let arranged: (Outcome) -> Void
+    private let apps: AppsModel
+    private let settings: SettingsModel
+    private let system: SystemPages
+    /// Whether Aright stays in the Dock with its window closed.
+    private let staysInDock: () -> Bool
     private let icons = SystemIcons()
     private var window: NSWindow?
     private var observers: [NSObjectProtocol] = []
@@ -18,8 +23,13 @@ final class MainWindow: NSObject, NSWindowDelegate {
 
     init(
         model: CanvasModel, shapes: ShapesModel, drawOnScreen: @escaping () -> Void,
-        openPermission: @escaping () -> Void, arranged: @escaping (Outcome) -> Void
+        openPermission: @escaping () -> Void, arranged: @escaping (Outcome) -> Void, apps: AppsModel,
+        settings: SettingsModel, system: SystemPages, staysInDock: @escaping () -> Bool
     ) {
+        self.apps = apps
+        self.settings = settings
+        self.system = system
+        self.staysInDock = staysInDock
         self.shapes = shapes
         self.drawOnScreen = drawOnScreen
         self.model = model
@@ -59,12 +69,13 @@ final class MainWindow: NSObject, NSWindowDelegate {
 
     private func leaveDock() {
         guard window?.isVisible != true else { return }
-        NSApp.setActivationPolicy(.accessory)
+        NSApp.setActivationPolicy(staysInDock() ? .regular : .accessory)
     }
 
     func windowWillClose(_ notification: Notification) {
         stopRefreshing()
-        NSApp.setActivationPolicy(.accessory)
+        settings.cancelRecording()
+        NSApp.setActivationPolicy(staysInDock() ? .regular : .accessory)
     }
 
     func windowDidMiniaturize(_ notification: Notification) {
@@ -109,7 +120,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
         return MainWindowShell.host(
             ShellView(
                 shell: shell, now: model, shapes: shapes, icons: icons, nowActions: actions(),
-                shapesActions: shapesActions))
+                shapesActions: shapesActions, apps: apps, settings: settings, system: system))
     }
 
     private func actions() -> NowActions {

@@ -13,6 +13,7 @@ struct MenuActions {
 struct MenuPanelView: View {
     let state: CanvasState?
     var actions = MenuActions()
+    var keys = Branding.standardKeys
 
     var body: some View {
         VStack(spacing: 8) {
@@ -42,7 +43,7 @@ struct MenuPanelView: View {
                     .background(Circle().fill(Theme.mark))
                 Text(Branding.Copy.arrange).font(.system(size: 14, weight: .semibold))
                 Spacer()
-                Keycaps(keys: Branding.arrangeKeys, onLit: true)
+                Keycaps(keys: keys, onLit: true)
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 14)

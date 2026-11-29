@@ -1,7 +1,6 @@
 import AppKit
 import ArightCore
 import ArightSystem
-import Carbon.HIToolbox
 import Foundation
 
 /// Connects the shortcut, the menu and links to the engine.
@@ -27,9 +26,22 @@ final class AppController {
     private lazy var overlay = DrawOverlay(
         model: drawing, system: system, saved: { [weak self] in self?.shapes.reload() },
         arrange: { [weak self] screen, shape in self?.arrange(screen: screen, shape: shape) })
+    private let appsModel: AppsModel
+    private let library: ShapeLibrary
+    private let afterShapes: Later
+    private lazy var shortcuts = ShortcutCenter(hotKeys: hotKeys, aim: { [unowned self] in aim })
+    private lazy var settings = SettingsModel(
+        store: store, shapes: library, keys: shortcuts, login: SystemLoginItem(),
+        dockChanged: { stays in NSApp.setActivationPolicy(stays ? .regular : NSApp.activationPolicy()) },
+        changed: { [model, menuModel] in
+            await model.shapesChanged()
+            await menuModel.shapesChanged()
+        })
     private lazy var mainWindow = MainWindow(
         model: model, shapes: shapes, drawOnScreen: { [weak self] in self?.draw() },
-        openPermission: { [weak self] in self?.permission.show() }, arranged: { [weak self] in self?.report($0) })
+        openPermission: { [weak self] in self?.permission.show() }, arranged: { [weak self] in self?.report($0) },
+        apps: appsModel, settings: settings, system: systemPages(),
+        staysInDock: { [store] in store.showsDockIcon })
     private var started = false
     /// Links that arrived before the app finished starting.
     private var waiting: [Route] = []
@@ -40,6 +52,9 @@ final class AppController {
         let pressLog = self.pressLog
         let library = ShapeLibrary(
             file: URL.applicationSupportDirectory.appendingPathComponent("Aright/shapes.json"))
+        self.library = library
+        let afterShapes = Later()
+        self.afterShapes = afterShapes
         let engine = Engine(system: system, store: store, shapes: library) { pressLog.write($0) }
         self.engine = engine
         let model = CanvasModel(engine: engine, system: system, store: store)
@@ -49,7 +64,14 @@ final class AppController {
         let changed: @Sendable () async -> Void = {
             await model.shapesChanged()
             await menuModel.shapesChanged()
+            await afterShapes.run()
         }
+        appsModel = AppsModel(
+            system: system, store: store, name: { AppController.appName($0) },
+            changed: {
+                await model.shapesChanged()
+                await menuModel.shapesChanged()
+            })
         let preference = { @Sendable (bundleID: String) in store.preference(for: bundleID) }
         shapes = ShapesModel(library: library, system: system, preference: preference, changed: changed)
         drawing = ShapesModel(
@@ -59,19 +81,16 @@ final class AppController {
     func start() {
         guard !started else { return }
         started = true
-        let controlOption = UInt32(controlKey | optionKey)
-        // A tap arranges; holding aims.
-        let arrange = aim.start()
-        let putBack = hotKeys.register(
-            id: 2, keyCode: UInt32(kVK_ANSI_A), modifiers: controlOption | UInt32(shiftKey)
-        ) { [weak self] in
-            self?.perform(.putBack)
-        }
-        let draw = hotKeys.register(id: 3, keyCode: UInt32(kVK_ANSI_D), modifiers: controlOption) { [weak self] in
-            self?.draw()
-        }
-        if !(arrange && putBack && draw) { label.show(Branding.Copy.shortcutTaken) }
-        statusItem = StatusItem(panel: MenuPanel(model: menuModel, actions: menuActions()))
+        aim.watchTheSystem()
+        shortcuts.perform = { [weak self] in self?.pressed($0) }
+        // A tap of arrange arranges; holding it aims.
+        if !settings.bindAll().isEmpty { label.show(Branding.Copy.shortcutTaken) }
+        afterShapes.work = { [weak self] in self?.settings.refresh() }
+        if store.showsDockIcon { NSApp.setActivationPolicy(.regular) }
+        statusItem = StatusItem(
+            panel: MenuPanel(
+                model: menuModel, actions: menuActions(),
+                keys: { [weak self] in self?.settings.shortcut(for: .arrange)?.display ?? [] }))
         if !system.isTrusted { permission.show() }
         let queued = waiting
         waiting = []
@@ -91,6 +110,32 @@ final class AppController {
         Task {
             let outcome = route == .arrange ? await engine.arrange() : await engine.putBack()
             report(outcome)
+        }
+    }
+
+    /// A shortcut other than arrange was pressed.
+    private func pressed(_ action: ShortcutAction) {
+        switch action {
+        case .putBack: perform(.putBack)
+        case .draw: draw()
+        case .shape(let id):
+            aim.interrupt()
+            Task { report(await engine.arrange(shape: id)) }
+        case .arrange, .layout: break
+        }
+    }
+
+    private func systemPages() -> SystemPages {
+        SystemPages(
+            allowed: { [system] in system.isTrusted },
+            openPermission: { [weak self] in self?.permission.show() },
+            showLog: { [pressLog] in NSWorkspace.shared.activateFileViewerSelecting([pressLog.file]) })
+    }
+
+    /// The name of an installed app, for one that is not open.
+    nonisolated private static func appName(_ bundleID: String) -> String? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).map {
+            FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "")
         }
     }
 
@@ -115,7 +160,7 @@ final class AppController {
     /// Says what happened: the map after a press, words otherwise.
     private func report(_ outcome: Outcome) {
         if outcome == .needsPermission { permission.show() }
-        if case .arranged(let shapes) = outcome {
+        if case .arranged(let shapes) = outcome, store.showsMap {
             map.show(shapes)
         } else {
             map.hide()
@@ -131,5 +176,15 @@ final class AppController {
         actions.quit = { NSApplication.shared.terminate(nil) }
         actions.openPermission = { [weak self] in self?.permission.show() }
         return actions
+    }
+}
+
+/// Work to be done after shapes change, set once everything it needs exists.
+@MainActor
+final class Later {
+    var work: () -> Void = {}
+
+    func run() {
+        work()
     }
 }

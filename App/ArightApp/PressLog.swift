@@ -4,7 +4,7 @@ import Foundation
 /// and nothing leaves the Mac.
 final class PressLog: Sendable {
     private static let limit = 1_000_000
-    private let file = FileManager.default.homeDirectoryForCurrentUser
+    let file = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Logs/Aright/aright.log")
     private let queue = DispatchQueue(label: "com.zawalid.aright.log")
 

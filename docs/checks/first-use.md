@@ -136,3 +136,8 @@ layouts, aim or shapes.
 - [ ] "Hide other apps" after a layout leaves the layout's apps visible
 - [ ] After Skip or Done on the welcome, Aright leaves the Dock unless chosen
 
+
+## Self test after stage 5, 2026-11-29 (usable 1728 x 1084)
+
+All 11 checks passed. Slowest press 352 ms, still above the 300 ms target. It covers arranging and put back only, not
+layouts, aim, shapes or automations.

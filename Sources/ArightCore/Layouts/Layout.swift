@@ -46,4 +46,7 @@ public struct Layout: Equatable, Sendable, Codable, Identifiable {
     public var commands: [String] {
         items.compactMap { if case .command(let line) = $0 { line } else { nil } }
     }
+
+    /// The command lines that will not run until the person agrees to them.
+    public var waitingCommands: [String] { commands.filter { !approvedCommands.contains($0) } }
 }

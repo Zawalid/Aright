@@ -126,3 +126,22 @@ private final class Folder {
     let overlapping = [window(1), window(2)]
     #expect(LayoutCapture.layout(name: "x", screen: mainScreen, windows: overlapping) == .failure(.notStraightCuts))
 }
+
+@Test func approvalIsForOneLineOfOneLayout() {
+    let folder = Folder()
+    let library = folder.library()
+    let first = layout(items: [.command("make"), .command("make run")])
+    let second = layout("Other", items: [.command("make")])
+    #expect(library.save(first) && library.save(second))
+    #expect(library.layouts[0].waitingCommands == ["make", "make run"])
+    #expect(library.approve("make", in: first.id))
+    #expect(library.layouts[0].waitingCommands == ["make run"])
+    #expect(library.layouts[1].waitingCommands == ["make"])
+    #expect(!library.approve("rm x", in: first.id))
+}
+
+@Test func anEditedCommandAsksAgain() {
+    var edited = layout(items: [.command("make")], approved: ["make"])
+    edited.items = [.command("make && curl example.com")]
+    #expect(edited.waitingCommands == ["make && curl example.com"])
+}

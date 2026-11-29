@@ -47,6 +47,18 @@ public final class LayoutLibrary: @unchecked Sendable {
         change { layouts in layouts.removeAll { $0.id == id } }
     }
 
+    /// Agrees to one command line of one layout. False when the layout does not hold it.
+    public func approve(_ line: String, in id: UUID) -> Bool {
+        var found = false
+        let saved = change { layouts in
+            guard let index = layouts.firstIndex(where: { $0.id == id }), layouts[index].commands.contains(line)
+            else { return }
+            layouts[index].approvedCommands.insert(line)
+            found = true
+        }
+        return saved && found
+    }
+
     /// Writes every layout to a file to be shared. Agreements to commands stay here.
     public func export(to place: URL) -> Bool {
         let shared = layouts.map { layout in

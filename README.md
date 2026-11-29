@@ -26,7 +26,7 @@ Status: in development, not released. Verified only on macOS 26; the minimum is 
   sound output. A screen or an opened app can put things back when it goes: only windows nobody has moved since, the
   apps it hid and the sound it set. Your own press stops a running automation. One starts at most once in ten seconds, a
   time missed while the Mac slept or was locked is skipped, and quitting Aright forgets what was to be put back.
-  Nothing runs without the Accessibility permission.
+  Deleting one, or changing what starts it, undoes it first. Nothing runs without the Accessibility permission.
 - The first launch asks for the permission and waits for a first press. **Settings** shows it again.
 - **Apps** says how each app likes to sit and what kind it is. **Settings** records your own shortcuts (they need
   Control, or Command with Option) and holds the other options.

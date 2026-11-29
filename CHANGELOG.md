@@ -19,3 +19,8 @@
 - Automations: a screen, an app, a time or waking runs steps, and a screen or app can put things back when it goes.
 - A first run that asks for the permission and ends on the first press.
 - `aright://` links, and a local log of each press.
+
+### Changed
+- One look for the menu bar panel, shape map, labels, permission window and every page.
+- A press that meets a window refusing its size is quicker.
+- Deleting an automation, or giving it another trigger, first undoes what it did.

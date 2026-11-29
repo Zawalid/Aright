@@ -112,3 +112,8 @@ All 11 checks passed. Slowest press 350 ms, above the 300 ms target; a press tha
 - [ ] A layout saved on a second screen applies there, and scaled on the focused screen without it
 - [ ] The login item and Terminal probe (`spike/login`), not run yet
 
+
+## Self test after stage 4, 2026-11-29 (usable 1728 x 1084)
+
+All 11 checks passed. Slowest press 351 ms, still above the 300 ms target. It covers arranging and put back only, not
+layouts, aim or shapes.

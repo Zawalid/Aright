@@ -1,6 +1,11 @@
 import CoreGraphics
 import Foundation
 
+/// Which colours the app draws itself in.
+public enum AppearanceChoice: String, Codable, CaseIterable, Sendable {
+    case matchMac, light, dark
+}
+
 /// What the person chose, and what Aright learned about their apps.
 public protocol ChoiceStore: AnyObject, Sendable {
     /// The saved preference, else the starting guess.
@@ -33,6 +38,7 @@ public protocol ChoiceStore: AnyObject, Sendable {
     /// Whether the small shape map shows after a press.
     var showsMap: Bool { get set }
     var showsDockIcon: Bool { get set }
+    var appearance: AppearanceChoice { get set }
     /// Whether the first run is over.
     var isWelcomed: Bool { get set }
     /// The big seat's share of the width for a number of seated windows, 0.5 to 0.8.
@@ -56,6 +62,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         static let showsMap = "showsMap"
         static let showsDockIcon = "showsDockIcon"
         static let welcomed = "welcomed"
+        static let appearance = "appearance"
     }
 
     private let defaults: UserDefaults
@@ -180,6 +187,11 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
     public var showsDockIcon: Bool {
         get { lock.withLock { read(Key.showsDockIcon) ?? false } }
         set { lock.withLock { write(newValue, Key.showsDockIcon) } }
+    }
+
+    public var appearance: AppearanceChoice {
+        get { lock.withLock { read(Key.appearance) ?? .matchMac } }
+        set { lock.withLock { write(newValue, Key.appearance) } }
     }
 
     public func mainShare(count: Int) -> CGFloat {

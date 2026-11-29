@@ -283,3 +283,14 @@ private func settings(_ saved: Saved, _ suite: Suite, _ keys: Keys) -> SettingsM
     #expect(panel.model.rows.first { $0.action == .putBack }?.isTaken == true)
     #expect(panel.model.rows.first { $0.action == .arrange }?.isTaken == false)
 }
+
+@MainActor @Test func choosingAnAppearanceSavesItAndSaysSo() {
+    let suite = Suite()
+    let store = suite.store()
+    var told: [AppearanceChoice] = []
+    let model = SettingsModel(
+        store: store, shapes: NoShapes(), keys: Keys(), login: Login(), appearanceChanged: { told.append($0) })
+    #expect(model.appearance == .matchMac)
+    model.setAppearance(.dark)
+    #expect(model.appearance == .dark && store.appearance == .dark && told == [.dark])
+}

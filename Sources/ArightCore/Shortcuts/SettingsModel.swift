@@ -52,6 +52,7 @@ public final class SettingsModel {
     public private(set) var animates = true
     public private(set) var showsMap = true
     public private(set) var showsDockIcon = false
+    public private(set) var appearance = AppearanceChoice.matchMac
     public private(set) var login = LoginState.off
     public private(set) var loginFailed = false
 
@@ -64,14 +65,18 @@ public final class SettingsModel {
     private let loginItem: any LoginItem
     private let changed: @Sendable () async -> Void
     private let dockChanged: (Bool) -> Void
+    private let appearanceChanged: (AppearanceChoice) -> Void
     /// Actions whose shortcut the system refused.
     private var taken: Set<ShortcutAction> = []
 
     public init(
         store: any ChoiceStore, shapes: any ShapeProviding, layouts: any LayoutProviding = NoLayouts(),
         keys: any ShortcutRegistrar, login: any LoginItem,
-        dockChanged: @escaping (Bool) -> Void = { _ in }, changed: @escaping @Sendable () async -> Void = {}
+        dockChanged: @escaping (Bool) -> Void = { _ in },
+        appearanceChanged: @escaping (AppearanceChoice) -> Void = { _ in },
+        changed: @escaping @Sendable () async -> Void = {}
     ) {
+        self.appearanceChanged = appearanceChanged
         self.store = store
         self.shapes = shapes
         self.layouts = layouts
@@ -213,6 +218,12 @@ public final class SettingsModel {
         dockChanged(on)
     }
 
+    public func setAppearance(_ choice: AppearanceChoice) {
+        store.appearance = choice
+        read()
+        appearanceChanged(choice)
+    }
+
     public func setOpensAtLogin(_ on: Bool) {
         loginFailed = !loginItem.set(on)
         login = loginItem.state
@@ -232,6 +243,7 @@ public final class SettingsModel {
         animates = store.animates
         showsMap = store.showsMap
         showsDockIcon = store.showsDockIcon
+        appearance = store.appearance
         login = loginItem.state
         let book = store.shortcuts
         let fixed = [ShortcutAction.arrange, .putBack, .draw].map {

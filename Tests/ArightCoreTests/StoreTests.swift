@@ -107,3 +107,17 @@ import Testing
     store.holdTime = 3
     #expect(store.holdTime == 0.6)
 }
+
+@Test func appearanceDefaultsToMatchingTheMac() {
+    let suite = Suite()
+    let store = suite.store()
+    #expect(store.appearance == .matchMac)
+    store.appearance = .light
+    #expect(suite.store().appearance == .light)
+}
+
+@Test func anUnknownSavedAppearanceMatchesTheMac() throws {
+    let suite = Suite()
+    suite.defaults.set(try JSONEncoder().encode("sepia"), forKey: "appearance")
+    #expect(suite.store().appearance == .matchMac)
+}

@@ -33,6 +33,7 @@ final class AppController {
     private lazy var settings = SettingsModel(
         store: store, shapes: library, layouts: layoutLibrary, keys: shortcuts, login: SystemLoginItem(),
         dockChanged: { stays in NSApp.setActivationPolicy(stays ? .regular : NSApp.activationPolicy()) },
+        appearanceChanged: { $0.apply() },
         changed: { [model, menuModel] in
             await model.shapesChanged()
             await menuModel.shapesChanged()
@@ -56,7 +57,8 @@ final class AppController {
             guard let self else { return }
             watch.start(times: automations.times)
         },
-        ended: { [weak self] in self?.ran($0) })
+        ended: { [weak self] in self?.ran($0) },
+        history: RunHistory(file: URL.applicationSupportDirectory.appendingPathComponent("Aright/history.json")))
     private var triggers = Triggers(displays: [])
     private lazy var watch: TriggerWatch = TriggerWatch { [weak self] event in self?.happened(event) }
     private lazy var welcome = WelcomeModel(store: store, system: system)
@@ -121,6 +123,7 @@ final class AppController {
     func start() {
         guard !started else { return }
         started = true
+        settings.appearance.apply()
         aim.watchTheSystem()
         shortcuts.perform = { [weak self] in self?.pressed($0) }
         // A tap of arrange arranges; holding it aims.

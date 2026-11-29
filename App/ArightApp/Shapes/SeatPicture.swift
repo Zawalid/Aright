@@ -38,7 +38,7 @@ struct SeatPicture: View {
             .padding(.horizontal, 8)
             .frame(width: size.width, height: size.height)
         }
-        .background(shape.fill(rule == .empty ? Color.white.opacity(0.015) : Graphite.window))
+        .background(shape.fill(rule == .empty ? Graphite.hover.opacity(0.4) : Graphite.window))
         .overlay(
             shape.strokeBorder(
                 border, style: StrokeStyle(lineWidth: selected ? 2 : 1.5, dash: rule == .empty ? [6, 5] : []))
@@ -49,7 +49,7 @@ struct SeatPicture: View {
     private var border: Color {
         if selected { return Graphite.text }
         if rule == .inUse { return Graphite.mark }
-        return hovered ? Color.white.opacity(0.4) : Graphite.rim
+        return hovered ? Graphite.soft : Graphite.rim
     }
 
     @ViewBuilder

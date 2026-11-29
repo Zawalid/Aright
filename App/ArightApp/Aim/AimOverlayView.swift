@@ -25,7 +25,6 @@ struct AimOverlayView: View {
         }
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
-        .environment(\.colorScheme, .dark)
     }
 
     private func outline(_ ghost: AimGhost) -> some View {
@@ -44,7 +43,7 @@ struct AimOverlayView: View {
                 .padding(12)
         }
         .frame(width: max(frame.width, 1), height: max(frame.height, 1))
-        .background(shape.fill(ghost.isLead ? Graphite.mark.opacity(0.14) : Graphite.desk.opacity(0.5)))
+        .background(shape.fill(ghost.isLead ? Graphite.mark.opacity(0.14) : Color.black.opacity(0.25)))
         .overlay(
             shape.strokeBorder(
                 ghost.isLead ? Graphite.mark : Color.white.opacity(0.75),

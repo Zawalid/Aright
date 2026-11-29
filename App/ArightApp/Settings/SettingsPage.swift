@@ -130,7 +130,7 @@ struct SettingsPage: View {
                 .accessibilityLabel(Branding.Copy.shortcutFor(row.title))
             }
             if let note = listening ? state.refusal : (row.isTaken ? Branding.Copy.takenNote : nil) {
-                Text(note).font(.system(size: 12)).foregroundStyle(Color(hex: 0xFF7A6B))
+                Text(note).font(.system(size: 12)).foregroundStyle(Graphite.danger)
             }
         }
         .padding(.horizontal, 14)

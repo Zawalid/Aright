@@ -76,7 +76,7 @@ struct LayoutPicture: View {
             .padding(.horizontal, 6)
             .frame(width: size.width, height: size.height)
         }
-        .background(shape.fill(bundleID == nil ? Color.white.opacity(0.015) : Graphite.window))
+        .background(shape.fill(bundleID == nil ? Graphite.hover.opacity(0.4) : Graphite.window))
         .overlay(
             shape.strokeBorder(
                 on ? Graphite.mark : Graphite.rim,

@@ -260,7 +260,7 @@ struct AutomationChain: View {
                 }
             Text(words)
                 .font(.system(size: 12))
-                .foregroundStyle(Color(hex: 0xFF7A6B))
+                .foregroundStyle(Graphite.danger)
                 .padding(.leading, 14 + Self.lead + 38)
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)

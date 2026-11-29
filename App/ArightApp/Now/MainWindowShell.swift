@@ -4,8 +4,9 @@ import SwiftUI
 /// The window itself, apart from what drives it, so that it can be checked without the app.
 @MainActor
 enum MainWindowShell {
-    static let size = NSSize(width: 1200, height: 860)
-    static let minimum = NSSize(width: 1140, height: 720)
+    static let size = NSSize(width: 1180, height: 760)
+    static let minimum = NSSize(width: 1080, height: 680)
+    static let maximum = NSSize(width: 1360, height: 880)
 
     static func make() -> NSWindow {
         let window = NSWindow(
@@ -18,10 +19,10 @@ enum MainWindowShell {
         // An empty toolbar gives a title bar as tall as the header, with the window buttons in its middle.
         window.toolbar = NSToolbar(identifier: "ArightHeader")
         window.toolbarStyle = .unified
-        window.backgroundColor = NSColor(srgbRed: 21 / 255, green: 22 / 255, blue: 25 / 255, alpha: 1)
-        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = NSColor(Graphite.shell)
         window.isReleasedWhenClosed = false
         window.contentMinSize = minimum
+        window.contentMaxSize = maximum
         return window
     }
 

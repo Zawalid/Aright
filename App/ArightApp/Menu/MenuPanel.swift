@@ -115,6 +115,5 @@ private struct MenuRoot: View {
         MenuPanelView(state: model.state, actions: actions, keys: keys, layouts: layouts, drawKeys: drawKeys)
             // Room for the panel's shadow.
             .padding(Self.margin)
-            .environment(\.colorScheme, .dark)
     }
 }

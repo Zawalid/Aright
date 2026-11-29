@@ -46,7 +46,7 @@ struct MarkSlider: View {
                 let fraction = (shown - range.lowerBound) / (range.upperBound - range.lowerBound)
                 let x = max(0, min(1, fraction)) * width
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.16)).frame(height: 4)
+                    Capsule().fill(Graphite.chosen).frame(height: 4)
                     Capsule().fill(Graphite.mark).frame(width: x + 9, height: 4)
                     Circle().fill(.white).frame(width: 18, height: 18).offset(x: x)
                         .shadow(color: .black.opacity(0.3), radius: 2, y: 1)

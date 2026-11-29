@@ -1,32 +1,77 @@
+import AppKit
 import SwiftUI
 
-/// The main window: neutral macOS dark surfaces and one marigold accent for what is chosen or in use. Other colour
-/// comes only from app icons.
+/// Flat, opaque surfaces in light and dark, and one marigold accent for what is chosen or in use. Other colour comes
+/// from app icons, green for a state that is fine and red for a problem.
 enum Graphite {
-    static let shell = Color(hex: 0x1E1E1F)
-    static let desk = Color(hex: 0x121213)
-    static let menuBar = Color(hex: 0x1A1A1B)
-    static let window = Color(hex: 0x29292B)
-    static let titleBar = Color(hex: 0x333335)
-    static let card = Color(hex: 0x303033)
-    static let hover = Color.white.opacity(0.07)
-    static let chosen = Color.white.opacity(0.12)
-    static let line = Color.white.opacity(0.08)
-    static let rim = Color.white.opacity(0.13)
-    static let text = Color(hex: 0xEDEDEE)
-    static let soft = Color(hex: 0x9C9CA1)
-    static let mark = Color(hex: 0xFFC247)
-    static let ink = Color(hex: 0x1C1402)
+    /// The window behind everything.
+    static let shell = pair(0xEBEBEE, 0x101012)
+    /// A column, a tray or a card on the shell.
+    static let panel = pair(0xF8F8FA, 0x17171A)
+    /// What a screen picture or a typing field is cut into.
+    static let desk = pair(0xE4E4E9, 0x121213)
+    static let menuBar = pair(0xF1F1F5, 0x1A1A1B)
+    /// The body of a window picture, and its title strip.
+    static let window = pair(0xFBFBFC, 0x232327)
+    static let titleBar = pair(0xE7E7EB, 0x2E2E33)
+    /// A surface floating above the page.
+    static let card = pair(0xFFFFFF, 0x2A2A2E)
+    static let hover = tint(light: 0.05, dark: 0.07)
+    static let chosen = tint(light: 0.095, dark: 0.13)
+    static let line = tint(light: 0.09, dark: 0.09)
+    static let rim = tint(light: 0.17, dark: 0.18)
+    /// The picked segment of a choice.
+    static let thumb = dynamic(NSColor.white, NSColor(white: 1, alpha: 0.17))
+    static let text = pair(0x1C1C1F, 0xF2F2F4)
+    static let soft = tint(light: 0.6, dark: 0.56)
+    /// Marigold as a fill, as a line, as a symbol on a surface and as a wash behind one.
+    static let mark = pair(0xF4AE1C, 0xFFC247)
+    static let markLine = pair(0xD8930A, 0xFFC247)
+    static let markText = pair(0x8A5800, 0xFFC247)
+    static let markWash = dynamic(color(0xF4AE1C, 0.2), color(0xFFC247, 0.17))
+    /// What is written on marigold.
+    static let ink = pair(0x241800, 0x1C1402)
+    static let fine = pair(0x137A43, 0x5BD58F)
+    static let danger = pair(0xB4372A, 0xFF7A6B)
+    static let shadow = dynamic(color(0x000000, 0.14), color(0x000000, 0.42))
+    /// How strongly a window picture takes its app's colour.
+    static let wash = 0.15
 
     /// Offscreen renders cannot draw native menus or text fields.
     static var offscreen: Bool { ProcessInfo.processInfo.environment["ARIGHT_NO_GLASS"] == "1" }
 
-    static let headerHeight: CGFloat = 52
+    static let headerHeight: CGFloat = 56
     static let consoleHeight: CGFloat = 60
+    static let listWidth: CGFloat = 240
+    static let sideWidth: CGFloat = 284
+    static let gutter: CGFloat = 14
+    static let radius: CGFloat = 14
 
     /// Windows take their seats with a short spring, one after another.
     static func flight(_ order: Int, reduced: Bool) -> Animation? {
         reduced ? nil : .spring(response: 0.48, dampingFraction: 0.86).delay(Double(order) * 0.034)
+    }
+
+    private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
+        dynamic(color(light, 1), color(dark, 1))
+    }
+
+    /// Black over light surfaces, white over dark ones.
+    private static func tint(light: CGFloat, dark: CGFloat) -> Color {
+        dynamic(color(0x000000, light), color(0xFFFFFF, dark))
+    }
+
+    private static func dynamic(_ light: NSColor, _ dark: NSColor) -> Color {
+        Color(
+            nsColor: NSColor(name: nil) { appearance in
+                appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            })
+    }
+
+    private static func color(_ hex: UInt32, _ alpha: CGFloat) -> NSColor {
+        NSColor(
+            srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
     }
 }
 

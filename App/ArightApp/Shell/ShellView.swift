@@ -67,6 +67,5 @@ struct ShellView: View {
         }
         .background(Graphite.shell)
         .ignoresSafeArea()
-        .environment(\.colorScheme, .dark)
     }
 }

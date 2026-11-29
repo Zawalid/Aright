@@ -43,7 +43,6 @@ private struct PermissionHost: View {
     var body: some View {
         PermissionView(granted: granted, openSettings: PermissionWindow.openAccessibility, close: close)
             .ignoresSafeArea()
-            .environment(\.colorScheme, .dark)
             .task {
                 while !Task.isCancelled {
                     granted = AXIsProcessTrusted()

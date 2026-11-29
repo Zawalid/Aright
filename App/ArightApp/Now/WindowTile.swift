@@ -31,7 +31,7 @@ struct WindowTile: View {
         .overlay(
             shape.strokeBorder(border.opacity(dimmed ? 0.35 : 1), lineWidth: selected || lead ? 1.5 : 1)
         )
-        .shadow(color: .black.opacity(0.4), radius: 12, y: 7)
+        .shadow(color: Graphite.shadow, radius: 12, y: 7)
         .contentShape(shape)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Branding.Copy.tile(window, lead: lead))
@@ -46,7 +46,7 @@ struct WindowTile: View {
         HStack(spacing: 6) {
             ForEach(Array([0xFF5F57, 0xFEBC2E, 0x28C840].enumerated()), id: \.offset) { _, hex in
                 Circle()
-                    .fill(lead ? Color(hex: UInt32(hex)) : Color.white.opacity(0.18))
+                    .fill(lead ? Color(hex: UInt32(hex)) : Graphite.rim)
                     .frame(width: 9, height: 9)
             }
             Spacer(minLength: 0)
@@ -54,7 +54,7 @@ struct WindowTile: View {
         .padding(.horizontal, 10)
         .frame(height: Self.barHeight)
         .background(Graphite.titleBar)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.black.opacity(0.35)).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(Graphite.line).frame(height: 1) }
         .opacity(dimmed ? 0.2 : 1)
     }
 

@@ -377,7 +377,7 @@ struct LayoutEditorView: View {
                 .accessibilityLabel(Branding.Copy.shortcutFor(layout.name))
             }
             if let note = shortcut.note {
-                Text(note).font(.system(size: 12)).foregroundStyle(Color(hex: 0xFF7A6B))
+                Text(note).font(.system(size: 12)).foregroundStyle(Graphite.danger)
             }
         }
         .padding(.horizontal, 14)

@@ -96,7 +96,7 @@ struct Segments<Value: Hashable>: View {
                         .frame(maxWidth: widest)
                         .padding(.horizontal, 12)
                         .frame(height: 20)
-                        .background(shape.fill(on ? Color.white.opacity(0.17) : .clear))
+                        .background(shape.fill(on ? Graphite.thumb : .clear))
                         .contentShape(shape)
                 }
                 .buttonStyle(.plain)

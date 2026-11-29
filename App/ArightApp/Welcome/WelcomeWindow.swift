@@ -98,6 +98,5 @@ private struct WelcomeHost: View {
             putBackKeys: keys(.putBack), actions: actions
         )
         .ignoresSafeArea()
-        .environment(\.colorScheme, .dark)
     }
 }

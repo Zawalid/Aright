@@ -341,7 +341,7 @@ private struct DividerHandle: View {
             : CGPoint(x: middle * size.width, y: position * size.height)
         let long = min(44, length * 0.7)
         Capsule()
-            .fill(hovered || at != nil ? Graphite.mark : Color.white.opacity(0.55))
+            .fill(hovered || at != nil ? Graphite.mark : Graphite.soft)
             .frame(width: across ? 5 : long, height: across ? long : 5)
             // Short of the ends, so that two lines meeting do not cover each other.
             .frame(width: across ? 16 : max(length - 32, 20), height: across ? max(length - 32, 20) : 16)
@@ -388,7 +388,7 @@ private struct ToolPill: View {
             .padding(.horizontal, 9)
             .frame(height: 30)
             .background(
-                shape.fill(hovered && enabled ? (warns ? Color(hex: 0xFF6455).opacity(0.28) : Graphite.chosen) : .clear)
+                shape.fill(hovered && enabled ? (warns ? Graphite.danger.opacity(0.28) : Graphite.chosen) : .clear)
             )
             .opacity(enabled ? 1 : 0.3)
             .contentShape(shape)

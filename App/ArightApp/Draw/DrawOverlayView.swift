@@ -35,6 +35,8 @@ struct DrawOverlayView: View {
                     editor: editor, apps: state.apps, icons: icons, appName: appName, actions: actions, ui: $ui
                 )
                 .opacity(0.92)
+                // Over the dimmed screen the boxes are always the dark ones.
+                .environment(\.colorScheme, .dark)
                 .padding(8)
                 .allowsHitTesting(step == .drawing)
             }
@@ -48,7 +50,6 @@ struct DrawOverlayView: View {
         }
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
-        .environment(\.colorScheme, .dark)
     }
 
     private func appName(_ bundleID: String) -> String {

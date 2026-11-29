@@ -200,7 +200,7 @@ struct OnOff: View {
 
     var body: some View {
         Capsule()
-            .fill(on ? Graphite.mark : Color.white.opacity(0.18))
+            .fill(on ? Graphite.mark : Graphite.rim)
             .frame(width: 34, height: 20)
             .overlay(alignment: on ? .trailing : .leading) { Circle().fill(.white).padding(2) }
     }

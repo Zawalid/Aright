@@ -82,7 +82,7 @@ private struct WaitingCard: View {
             .frame(height: Self.height)
             .frame(maxWidth: 190, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            .background(shape.fill(hovered ? Graphite.chosen : Color.white.opacity(0.05)))
+            .background(shape.fill(hovered ? Graphite.chosen : Graphite.hover))
             .contentShape(shape)
         }
         .buttonStyle(.plain)

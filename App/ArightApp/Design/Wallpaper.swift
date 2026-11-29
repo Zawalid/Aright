@@ -4,6 +4,8 @@ import SwiftUI
 struct Wallpaper: View {
     var image: Image?
 
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         if let image {
             Color.clear.overlay { image.resizable().scaledToFill() }.clipped()
@@ -13,12 +15,18 @@ struct Wallpaper: View {
                 context.fill(
                     all,
                     with: .linearGradient(
-                        Gradient(colors: [Color(hex: 0x1F3B73), Color(hex: 0x7A4F9E), Color(hex: 0xE7826A)]),
+                        Gradient(colors: colors.sky.map { Color(hex: $0) }),
                         startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
-                context.fill(dune(size, left: 0.65, dip: 0.55, right: 0.45), with: .color(Color(hex: 0xF4C177)))
-                context.fill(dune(size, left: 0.82, dip: 0.88, right: 0.72), with: .color(Color(hex: 0x2B5F8F)))
+                context.fill(dune(size, left: 0.65, dip: 0.55, right: 0.45), with: .color(Color(hex: colors.far)))
+                context.fill(dune(size, left: 0.82, dip: 0.88, right: 0.72), with: .color(Color(hex: colors.near)))
             }
         }
+    }
+
+    private var colors: (sky: [UInt32], far: UInt32, near: UInt32) {
+        scheme == .dark
+            ? ([0x1F3B73, 0x6A4690, 0xC9705F], 0xD9A866, 0x244F78)
+            : ([0xA9BDF0, 0xC9B4E6, 0xF0B9A4], 0xF6DDB4, 0x9DB8DD)
     }
 
     private func dune(_ size: CGSize, left: CGFloat, dip: CGFloat, right: CGFloat) -> Path {

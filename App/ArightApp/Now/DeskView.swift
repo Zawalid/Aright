@@ -123,10 +123,10 @@ struct DeskView: View {
             }
         }
         .frame(width: max(frame.width, 1), height: max(frame.height, 1))
-        .background(shape.fill(ghost.isLead ? Graphite.mark.opacity(0.1) : Color.white.opacity(0.04)))
+        .background(shape.fill(ghost.isLead ? Graphite.markWash : Graphite.hover))
         .overlay(
             shape.strokeBorder(
-                ghost.isLead ? Graphite.mark : Color.white.opacity(0.55),
+                ghost.isLead ? Graphite.markLine : Graphite.soft,
                 style: StrokeStyle(lineWidth: ghost.isLead ? 2 : 1.5, dash: [6, 5]))
         )
         .offset(x: frame.minX, y: frame.minY)
@@ -142,7 +142,7 @@ struct DeskView: View {
         let x = area.minX + edge * area.width
         let share = state.seats.first?.frame.width ?? 0
         return Capsule()
-            .fill(held ? Graphite.mark : Color.white.opacity(0.5))
+            .fill(held ? Graphite.mark : Graphite.soft)
             .frame(width: 4, height: held ? 64 : 40)
             .frame(width: 22, height: 96)
             .contentShape(Rectangle())
@@ -382,7 +382,7 @@ struct Raised: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
             // The shadow belongs to the surface; on the whole view every word would cast its own.
-            .background(shape.fill(Graphite.card).shadow(color: .black.opacity(0.45), radius: 16, y: 10))
+            .background(shape.fill(Graphite.card).shadow(color: Graphite.shadow, radius: 16, y: 10))
             .overlay(shape.strokeBorder(Graphite.rim))
     }
 }

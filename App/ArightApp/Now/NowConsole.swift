@@ -155,6 +155,6 @@ struct ShapeThumb: View {
     private func fill(_ index: Int) -> Color {
         if index == 0, on { return Graphite.mark }
         let strength = index == 0 ? 0.42 : 0.2
-        return Color.white.opacity(on || hovered ? strength + 0.12 : strength)
+        return Graphite.text.opacity(on || hovered ? strength + 0.1 : strength * 0.8)
     }
 }

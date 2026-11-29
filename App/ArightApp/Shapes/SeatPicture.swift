@@ -48,7 +48,7 @@ struct SeatPicture: View {
 
     private var border: Color {
         if selected { return Graphite.text }
-        if rule == .inUse { return Graphite.mark }
+        if rule == .inUse { return Graphite.markLine }
         return hovered ? Graphite.soft : Graphite.rim
     }
 
@@ -61,7 +61,7 @@ struct SeatPicture: View {
             } else {
                 symbol("app.dashed")
             }
-        case .inUse: symbol("star", color: Graphite.mark)
+        case .inUse: symbol("star", color: Graphite.markText)
         case .next: symbol("macwindow")
         case .empty: symbol("minus")
         case .kind(let kind, _): symbol(kind.symbol)

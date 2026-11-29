@@ -17,6 +17,13 @@ public actor Engine {
     private let log: @Sendable (String) -> Void
     private var cycle: CycleState?
     private var history = History()
+    /// What each running automation moved and hid, kept apart so that its ending undoes only that.
+    private var records: [UUID: History] = [:]
+    /// The record the move in progress belongs to.
+    private var recording: UUID?
+    /// The person's requests still being carried out, and the automations waiting for them.
+    private var busy = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
     private var pending: PendingEdit?
     private var tail: Task<Void, Never>?
     private var aiming: Aiming?
@@ -61,19 +68,51 @@ public actor Engine {
     }
 
     public func arrange(screen: ScreenID? = nil) async -> Outcome {
-        request += 1
+        begin()
+        defer { finish() }
         return await inTurn { await self.performArrange(screen: screen) }
     }
 
     /// Arranges with one of the person's shapes, starting a new cycle at it. Nothing moves when it cannot be shown.
     public func arrange(screen: ScreenID? = nil, shape: UUID) async -> Outcome {
-        request += 1
+        begin()
+        defer { finish() }
         return await inTurn { await self.performArrange(screen: screen, forcing: shape) }
+    }
+
+    /// The same for an automation, which waits for the person and is stopped by them.
+    public func arrange(screen: ScreenID?, shape: UUID, record: UUID) async -> Outcome {
+        await waitForPerson()
+        let ticket = request
+        return await inTurn {
+            await self.performArrange(screen: screen, forcing: shape, record: record, ticket: ticket)
+        }
+    }
+
+    /// Hides every other app for an automation.
+    public func hide(except kept: Set<String>, record: UUID) async {
+        await waitForPerson()
+        let ticket = request
+        await inTurn { await self.performHide(except: kept, record: record, ticket: ticket) }
+    }
+
+    /// Undoes what a record still holds: windows nobody has moved since, and apps no other record keeps hidden.
+    public func end(_ record: UUID) async -> Outcome {
+        await waitForPerson()
+        return await inTurn { await self.performEnd(record) }
+    }
+
+    /// Returns once nothing the person asked for is still going on.
+    public func waitForPerson() async {
+        while busy > 0 || aiming != nil {
+            await withCheckedContinuation { waiters.append($0) }
+        }
     }
 
     /// Starts aiming at what a press would do now. Nothing moves until it is applied.
     public func beginAim() async -> Result<AimView, AimRefusal> {
-        request += 1
+        begin()
+        defer { finish() }
         return await inTurn { await self.performBeginAim() }
     }
 
@@ -89,23 +128,28 @@ public actor Engine {
 
     /// Moves the windows as aimed. Nil when not aiming.
     public func applyAim() async -> Outcome? {
-        request += 1
+        begin()
+        defer { finish() }
         return await inTurn { await self.performApplyAim() }
     }
 
     public func cancelAim() async {
         await inTurn { await self.endAim() }
+        wake()
     }
 
     public func putBack() async -> Outcome {
-        request += 1
+        begin()
+        defer { finish() }
         return await inTurn { await self.performPutBack() }
     }
 
-    /// Opens what a layout needs, waits for its windows, and places them. A newer request stops it before it moves
-    /// anything. The waiting is not queued, so that the newer request does not wait behind it.
-    public func apply(_ layout: Layout) async -> Outcome {
-        request += 1
+    /// Opens what a layout needs, waits for its windows, and places them. A newer request of the person's stops it
+    /// before it moves anything. The waiting is not queued, so that the newer request does not wait behind it. With a
+    /// record it is an automation's: it waits for the person and does not stop what they asked for.
+    public func apply(_ layout: Layout, on screen: ScreenID? = nil, record: UUID? = nil) async -> Outcome {
+        if record == nil { begin() } else { await waitForPerson() }
+        defer { if record == nil { finish() } }
         let ticket = request
         guard system.isTrusted else { return .needsPermission }
         var present = Set(LayoutRunner.usable(await system.snapshot()).map(\.window.bundleID))
@@ -144,7 +188,10 @@ public actor Engine {
         let elsewhere = absent.filter { running.contains($0) }
         missing += absent.filter { !running.contains($0) }.map { .app($0) }
         let named = missing
-        return await inTurn { await self.performLayout(layout, ticket: ticket, missing: named, elsewhere: elsewhere) }
+        return await inTurn {
+            await self.performLayout(
+                layout, ticket: ticket, missing: named, elsewhere: elsewhere, on: screen, record: record)
+        }
     }
 
     /// What `arrange` would do now. Changes nothing.
@@ -159,12 +206,31 @@ public actor Engine {
     /// Makes the next press a first press, so a changed setting shows from the start.
     public func restartCycle() async {
         await inTurn { await self.clearCycle() }
+        wake()
     }
 
     public var canPutBack: Bool { !history.isEmpty }
 
     public func setPending(_ edit: PendingEdit?) async {
         await inTurn { await self.keep(edit) }
+        wake()
+    }
+
+    private func begin() {
+        request += 1
+        busy += 1
+    }
+
+    private func finish() {
+        busy -= 1
+        wake()
+    }
+
+    /// Lets waiting automations look again.
+    private func wake() {
+        let waiting = waiters
+        waiters = []
+        for waiter in waiting { waiter.resume() }
     }
 
     private func endAim() {
@@ -460,13 +526,16 @@ public actor Engine {
     // MARK: Layouts
 
     private func performLayout(
-        _ layout: Layout, ticket: Int, missing: [OpenItem], elsewhere: [String]
+        _ layout: Layout, ticket: Int, missing: [OpenItem], elsewhere: [String], on wanted: ScreenID?, record: UUID?
     ) async -> Outcome {
         guard ticket == request else { return .superseded }
+        recording = record
+        defer { recording = nil }
         clearCycle()
         let snapshot = await system.snapshot()
         relaxMinimums(snapshot)
-        guard let screen = LayoutRunner.screen(for: layout, in: snapshot) else { return .nothingToArrange }
+        let sent = snapshot.screens.first { $0.id == wanted }
+        guard let screen = sent ?? LayoutRunner.screen(for: layout, in: snapshot) else { return .nothingToArrange }
         let usable = LayoutRunner.usable(snapshot).map(\.window)
         let seating = LayoutRunner.seating(layout, windows: usable)
         let candidates = Candidates(screen: screen, ordered: seating.map(\.window))
@@ -507,7 +576,7 @@ public actor Engine {
                 if let opener = await launcher.opener(of: item) { kept.insert(opener) }
             }
             hidden = await launcher.hide(except: kept)
-            history.record(hidden: hidden)
+            note(hidden: hidden, kept: kept)
         }
         await system.raise(seated, focus: seated.first)
 
@@ -554,7 +623,13 @@ public actor Engine {
 
     // MARK: Doing
 
-    private func performArrange(screen: ScreenID?, forcing: UUID? = nil, aimed: Target? = nil) async -> Outcome {
+    private func performArrange(
+        screen: ScreenID?, forcing: UUID? = nil, aimed: Target? = nil, record: UUID? = nil, ticket: Int? = nil
+    ) async -> Outcome {
+        // An automation the person overtook while it waited its turn.
+        if let ticket, ticket != request { return .superseded }
+        recording = record
+        defer { recording = nil }
         aiming = nil
         guard system.isTrusted else { return .needsPermission }
         let snapshot = await system.snapshot()
@@ -672,10 +747,68 @@ public actor Engine {
     ) async -> [WindowID: CGRect] {
         let moves = targets.compactMap { window, to in from[window].map { Move(window: window, from: $0, to: to) } }
         history.record(moves, order: order)
+        if let recording { records[recording, default: History()].record(moves, order: order) }
         let actual = await system.apply(targets, animated: store.animates)
         // A window that did not answer keeps its earlier place on record; put back skips it if it is gone.
-        history.settle(actual)
+        settle(actual)
         return actual
+    }
+
+    private func settle(_ actual: [WindowID: CGRect]) {
+        history.settle(actual)
+        if let recording { records[recording]?.settle(actual) }
+    }
+
+    /// Keeps what was hidden. An app an earlier record already holds hidden is this one's to keep hidden too.
+    private func note(hidden: [String], kept: Set<String>) {
+        history.record(hidden: hidden)
+        guard let recording else { return }
+        let held = records.filter { $0.key != recording }.flatMap(\.value.hiddenApps).filter { !kept.contains($0) }
+        records[recording, default: History()].record(hidden: hidden + held)
+    }
+
+    private func performHide(except kept: Set<String>, record: UUID, ticket: Int) async {
+        guard ticket == request, system.isTrusted else { return }
+        recording = record
+        defer { recording = nil }
+        note(hidden: await launcher.hide(except: kept), kept: kept)
+    }
+
+    private func performEnd(_ record: UUID) async -> Outcome {
+        guard system.isTrusted else { return .needsPermission }
+        guard var undone = records.removeValue(forKey: record) else { return .nothingToPutBack }
+        let others = Set(records.values.flatMap(\.hiddenApps))
+        let shown = undone.takeHidden().filter { !others.contains($0) }
+        let snapshot = await show(shown, waitingFor: undone.windows)
+        let there = snapshot.windows.filter { !$0.isMinimized && !$0.isHidden && !$0.isFullScreen }
+        let current = Dictionary(uniqueKeysWithValues: there.map { ($0.window.id, $0.window.frame) })
+        let restoration = undone.takeUntouched(current, screens: snapshot.screens)
+        var returned: [WindowID: CGRect] = [:]
+        if let restoration {
+            returned = await system.apply(restoration.frames, animated: store.animates)
+            // Nobody asked just now, so the keys stay with the window in use.
+            await system.raise(restoration.order, focus: nil)
+            clearCycle()
+        }
+        history.release(returned: returned, shown: shown)
+        log("automation ended: \(returned.count) windows returned, \(shown.count) apps shown")
+        return returned.isEmpty && shown.isEmpty ? .nothingToPutBack : .restored
+    }
+
+    /// Shows hidden apps again and looks until the windows wanted are on the desktop, or for a moment.
+    private func show(_ apps: [String], waitingFor wanted: Set<WindowID>) async -> SystemSnapshot {
+        var snapshot = await system.snapshot()
+        guard !apps.isEmpty else { return snapshot }
+        await launcher.unhide(apps)
+        // Hidden windows are not on the desktop until their app has shown them again.
+        var waited = Duration.zero
+        repeat {
+            await pause(Self.look)
+            waited += Self.look
+            snapshot = await system.snapshot()
+        } while waited < Self.moment
+            && !wanted.isSubset(of: snapshot.windows.filter { !$0.isHidden }.map(\.window.id))
+        return snapshot
     }
 
     private func frames(_ arrangement: Arrangement) -> [WindowID: CGRect] {
@@ -694,7 +827,7 @@ public actor Engine {
         guard !suspects.isEmpty else { return false }
         try? await Task.sleep(for: Self.settling)
         let settled = await system.frames(of: suspects)
-        history.settle(settled)
+        settle(settled)
         let area = candidates.screen.usable
         var learned = false
         for window in candidates.ordered {
@@ -733,19 +866,8 @@ public actor Engine {
     private func performPutBack() async -> Outcome {
         guard system.isTrusted else { return .needsPermission }
         let hidden = history.takeHidden()
-        var snapshot = await system.snapshot()
-        if !hidden.isEmpty {
-            await launcher.unhide(hidden)
-            // Hidden windows are not on the desktop until their app has shown them again.
-            let wanted = history.windows
-            var waited = Duration.zero
-            repeat {
-                await pause(Self.look)
-                waited += Self.look
-                snapshot = await system.snapshot()
-            } while waited < Self.moment
-                && !wanted.isSubset(of: snapshot.windows.filter { !$0.isHidden }.map(\.window.id))
-        }
+        for record in records.keys { records[record]?.forgetHidden() }
+        let snapshot = await show(hidden, waitingFor: history.windows)
         let alive = snapshot.windows.filter { !$0.isMinimized && !$0.isHidden && !$0.isFullScreen }
         cycle = nil
         pending = nil

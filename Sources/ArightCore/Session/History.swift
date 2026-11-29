@@ -78,6 +78,30 @@ public struct History: Sendable {
         return Restoration(frames: frames, order: order.filter { alive.contains($0) })
     }
 
+    /// As `take`, but only for windows still where they were left. The history is empty afterwards.
+    public mutating func takeUntouched(_ current: [WindowID: CGRect], screens: [ScreenInfo]) -> Restoration? {
+        entries = entries.filter { window, entry in
+            current[window].map { now in entry.left.contains { $0.isClose(to: now) } } ?? false
+        }
+        return take(alive: Set(current.keys), screens: screens)
+    }
+
+    /// Forgets what has already been undone by other means: windows back at their first place, and apps shown again.
+    public mutating func release(returned: [WindowID: CGRect], shown: [String]) {
+        for (window, frame) in returned where entries[window]?.original.isClose(to: frame) == true {
+            entries[window] = nil
+        }
+        hidden.removeAll { shown.contains($0) }
+    }
+
+    /// The apps on record as hidden.
+    public var hiddenApps: [String] { hidden }
+
+    /// Apps shown again by other means.
+    public mutating func forgetHidden() {
+        hidden = []
+    }
+
     /// A frame that is less than half visible, because its screen is gone or smaller, is pulled inside a screen.
     private static func visible(_ frame: CGRect, on screens: [ScreenInfo]) -> CGRect {
         let overlap = { (screen: ScreenInfo) -> CGFloat in

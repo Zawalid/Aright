@@ -14,7 +14,7 @@ private let left = CGRect(x: 4, y: 4, width: 494, height: 992)
 private let right = CGRect(x: 502, y: 4, width: 494, height: 992)
 
 /// Opens nothing, but remembers what it was asked and hides windows of the desktop in memory.
-private final class FakeLauncher: Launching, @unchecked Sendable {
+final class FakeLauncher: Launching, @unchecked Sendable {
     private let lock = NSLock()
     private let system: FakeWindowSystem
     private var asked: [OpenItem] = []
@@ -69,7 +69,7 @@ private final class FakeLauncher: Launching, @unchecked Sendable {
 }
 
 /// Time that passes only when the engine waits. Something can be made to happen at a given wait.
-private final class FakeClock: @unchecked Sendable {
+final class FakeClock: @unchecked Sendable {
     private let lock = NSLock()
     private var waited = Duration.zero
     private var count = 0

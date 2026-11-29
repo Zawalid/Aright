@@ -77,3 +77,13 @@ private func move(_ window: UInt32, _ from: CGRect, _ to: CGRect) -> Move {
     history.record([move(1, r(0), r(500))], order: [id(1), id(3), id(2)])
     #expect(history.take(alive: [id(1), id(2), id(3)], screens: [mainScreen])?.order == [id(2), id(1), id(3)])
 }
+
+@Test func onlyWindowsStillWhereTheyWereLeftAreTaken() {
+    var history = History()
+    let (from, to) = (CGRect(x: 0, y: 0, width: 100, height: 100), CGRect(x: 200, y: 0, width: 100, height: 100))
+    history.record([Move(window: id(1), from: from, to: to), Move(window: id(2), from: from, to: to)], order: [])
+    let current = [id(1): to.offsetBy(dx: 1, dy: 0), id(2): to.offsetBy(dx: 9, dy: 0)]
+    let restoration = history.takeUntouched(current, screens: [mainScreen])
+    #expect(restoration?.frames == [id(1): from])
+    #expect(history.isEmpty)
+}

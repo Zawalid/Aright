@@ -21,7 +21,7 @@ screen; hold to aim; a shape map; a glass menu bar panel; first run; an icon; up
 
 Not planned (my call): moving windows between desktops; an AI model; learning from manual moves; accounts, sync or
 telemetry; payment and licensing; the public release (website, updates, DMG, Homebrew), which keeps its own later plan;
-a light appearance.
+anything the mockup does not show.
 
 Anti-goals: anything needing setup before the first press; windows moving when nobody asked, except by an automation the
 person switched on; the same input giving different results; stutter; a window that cannot be brought back; a screen that
@@ -35,25 +35,28 @@ looks like a settings form instead of the person's desktop.
 - **Automation:** a trigger and the steps it runs.
 - **The lit seat:** the one for the window in use.
 
-## 4. Look and motion (**agreed** 2026-11-28, replaces direction A, smoked glass)
+## 4. Look and motion (**agreed** 2026-11-29, one stage; replaces the dark only look)
 
-The reference is the built Now page (`App/ArightApp/Now/`, offscreen renders) and `docs/design/audit-1.md`, third to
-fifth pass. The mockup `design-v1.html` stays the reference for what each page contains, not for how it looks.
+The reference is the clickable mockup `.superpowers/brainstorm/aright-a/mockup2.html` (local only, it embeds app icons).
 
-- Dark only, solid neutral macOS surfaces (`Graphite` in `Theme.swift`). No glass inside the window, no gradients,
-  glows or boxes around groups of controls.
-- Marigold `#FFC247` for what is chosen or in use, drawing and cutting, and main actions. Other colour only from app
-  icons.
-- A window picture: neutral body, a title strip with the three buttons, large icon, app name and window title in the
-  middle; it drops the title, then the name, as it shrinks. Previews are dashed outlines over dimmed windows.
-- The main action is the marigold key. Toolbar buttons are bare symbols that highlight on hover.
-- App window: 1040 x 860 points by default, minimum 980 x 720. The desk keeps the screen's aspect ratio. No wallpaper
-  is read.
+- Light and dark, flat opaque surfaces (`Graphite` in `Theme.swift`). A setting chooses Match Mac (default), Light or
+  Dark, and every surface of the app follows it. No glass, glows or gradients (the Arrange key and the wallpaper keep
+  theirs).
+- Marigold for what is chosen or in use, drawing and cutting, and main actions. Green only for a state that is fine,
+  red only for a problem. Other colour only from app icons, including a light wash of a window picture in its app's
+  colour.
+- Pages are tabs in the middle of the title bar, with "Show me around" at the left and the app's state at the right.
+- Now, Shapes, Layouts and Automations share one frame: the person's own things listed at the left (not on Now), the
+  drawn screen with its name above, its main key below and a tray under that, and one full height column at the right.
+- Rows are a tinted icon tile, a title and one plain line. Choices that are about places are pictures.
+- Apps is a grid of app cards. General is the app, two state cards, and two columns of settings.
+- App window: 1180 x 760 points by default, from 1080 x 680 to 1360 x 880. The desk keeps the screen's aspect ratio.
+  No wallpaper is read.
 - Motion: seats are taken with a short spring, one after another; Reduce Motion turns it off.
-- New pages reuse the shared tokens, buttons and window picture, so a later polish pass changes them all at once.
-- Menu panel, shape map and permission window take this look in the polish pass.
+- New pages reuse the shared tokens, buttons, rows and window picture.
 - Every control works from the keyboard and has an accessibility label; drag actions have a button or menu equivalent
   (my call).
+- Each automation keeps its last runs: when, and what came of it. No window titles.
 
 ## 5. Shapes
 
@@ -173,6 +176,9 @@ While aiming, its keys use the arrange shortcut's own modifiers, are registered 
 over saved shortcuts on the same keys.
 
 ## 7. Pages
+
+Section 4 says how they are laid out. Settings is called General and holds Appearance. Each automation shows its last
+runs (**agreed** 2026-11-29).
 
 **Now.** The chosen screen with what the key will do, "Shape i of n", Put back, Arrange, waiting windows, shape strip,
 and the inspector: seats (with a menu per seat: make main, set the app's preference, ignore the app), main width, gap,

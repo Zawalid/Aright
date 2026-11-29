@@ -79,7 +79,10 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
     }
 
     public func kind(for bundleID: String) -> AppKind? {
-        if let saved = savedKinds[bundleID] { return saved }
+        // A saved name that is no kind any more is no choice at all.
+        if let saved = lock.withLock({ kinds[bundleID] }), saved.isEmpty || AppKind(rawValue: saved) != nil {
+            return AppKind(rawValue: saved)
+        }
         return AppKind.guess(bundleID: bundleID)
     }
 

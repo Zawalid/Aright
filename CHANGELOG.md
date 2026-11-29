@@ -11,4 +11,6 @@
 - Your own shapes: start from a ready made one or your windows, draw lines to cut their boxes, split, remove and resize them, or make one
   over the screen itself (Control-Option-D). Each box says what goes in it, and your shapes join the cycle.
 - Hold the shortcut to aim: outlines over the screen, the shape and the big window picked by key, applied on release.
+- An Apps page for each app's preference and kind, and a Settings page with recordable shortcuts, one per shape if
+  wanted, open at login and the Dock icon.
 - `aright://` links, and a local log of each press.

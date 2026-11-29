@@ -47,6 +47,8 @@ public final class AppsModel {
     }
 
     private func apply() async {
+        // The choice shows at once; the windows are looked at after.
+        list()
         await refresh()
         await changed()
     }

@@ -11,12 +11,14 @@ final class ShortcutRecorder {
         capture: @escaping @MainActor @Sendable (Shortcut) -> Void, cancel: @escaping @MainActor @Sendable () -> Void
     ) {
         stop()
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let modifiers = Self.modifiers(event.modifierFlags)
             let escape = event.keyCode == 53 && modifiers.isEmpty
             let code = UInt32(event.keyCode)
             MainActor.assumeIsolated {
                 if escape {
+                    // Stopped here too: a hidden window may not tell the page to stop it.
+                    self?.stop()
                     cancel()
                 } else {
                     capture(Shortcut(keyCode: code, modifiers: modifiers))
@@ -27,8 +29,11 @@ final class ShortcutRecorder {
         // Leaving the window leaves the recorder, so that the keys are not left switched off.
         observer = NotificationCenter.default.addObserver(
             forName: NSWindow.didResignKeyNotification, object: nil, queue: .main
-        ) { _ in
-            MainActor.assumeIsolated { cancel() }
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.stop()
+                cancel()
+            }
         }
     }
 

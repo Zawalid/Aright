@@ -15,6 +15,8 @@ Status: in development, not released. Verified only on macOS 26; the minimum is 
   Drag one app onto another to swap them, pick a shape, set the main width, the gap and the windows per screen.
 - **Shapes** in the window's sidebar: start from a ready made shape or your windows as they are, cut boxes by drawing
   lines or with buttons, remove and resize them, and say what goes in each. **Control-Option-D** draws one on the screen itself.
+- **Apps** says how each app likes to sit and what kind it is. **Settings** records your own shortcuts (they need
+  Control, or Command with Option) and holds the other options.
 - Links: `aright://arrange`, `aright://putback`, `aright://open`.
 
 Three to six windows per screen get a seat (four by default); the rest wait behind. Your shapes are kept in

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 
 @testable import ArightCore
@@ -86,4 +87,10 @@ private func open(_ pairs: [(String, String)]) -> [ManagedWindow] {
 
 private struct Fixed: ShapeProviding {
     let shapes: [UserShape]
+}
+
+@Test func aKindThatNoLongerExistsFallsBackToTheGuess() throws {
+    let suite = Suite()
+    suite.defaults.set(try JSONEncoder().encode([chrome: "spreadsheet"]), forKey: "kinds")
+    #expect(suite.store().kind(for: chrome) == .browser)
 }

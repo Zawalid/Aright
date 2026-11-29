@@ -31,7 +31,7 @@ struct SettingsHost: View {
         screen.shortcuts = model.rows.map { line in
             SettingsScreen.ShortcutRow(
                 action: line.action, title: line.name ?? Branding.Copy.actionName(line.action),
-                shortcut: line.shortcut)
+                shortcut: line.shortcut, isTaken: line.isTaken)
         }
         screen.listening = model.listening
         screen.refusal = model.refusal.map { refusal in

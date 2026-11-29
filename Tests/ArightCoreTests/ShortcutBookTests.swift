@@ -33,9 +33,15 @@ private func combo(_ key: UInt32, _ modifiers: Modifiers = [.control, .option]) 
     var book = ShortcutBook.standard
     #expect(book.set(combo(keyJ, []), for: .draw) == .needsModifier)
     #expect(book.set(combo(keyJ, [.shift]), for: .draw) == .needsModifier)
+    // Option types characters, and Command alone belongs to the app in front.
+    #expect(book.set(combo(keyJ, [.option]), for: .draw) == .needsModifier)
+    #expect(book.set(combo(keyJ, [.option, .shift]), for: .draw) == .needsModifier)
+    #expect(book.set(combo(keyJ, [.command]), for: .draw) == .needsModifier)
+    #expect(book.set(combo(keyJ, [.command, .shift]), for: .draw) == .needsModifier)
     #expect(book[.draw] == combo(keyD))
-    #expect(book.set(combo(keyJ, [.command]), for: .draw) == nil)
-    #expect(book[.draw] == combo(keyJ, [.command]))
+    #expect(book.set(combo(keyJ, [.command, .option]), for: .draw) == nil)
+    #expect(book.set(combo(keyJ, [.control]), for: .draw) == nil)
+    #expect(book[.draw] == combo(keyJ, [.control]))
 }
 
 @Test func twoActionsCannotShareOne() {
@@ -74,7 +80,7 @@ private func combo(_ key: UInt32, _ modifiers: Modifiers = [.control, .option]) 
     var book = ShortcutBook.standard
     let kept = UUID()
     _ = book.set(combo(keyJ), for: .shape(kept))
-    _ = book.set(combo(keyJ, [.option]), for: .layout(UUID()))
+    _ = book.set(combo(keyJ, [.control]), for: .layout(UUID()))
     book.forget { action in
         if case .shape(let id) = action { return id == kept }
         if case .layout = action { return false }

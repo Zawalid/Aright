@@ -160,3 +160,33 @@ private struct Panel {
     panel.model.setOpensAtLogin(false)
     #expect(panel.model.login == .on && panel.model.loginFailed)
 }
+
+@MainActor @Test func aShortcutAnotherAppHasIsMarkedOnItsRow() {
+    let panel = Panel()
+    panel.keys.refused = [combo(2)]
+    _ = panel.model.bindAll()
+    #expect(panel.model.rows.filter(\.isTaken).map(\.action) == [.draw])
+    panel.model.record(.draw)
+    panel.model.capture(combo(38))
+    #expect(panel.model.rows.filter(\.isTaken).isEmpty)
+}
+
+@MainActor @Test func anOldShortcutThatCannotBeTakenBackIsMarked() {
+    let panel = Panel()
+    _ = panel.model.bindAll()
+    panel.keys.refused = [combo(38), combo(2)]
+    panel.model.record(.draw)
+    panel.model.capture(combo(38))
+    #expect(panel.model.rows.filter(\.isTaken).map(\.action) == [.draw])
+}
+
+@MainActor @Test func keysForAShapeThatIsGoneAreNotKept() {
+    let panel = Panel()
+    _ = panel.model.bindAll()
+    panel.model.record(.shape(panel.shape.id))
+    panel.removeShapes()
+    panel.model.capture(combo(38))
+    #expect(panel.model.listening == nil && !panel.keys.suspended)
+    #expect(panel.keys.bound[.shape(panel.shape.id)] == nil)
+    #expect(panel.store.shortcuts[.shape(panel.shape.id)] == nil)
+}

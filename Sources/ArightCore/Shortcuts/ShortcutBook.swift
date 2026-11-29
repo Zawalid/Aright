@@ -8,7 +8,7 @@ public enum ShortcutAction: Hashable, Sendable, Codable {
 }
 
 public enum ShortcutRefusal: Equatable, Sendable {
-    /// Without Control, Option or Command it would swallow typing.
+    /// Without Control, or Command with Option, it would take keys that type or that the app in front uses.
     case needsModifier
     case usedBy(ShortcutAction)
     /// Holding the arrange shortcut uses this one to aim.
@@ -46,7 +46,8 @@ public struct ShortcutBook: Equatable, Sendable, Codable {
 
     /// Why `action` cannot have `shortcut`, nil when it can.
     public func checking(_ shortcut: Shortcut, for action: ShortcutAction) -> ShortcutRefusal? {
-        if shortcut.modifiers.isDisjoint(with: [.control, .option, .command]) { return .needsModifier }
+        let held = shortcut.modifiers
+        if !held.contains(.control), !held.isSuperset(of: [.command, .option]) { return .needsModifier }
         if let other = entries.first(where: { $0.action != action && $0.shortcut == shortcut }) {
             return .usedBy(other.action)
         }

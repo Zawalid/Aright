@@ -85,3 +85,13 @@ All 11 checks passed. Slowest press 350 ms, above the 300 ms target; a press tha
 - [ ] With VoiceOver on: the aim is spoken, Return arranges, Escape cancels
 - [ ] Holding with nothing open says there is nothing to arrange
 
+## Stage 4 part A, to check by hand (not verified)
+
+- [ ] Apps lists the open apps; a choice changes the next press; the round arrow goes back
+- [ ] Recording a shortcut: new keys work at once, old ones stop, Escape and leaving the window keep the old ones
+- [ ] A new arrange shortcut taps and holds like the old one, and the key on Now shows it
+- [ ] A shape's own shortcut arranges with that shape
+- [ ] Every switch and slider does what it says and is kept after quitting
+- [ ] Open at login, and the Dock icon switch
+- [ ] Press log opens in Finder
+

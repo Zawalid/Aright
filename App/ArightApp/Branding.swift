@@ -39,6 +39,7 @@ enum Branding {
         static let shortcuts = "Shortcuts"
         static let shortcutsHint = "Click a shortcut, then press the new keys. Escape leaves it as it was."
         static let pressKeys = "Press keys"
+        static let takenNote = "Another app is using these keys."
         static let setShortcut = "Set"
         static let arranging = "Arranging"
         static let thisMac = "This Mac"
@@ -76,7 +77,7 @@ enum Branding {
         static func shortcutFor(_ name: String) -> String { "Shortcut for \(name)" }
         static func shortcutRefusal(_ refusal: ShortcutRefusal, name: (ShortcutAction) -> String) -> String {
             switch refusal {
-            case .needsModifier: "Add Control, Option or Command."
+            case .needsModifier: "Add Control, or Command with Option."
             case .usedBy(let other): "Already used by \(name(other))."
             case .reserved: "Holding Arrange uses these keys."
             case .taken: "Another app is using these keys."

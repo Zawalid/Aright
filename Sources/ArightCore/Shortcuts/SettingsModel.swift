@@ -33,6 +33,8 @@ public struct ShortcutLine: Equatable, Sendable {
     /// The name of a person's shape; nil for Aright's own actions.
     public let name: String?
     public let shortcut: Shortcut?
+    /// The system refused it, so it does nothing until changed.
+    public let isTaken: Bool
 }
 
 /// The state behind the Settings page.
@@ -58,6 +60,8 @@ public final class SettingsModel {
     private let loginItem: any LoginItem
     private let changed: @Sendable () async -> Void
     private let dockChanged: (Bool) -> Void
+    /// Actions whose shortcut the system refused.
+    private var taken: Set<ShortcutAction> = []
 
     public init(
         store: any ChoiceStore, shapes: any ShapeProviding, keys: any ShortcutRegistrar, login: any LoginItem,
@@ -81,9 +85,12 @@ public final class SettingsModel {
     public func bindAll() -> [ShortcutAction] {
         refresh()
         let book = store.shortcuts
-        return book.actions.filter { action in
+        let refused = book.actions.filter { action in
             book[action].map { !keys.bind($0, to: action) } ?? false
         }
+        taken = Set(refused)
+        read()
+        return refused
     }
 
     /// Reads everything again, dropping the shortcuts of shapes that are gone.
@@ -109,6 +116,11 @@ public final class SettingsModel {
     /// The keys typed while listening.
     public func capture(_ shortcut: Shortcut) {
         guard let action = listening else { return }
+        if case .shape(let id) = action, !shapes.shapes.contains(where: { $0.id == id }) {
+            cancelRecording()
+            refresh()
+            return
+        }
         var book = store.shortcuts
         let old = book[action]
         if let refused = book.set(shortcut, for: action) {
@@ -118,11 +130,13 @@ public final class SettingsModel {
         keys.resume()
         keys.unbind(action)
         guard keys.bind(shortcut, to: action) else {
-            if let old { _ = keys.bind(old, to: action) }
+            if let old, !keys.bind(old, to: action) { taken.insert(action) }
             keys.suspend()
             refusal = .taken
+            read()
             return
         }
+        taken.remove(action)
         store.shortcuts = book
         listening = nil
         refusal = nil
@@ -140,6 +154,7 @@ public final class SettingsModel {
         var book = store.shortcuts
         guard book.set(nil, for: action) == nil else { return }
         keys.unbind(action)
+        taken.remove(action)
         store.shortcuts = book
         read()
     }
@@ -197,12 +212,14 @@ public final class SettingsModel {
         login = loginItem.state
         let book = store.shortcuts
         let fixed = [ShortcutAction.arrange, .putBack, .draw].map {
-            ShortcutLine(action: $0, name: nil, shortcut: book[$0])
+            ShortcutLine(action: $0, name: nil, shortcut: book[$0], isTaken: taken.contains($0))
         }
         rows =
             fixed
             + shapes.shapes.map {
-                ShortcutLine(action: .shape($0.id), name: $0.name, shortcut: book[.shape($0.id)])
+                ShortcutLine(
+                    action: .shape($0.id), name: $0.name, shortcut: book[.shape($0.id)],
+                    isTaken: taken.contains(.shape($0.id)))
             }
     }
 }

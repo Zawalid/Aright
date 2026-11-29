@@ -8,6 +8,7 @@ struct SettingsScreen {
         let action: ShortcutAction
         let title: String
         let shortcut: Shortcut?
+        var isTaken = false
     }
 
     var shortcuts: [ShortcutRow] = []
@@ -127,8 +128,8 @@ struct SettingsPage: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(Branding.Copy.shortcutFor(row.title))
             }
-            if listening, let refusal = state.refusal {
-                Text(refusal).font(.system(size: 12)).foregroundStyle(Color(hex: 0xFF7A6B))
+            if let note = listening ? state.refusal : (row.isTaken ? Branding.Copy.takenNote : nil) {
+                Text(note).font(.system(size: 12)).foregroundStyle(Color(hex: 0xFF7A6B))
             }
         }
         .padding(.horizontal, 14)

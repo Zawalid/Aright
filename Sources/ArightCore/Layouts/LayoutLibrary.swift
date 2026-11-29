@@ -1,0 +1,114 @@
+import Foundation
+
+public enum ImportRefusal: Error, Equatable, Sendable {
+    case unreadable, newerVersion, tooLarge, empty
+}
+
+/// What a file would add, before anything is added.
+public struct ImportPlan: Equatable, Sendable {
+    public let layouts: [Layout]
+    /// Every command line in them, for the person to agree to or not.
+    public var commands: [String] { layouts.flatMap(\.commands) }
+}
+
+/// The person's layouts, kept in one file, with import and export.
+public final class LayoutLibrary: @unchecked Sendable {
+    /// A file of layouts larger than this is not one.
+    private static let largest = 1_000_000
+
+    private let format = VersionedFile<Layout>(name: "layouts", isValid: { $0.isValid })
+    private let file: URL
+    private let lock = NSLock()
+    private var kept: [Layout] = []
+    private var found: LibraryProblem?
+    private var locked = false
+
+    public init(file: URL, now: @Sendable () -> Date = { Date() }) {
+        self.file = file
+        (kept, found, locked) = format.load(file, at: now())
+    }
+
+    public var layouts: [Layout] { lock.withLock { kept } }
+    public var problem: LibraryProblem? { lock.withLock { found } }
+
+    /// Adds the layout, or replaces the one with its identifier.
+    public func save(_ layout: Layout) -> Bool {
+        guard layout.isValid else { return false }
+        return change { layouts in
+            if let index = layouts.firstIndex(where: { $0.id == layout.id }) {
+                layouts[index] = layout
+            } else {
+                layouts.append(layout)
+            }
+        }
+    }
+
+    public func delete(_ id: UUID) -> Bool {
+        change { layouts in layouts.removeAll { $0.id == id } }
+    }
+
+    /// Writes every layout to a file to be shared. Agreements to commands stay here.
+    public func export(to place: URL) -> Bool {
+        let shared = layouts.map { layout in
+            var copy = layout
+            copy.approvedCommands = []
+            return copy
+        }
+        do {
+            try format.write(shared, to: place)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Reads a file without adding anything or running anything.
+    public func reading(_ place: URL) -> Result<ImportPlan, ImportRefusal> {
+        guard let size = (try? FileManager.default.attributesOfItem(atPath: place.path))?[.size] as? Int else {
+            return .failure(.unreadable)
+        }
+        guard size <= Self.largest else { return .failure(.tooLarge) }
+        guard let data = try? Data(contentsOf: place) else { return .failure(.unreadable) }
+        switch format.content(of: data) {
+        case .newer: return .failure(.newerVersion)
+        case .unreadable: return .failure(.unreadable)
+        case .items(let layouts, partial: _):
+            guard !layouts.isEmpty else { return .failure(.empty) }
+            return .success(
+                ImportPlan(
+                    layouts: layouts.map { layout in
+                        var copy = layout
+                        copy.approvedCommands = []
+                        return copy
+                    }))
+        }
+    }
+
+    /// Adds what a file holds beside what is already here.
+    public func accept(_ plan: ImportPlan, runningCommands: Bool) -> Bool {
+        change { layouts in
+            for var layout in plan.layouts {
+                if layouts.contains(where: { $0.id == layout.id }) { layout.id = UUID() }
+                layout.approvedCommands = runningCommands ? Set(layout.commands) : []
+                layouts.append(layout)
+            }
+        }
+    }
+
+    private func change(_ edit: (inout [Layout]) -> Void) -> Bool {
+        lock.withLock {
+            guard !locked else { return false }
+            var next = kept
+            edit(&next)
+            do {
+                try format.write(next, to: file)
+            } catch {
+                found = .cannotSave
+                return false
+            }
+            kept = next
+            if found == .cannotSave { found = nil }
+            return true
+        }
+    }
+}

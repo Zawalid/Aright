@@ -15,12 +15,18 @@ Status: in development, not released. Verified only on macOS 26; the minimum is 
   Drag one app onto another to swap them, pick a shape, set the main width, the gap and the windows per screen.
 - **Shapes** in the window's sidebar: start from a ready made shape or your windows as they are, cut boxes by drawing
   lines or with buttons, remove and resize them, and say what goes in each. **Control-Option-D** draws one on the screen itself.
+- **Layouts** saves a whole setup: **Save current screen**, or **Keep as a layout** on Now. A layout remembers where
+  apps sit and can open folders, files, web pages and a start command, and hide everything else. Open it from the page,
+  the menu bar or its own shortcut; Put back returns the windows and shows what was hidden, and quits nothing. Apps open
+  only when they have no window; the rest of what it lists opens every time. Layouts can be exported and imported, and a
+  command from a file runs only after you allow it.
 - **Apps** says how each app likes to sit and what kind it is. **Settings** records your own shortcuts (they need
   Control, or Command with Option) and holds the other options.
 - Links: `aright://arrange`, `aright://putback`, `aright://open`.
 
-Three to six windows per screen get a seat (four by default); the rest wait behind. Your shapes are kept in
-`~/Library/Application Support/Aright/shapes.json`. Aright needs the Accessibility permission. It uses no
+Three to six windows per screen get a seat (four by default); the rest wait behind. Your shapes and layouts are
+kept in `~/Library/Application Support/Aright/` (`shapes.json`, `layouts.json`, and the files start commands run
+from, in `commands/`). Aright needs the Accessibility permission. It uses no
 network, and nothing leaves the Mac. A log of each press (app names and positions, never window titles) is kept in
 `~/Library/Logs/Aright/aright.log`.
 

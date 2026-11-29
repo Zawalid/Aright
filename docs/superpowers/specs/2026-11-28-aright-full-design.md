@@ -191,7 +191,9 @@ Applying a layout (my call): open missing apps and items; wait up to 10 s for th
 recency into its seats; seats with no window stay empty; other windows are left behind, or hidden if chosen. The map
 names anything that could not be opened. Put back restores windows and unhides what the layout hid; it does not quit
 opened apps. A start command is written to a `.command` file in Aright's support folder and opened with Terminal, so no
-extra permission is needed; importing a file with a command asks before it is ever run.
+extra permission is needed; importing a file with a command asks before it is ever run. A file item from an import asks
+the same way, nothing is opened that would run something, and opening never switches desktops: a running app with no
+window on this one is named and left where it is (my call).
 
 **Automations.** A list with switches, and one readable chain per automation. Triggers (my call on the set): a named
 display connects; an app opens or quits; a time on chosen weekdays; the Mac wakes. Steps: apply a layout or shape; open

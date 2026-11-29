@@ -31,7 +31,7 @@ struct ShellView: View {
     var body: some View {
         HStack(spacing: 0) {
             PageSidebar(
-                selection: shell.page, pages: Page.allCases, shapes: shapes.shapes, open: shapes.editor?.shape.id,
+                selection: shell.page, pages: Page.ready, shapes: shapes.shapes, open: shapes.editor?.shape.id,
                 choosing: shapes.isChoosing,
                 choose: { shell.page = $0 }, openShape: shapesActions.open, newShape: shapesActions.new)
             Group {
@@ -43,6 +43,8 @@ struct ShellView: View {
                 case .shapes:
                     ShapesPage(state: ShapesScreen(model: shapes), icons: icons, actions: shapesActions)
                         .task { await shapes.appear() }
+                case .layouts:
+                    EmptyView()
                 case .apps:
                     AppsPage(rows: apps.rows, icons: icons, actions: AppsActions.following(apps))
                         .task { await apps.refresh() }

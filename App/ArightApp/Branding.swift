@@ -119,6 +119,51 @@ enum Branding {
         static let myDesk = "My desk"
         static let yourScreen = "Your screen"
         static let saved = "Saved"
+
+        static let pageLayouts = "Layouts"
+        static let drawShape = "Draw a shape"
+        static let saveScreen = "Save current screen"
+        static let importLayouts = "Import"
+        static let exportLayouts = "Export"
+        static let layoutsEmptyTitle = "Save a whole setup"
+        static let layoutsEmptyBody =
+            "A layout remembers where your apps sit and what to open with them. One shortcut brings it all back."
+        static let layoutsNoScreen = "Open a few windows that do not overlap, then save them here."
+        static let openLayout = "Open"
+        static let alsoOpens = "Also opens"
+        static let nothingElse = "Only the apps in the picture."
+        static let addLabel = "Add"
+        static let addApp = "App"
+        static let addFolder = "Folder"
+        static let addFile = "File"
+        static let addWeb = "Web page"
+        static let addCommand = "Command"
+        static let commandExample = "npm run dev"
+        static let runsInTerminal = "Runs in Terminal"
+        static let notAllowed = "Will not run until you allow it"
+        static let allow = "Allow"
+        static let hideOthers = "Hide everything else"
+        static let hideOthersNote = "Other apps are hidden, never quit."
+        static let keepVisible = "Keep visible"
+        static let layoutShortcut = "Shortcut"
+        static let whichApp = "Which app goes here?"
+        static let leaveEmpty = "Leave it empty"
+        static let emptySeat = "Empty"
+        static let addWithoutCommands = "Add, do not allow"
+        static let addAndAllow = "Add and allow commands"
+        static let addImported = "Add"
+        static let importWarning =
+            "These start commands came with the file. Opening a layout would run them in Terminal. "
+            + "Allow them only if you trust whoever sent it."
+
+        static func savedOn(_ screen: String) -> String {
+            "Saved on \(screen). On another screen it is scaled to fit."
+        }
+
+        static func importTitle(_ count: Int) -> String {
+            count == 1 ? "Import 1 layout" : "Import \(count) layouts"
+        }
+
         static let useWhenArranging = "Use when I press Arrange"
         static let tryIt = "Try it now"
         static let delete = "Delete"

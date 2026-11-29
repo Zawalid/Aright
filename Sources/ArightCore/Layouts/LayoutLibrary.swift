@@ -7,6 +7,11 @@ public enum ImportRefusal: Error, Equatable, Sendable {
 /// What a file would add, before anything is added.
 public struct ImportPlan: Equatable, Sendable {
     public let layouts: [Layout]
+
+    public init(layouts: [Layout]) {
+        self.layouts = layouts
+    }
+
     /// Every command line in them, for the person to agree to or not.
     public var commands: [String] { layouts.flatMap(\.commands) }
 }

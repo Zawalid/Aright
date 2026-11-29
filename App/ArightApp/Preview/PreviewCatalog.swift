@@ -17,7 +17,7 @@ struct PreviewScene {
 @MainActor
 enum PreviewCatalog {
     static var all: [PreviewScene] {
-        components + now + shapes + settings + aim + panels
+        components + now + shapes + layouts + settings + aim + panels
     }
 
     private static var components: [PreviewScene] {

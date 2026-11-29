@@ -2,12 +2,13 @@ import ArightCore
 import SwiftUI
 
 enum Page: CaseIterable, Hashable {
-    case now, shapes, apps, settings
+    case now, shapes, layouts, apps, settings
 
     var title: String {
         switch self {
         case .now: Branding.Copy.pageNow
         case .shapes: Branding.Copy.pageShapes
+        case .layouts: Branding.Copy.pageLayouts
         case .apps: Branding.Copy.pageApps
         case .settings: Branding.Copy.pageSettings
         }
@@ -17,16 +18,22 @@ enum Page: CaseIterable, Hashable {
         switch self {
         case .now: "macwindow.on.rectangle"
         case .shapes: "rectangle.split.2x1"
+        case .layouts: "square.stack"
         case .apps: "square.grid.2x2"
         case .settings: "gearshape"
         }
     }
 }
 
+extension Page {
+    /// The pages the app offers. Layouts joins once its screens are approved and connected.
+    static let ready: [Page] = [.now, .shapes, .apps, .settings]
+}
+
 /// Pages down the left side.
 struct PageSidebar: View {
     let selection: Page
-    var pages = Page.allCases
+    var pages = Page.ready
     /// The person's shapes, listed under the Shapes page.
     var shapes: [UserShape] = []
     var open: UUID?

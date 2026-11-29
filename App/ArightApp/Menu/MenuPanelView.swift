@@ -7,6 +7,17 @@ struct MenuActions {
     var open: () -> Void = {}
     var quit: () -> Void = {}
     var openPermission: () -> Void = {}
+    var openLayout: (UUID) -> Void = { _ in }
+    var draw: () -> Void = {}
+}
+
+/// A layout as the menu lists it.
+struct MenuLayout: Identifiable {
+    let id: UUID
+    let name: String
+    /// Unit rectangles.
+    let seats: [CGRect]
+    var keys: [String] = []
 }
 
 /// The menu bar panel: a column of glass tiles.
@@ -14,6 +25,11 @@ struct MenuPanelView: View {
     let state: CanvasState?
     var actions = MenuActions()
     var keys = Branding.standardKeys
+    var layouts: [MenuLayout] = []
+    var drawKeys: [String]?
+
+    /// A longer list is in the window.
+    private static let most = 5
 
     var body: some View {
         VStack(spacing: 8) {
@@ -22,7 +38,9 @@ struct MenuPanelView: View {
             } else {
                 arrange
                 current
+                if !layouts.isEmpty { saved }
                 putBack
+                if let drawKeys { draw(drawKeys) }
             }
             HStack(spacing: 8) {
                 small(Branding.Copy.open, action: actions.open)
@@ -80,6 +98,54 @@ struct MenuPanelView: View {
                 .frame(maxWidth: .infinity, minHeight: 56)
                 .panelGlass(radius: Theme.Radius.menuTile)
         }
+    }
+
+    private var saved: some View {
+        VStack(spacing: 2) {
+            ForEach(layouts.prefix(Self.most)) { layout in
+                Button {
+                    actions.openLayout(layout.id)
+                } label: {
+                    HStack(spacing: 12) {
+                        ShapeThumb(seats: layout.seats, on: false, hovered: false)
+                        Text(layout.name).fontWeight(.semibold).lineLimit(1)
+                        Spacer(minLength: 8)
+                        if !layout.keys.isEmpty { Keycaps(keys: layout.keys) }
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 38)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            if layouts.count > Self.most {
+                Button(Branding.Copy.more(layouts.count - Self.most), action: actions.open)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.soft)
+                    .frame(height: 26)
+            }
+        }
+        .foregroundStyle(Theme.text)
+        .padding(6)
+        .frame(maxWidth: .infinity)
+        .panelGlass(radius: Theme.Radius.menuTile)
+    }
+
+    private func draw(_ keys: [String]) -> some View {
+        Button(action: actions.draw) {
+            HStack(spacing: 10) {
+                Image(systemName: "pencil.and.outline")
+                Text(Branding.Copy.drawShape).fontWeight(.semibold)
+                Spacer()
+                if !keys.isEmpty { Keycaps(keys: keys) }
+            }
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 16)
+            .frame(height: 46)
+            .panelGlass(radius: Theme.Radius.menuTile)
+            .contentShape(tileShape)
+        }
+        .buttonStyle(.plain)
     }
 
     private var putBack: some View {

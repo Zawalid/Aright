@@ -1,0 +1,208 @@
+import CoreGraphics
+import Foundation
+import Observation
+
+/// Where shortcuts are really registered with the system.
+@MainActor
+public protocol ShortcutRegistrar: AnyObject {
+    /// False when the system refuses, usually because another app has the keys.
+    func bind(_ shortcut: Shortcut, to action: ShortcutAction) -> Bool
+    func unbind(_ action: ShortcutAction)
+    /// Gives every key up for a moment, so that new ones can be typed.
+    func suspend()
+    func resume()
+}
+
+public enum LoginState: Equatable, Sendable {
+    case off, on
+    /// Switched on, waiting for the person to allow it in System Settings.
+    case needsApproval
+    /// It cannot be used from where the app is.
+    case unavailable
+}
+
+@MainActor
+public protocol LoginItem: AnyObject {
+    var state: LoginState { get }
+    func set(_ on: Bool) -> Bool
+}
+
+/// One line of the shortcuts list.
+public struct ShortcutLine: Equatable, Sendable {
+    public let action: ShortcutAction
+    /// The name of a person's shape; nil for Aright's own actions.
+    public let name: String?
+    public let shortcut: Shortcut?
+}
+
+/// The state behind the Settings page.
+@MainActor
+@Observable
+public final class SettingsModel {
+    public private(set) var rows: [ShortcutLine] = []
+    /// The action waiting for keys.
+    public private(set) var listening: ShortcutAction?
+    public private(set) var refusal: ShortcutRefusal?
+    public private(set) var windowsPerScreen = 4
+    public private(set) var gap: CGFloat = 4
+    public private(set) var holdTime: TimeInterval = 0.25
+    public private(set) var animates = true
+    public private(set) var showsMap = true
+    public private(set) var showsDockIcon = false
+    public private(set) var login = LoginState.off
+    public private(set) var loginFailed = false
+
+    private let store: any ChoiceStore
+    private let shapes: any ShapeProviding
+    private let keys: any ShortcutRegistrar
+    private let loginItem: any LoginItem
+    private let changed: @Sendable () async -> Void
+    private let dockChanged: (Bool) -> Void
+
+    public init(
+        store: any ChoiceStore, shapes: any ShapeProviding, keys: any ShortcutRegistrar, login: any LoginItem,
+        dockChanged: @escaping (Bool) -> Void = { _ in }, changed: @escaping @Sendable () async -> Void = {}
+    ) {
+        self.store = store
+        self.shapes = shapes
+        self.keys = keys
+        loginItem = login
+        self.dockChanged = dockChanged
+        self.changed = changed
+        read()
+    }
+
+    /// The shortcut of an action, as it is now.
+    public func shortcut(for action: ShortcutAction) -> Shortcut? {
+        rows.first { $0.action == action }?.shortcut
+    }
+
+    /// Registers the whole book, at launch. Returns the actions the system refused.
+    public func bindAll() -> [ShortcutAction] {
+        refresh()
+        let book = store.shortcuts
+        return book.actions.filter { action in
+            book[action].map { !keys.bind($0, to: action) } ?? false
+        }
+    }
+
+    /// Reads everything again, dropping the shortcuts of shapes that are gone.
+    public func refresh() {
+        var book = store.shortcuts
+        let known = Set(shapes.shapes.map(\.id))
+        let keeps = { (action: ShortcutAction) in
+            if case .shape(let id) = action { return known.contains(id) }
+            return true
+        }
+        for action in book.actions where !keeps(action) { keys.unbind(action) }
+        book.forget(missing: keeps)
+        if book != store.shortcuts { store.shortcuts = book }
+        read()
+    }
+
+    public func record(_ action: ShortcutAction) {
+        if listening == nil { keys.suspend() }
+        listening = action
+        refusal = nil
+    }
+
+    /// The keys typed while listening.
+    public func capture(_ shortcut: Shortcut) {
+        guard let action = listening else { return }
+        var book = store.shortcuts
+        let old = book[action]
+        if let refused = book.set(shortcut, for: action) {
+            refusal = refused
+            return
+        }
+        keys.resume()
+        keys.unbind(action)
+        guard keys.bind(shortcut, to: action) else {
+            if let old { _ = keys.bind(old, to: action) }
+            keys.suspend()
+            refusal = .taken
+            return
+        }
+        store.shortcuts = book
+        listening = nil
+        refusal = nil
+        read()
+    }
+
+    public func cancelRecording() {
+        guard listening != nil else { return }
+        listening = nil
+        refusal = nil
+        keys.resume()
+    }
+
+    public func clear(_ action: ShortcutAction) {
+        var book = store.shortcuts
+        guard book.set(nil, for: action) == nil else { return }
+        keys.unbind(action)
+        store.shortcuts = book
+        read()
+    }
+
+    public func setWindowsPerScreen(_ count: Int) {
+        store.windowsPerScreen = count
+        apply()
+    }
+
+    public func setGap(_ gap: CGFloat) {
+        store.gap = gap
+        apply()
+    }
+
+    public func setHoldTime(_ time: TimeInterval) {
+        store.holdTime = time
+        read()
+    }
+
+    public func setAnimates(_ on: Bool) {
+        store.animates = on
+        read()
+    }
+
+    public func setShowsMap(_ on: Bool) {
+        store.showsMap = on
+        read()
+    }
+
+    public func setShowsDockIcon(_ on: Bool) {
+        store.showsDockIcon = on
+        read()
+        dockChanged(on)
+    }
+
+    public func setOpensAtLogin(_ on: Bool) {
+        loginFailed = !loginItem.set(on)
+        login = loginItem.state
+    }
+
+    /// A change that alters what the next press does.
+    private func apply() {
+        read()
+        let changed = self.changed
+        Task { await changed() }
+    }
+
+    private func read() {
+        windowsPerScreen = store.windowsPerScreen
+        gap = store.gap
+        holdTime = store.holdTime
+        animates = store.animates
+        showsMap = store.showsMap
+        showsDockIcon = store.showsDockIcon
+        login = loginItem.state
+        let book = store.shortcuts
+        let fixed = [ShortcutAction.arrange, .putBack, .draw].map {
+            ShortcutLine(action: $0, name: nil, shortcut: book[$0])
+        }
+        rows =
+            fixed
+            + shapes.shapes.map {
+                ShortcutLine(action: .shape($0.id), name: $0.name, shortcut: book[.shape($0.id)])
+            }
+    }
+}

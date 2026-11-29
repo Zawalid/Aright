@@ -30,6 +30,9 @@ public protocol ChoiceStore: AnyObject, Sendable {
     /// Seconds the shortcut is held before aim opens, 0.15 to 0.6.
     var holdTime: TimeInterval { get set }
     var shortcuts: ShortcutBook { get set }
+    /// Whether the small shape map shows after a press.
+    var showsMap: Bool { get set }
+    var showsDockIcon: Bool { get set }
     /// The big seat's share of the width for a number of seated windows, 0.5 to 0.8.
     func mainShare(count: Int) -> CGFloat
     func setMainShare(_ share: CGFloat, count: Int)
@@ -48,6 +51,8 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         static let windowsPerScreen = "windowsPerScreen"
         static let holdTime = "holdTime"
         static let shortcuts = "shortcuts"
+        static let showsMap = "showsMap"
+        static let showsDockIcon = "showsDockIcon"
     }
 
     private let defaults: UserDefaults
@@ -154,6 +159,16 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
     public var shortcuts: ShortcutBook {
         get { lock.withLock { read(Key.shortcuts) ?? .standard } }
         set { lock.withLock { write(newValue, Key.shortcuts) } }
+    }
+
+    public var showsMap: Bool {
+        get { lock.withLock { read(Key.showsMap) ?? true } }
+        set { lock.withLock { write(newValue, Key.showsMap) } }
+    }
+
+    public var showsDockIcon: Bool {
+        get { lock.withLock { read(Key.showsDockIcon) ?? false } }
+        set { lock.withLock { write(newValue, Key.showsDockIcon) } }
     }
 
     public func mainShare(count: Int) -> CGFloat {

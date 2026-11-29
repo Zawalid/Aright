@@ -1,3 +1,5 @@
+import Foundation
+
 /// What the Automations page has to tell the person.
 public enum AutomationsMessage: Equatable, Sendable {
     case library(LibraryProblem)
@@ -19,12 +21,19 @@ public struct AutomationsScreen: Equatable, Sendable {
     public var skipped: [Automation.ID: [AutomationStep]]
     public var deleted: Automation?
     public var message: AutomationsMessage?
+    /// The automation picked in the list.
+    public var selected: UUID?
+    /// The last runs of each, newest first.
+    public var history: [Automation.ID: [RunRecord]]
 
     public init(
         automations: [Automation] = [], layouts: [Layout] = [], shapes: [UserShape] = [], apps: [SeatApp] = [],
         displays: [String] = [], outputs: [SoundOutput] = [], skipped: [Automation.ID: [AutomationStep]] = [:],
-        deleted: Automation? = nil, message: AutomationsMessage? = nil
+        deleted: Automation? = nil, message: AutomationsMessage? = nil, selected: UUID? = nil,
+        history: [Automation.ID: [RunRecord]] = [:]
     ) {
+        self.selected = selected
+        self.history = history
         self.automations = automations
         self.layouts = layouts
         self.shapes = shapes
@@ -35,6 +44,9 @@ public struct AutomationsScreen: Equatable, Sendable {
         self.deleted = deleted
         self.message = message
     }
+
+    /// The one on show: the picked one, or the first.
+    public var editing: Automation? { automations.first { $0.id == selected } ?? automations.first }
 
     /// Whether the thing a step is about no longer exists, or is not connected.
     public func isGone(_ step: AutomationStep) -> Bool {

@@ -173,8 +173,10 @@ public final class LayoutsModel {
         else { return }
         let saved = library.layouts[place]
         guard library.delete(layout.id) else { return fail() }
-        screen.open = nil
         screen.layouts = library.layouts
+        // Its neighbour takes its place on the page.
+        screen.open = screen.layouts.indices.contains(place) ? screen.layouts[place].id : screen.layouts.last?.id
+        names()
         screen.message = nil
         screen.deleted = saved
         deletedPlace = place
@@ -185,6 +187,7 @@ public final class LayoutsModel {
         guard let layout = screen.deleted else { return }
         guard library.insert(layout, at: deletedPlace) else { return fail() }
         screen.deleted = nil
+        screen.open = layout.id
         list()
         changed()
     }
@@ -263,6 +266,8 @@ public final class LayoutsModel {
         if let typing, let index = screen.layouts.firstIndex(where: { $0.id == typing.id }) {
             screen.layouts[index].name = typing.name
         }
+        // While there is a layout, one is open.
+        if screen.editing == nil { screen.open = screen.layouts.first?.id }
         names()
     }
 

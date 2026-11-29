@@ -13,6 +13,7 @@ public final class AutomationsModel {
     private let system: any WindowSystem
     private let sound: any SoundSwitching
     private let runner: AutomationRunner
+    private let history: RunHistory
     private let name: (String) -> String?
     private let changed: () -> Void
     /// Told of what was undone because an automation was deleted or given another trigger.
@@ -27,8 +28,9 @@ public final class AutomationsModel {
         library: AutomationLibrary, layouts: any LayoutProviding, shapes: any ShapeProviding,
         system: any WindowSystem, sound: any SoundSwitching, runner: AutomationRunner,
         name: @escaping (String) -> String?, changed: @escaping () -> Void = {},
-        ended: @escaping (RunReport) -> Void = { _ in }
+        ended: @escaping (RunReport) -> Void = { _ in }, history: RunHistory = RunHistory(file: nil)
     ) {
+        self.history = history
         self.ended = ended
         self.library = library
         self.layouts = layouts
@@ -38,7 +40,15 @@ public final class AutomationsModel {
         self.runner = runner
         self.name = name
         self.changed = changed
+        // A file that could not be read says nothing about which automations are gone.
+        if library.problem == nil { history.keepOnly(Set(library.automations.map(\.id))) }
         list()
+    }
+
+    public func select(_ id: UUID?) {
+        screen.selected = id
+        screen.message = nil
+        screen.deleted = nil
     }
 
     /// The times of those switched on, for the clock to watch.
@@ -73,6 +83,7 @@ public final class AutomationsModel {
         guard library.save(automation) else { return fail() }
         screen.message = nil
         screen.deleted = nil
+        screen.selected = automation.id
         list()
         changed()
     }
@@ -119,6 +130,11 @@ public final class AutomationsModel {
         deletedPlace = place
         screen.message = nil
         screen.deleted = gone
+        // Its neighbour takes its place on the page.
+        if screen.selected == id || (screen.selected == nil && place == 0) {
+            let left = library.automations
+            screen.selected = left.indices.contains(place) ? left[place].id : left.last?.id
+        }
         list()
         end(id)
         changed()
@@ -128,6 +144,7 @@ public final class AutomationsModel {
         guard let gone = screen.deleted else { return }
         guard library.insert(gone, at: deletedPlace) else { return fail() }
         screen.deleted = nil
+        screen.selected = gone.id
         list()
         changed()
     }
@@ -144,8 +161,17 @@ public final class AutomationsModel {
     }
 
     /// Keeps what a run could not do, to say it beside the step.
-    public func note(_ report: RunReport) {
+    public func note(_ report: RunReport, at date: Date = Date()) {
         screen.skipped[report.automation] = report.skipped.isEmpty ? nil : report.skipped
+        history.add(RunRecord(date: date, result: Self.result(report)), for: report.automation)
+        screen.history[report.automation] = history.records(for: report.automation)
+    }
+
+    private static func result(_ report: RunReport) -> RunResult {
+        if report.outcome == .needsPermission { return .needsPermission }
+        if report.ending { return .putBack }
+        if report.stopped { return .stopped }
+        return report.skipped.isEmpty ? .ran : .skipped(report.skipped.count)
     }
 
     /// Waits until everything being undone is done.
@@ -173,6 +199,9 @@ public final class AutomationsModel {
             if let draft = typing.first(where: { $0.id == saved.id }) { shown.name = draft.name }
             return shown
         }
+        screen.history = Dictionary(
+            uniqueKeysWithValues: screen.automations.map { ($0.id, history.records(for: $0.id)) }
+        ).filter { !$0.value.isEmpty }
         screen.layouts = layouts.layouts
         screen.shapes = shapes.shapes
         screen.outputs = sound.outputs()

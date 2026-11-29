@@ -159,10 +159,10 @@ private struct Page {
     let page = Page([first, second])
     page.model.edit(first.id)
     page.model.delete()
-    #expect(page.library.layouts == [second] && page.open == nil && page.model.screen.deleted == first)
+    #expect(page.library.layouts == [second] && page.open == second && page.model.screen.deleted == first)
     page.model.undoDelete()
     #expect(page.library.layouts == [first, second] && page.model.screen.deleted == nil)
-    #expect(page.changes.value == 2)
+    #expect(page.open == first && page.changes.value == 2)
 }
 
 @MainActor @Test func importingShowsTheFileFirstAndAddsOnlyWhenAccepted() {
@@ -218,4 +218,26 @@ private struct Page {
     #expect(kept.seats == [nil, chrome, nil])
     let columns = kept.partition.seats.map { [($0.minX * 100).rounded(), ($0.width * 100).rounded(), $0.height] }
     #expect(columns == [[0, 10, 1], [10, 80, 1], [90, 10, 1]])
+}
+
+@MainActor @Test func thePageOpensTheFirstLayout() {
+    let (a, b) = (layout("A"), layout("B"))
+    let page = Page([a, b])
+    #expect(page.open == a)
+    page.model.edit(b.id)
+    #expect(page.open == b)
+    page.model.edit(nil)
+    #expect(page.open == a)
+}
+
+@MainActor @Test func deletingTheOpenLayoutShowsItsNeighbour() {
+    let (a, b, c) = (layout("A"), layout("B"), layout("C"))
+    let page = Page([a, b, c])
+    page.model.edit(b.id)
+    page.model.delete()
+    #expect(page.open == c)
+    page.model.delete()
+    #expect(page.open == a)
+    page.model.delete()
+    #expect(page.open == nil && page.model.screen.open == nil)
 }

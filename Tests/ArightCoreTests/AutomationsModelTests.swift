@@ -162,3 +162,55 @@ private struct Page {
         #expect(page.ended.reports.map(\.automation) == [one.id], "retrigger \(retrigger)")
     }
 }
+
+@MainActor @Test func aRunIsShownInTheHistory() async {
+    let one = automation(steps: [.layout(UUID())])
+    let page = Page([one])
+    _ = await page.model.tryIt(one.id)
+    #expect(page.model.screen.history[one.id]?.map(\.result) == [.skipped(1)])
+}
+
+@MainActor @Test func whatCameOfARunIsNamed() {
+    let one = automation()
+    let page = Page([one])
+    let report = { (stopped: Bool, outcome: Outcome?, ending: Bool) in
+        RunReport(automation: one.id, skipped: [], stopped: stopped, outcome: outcome, ending: ending)
+    }
+    page.model.note(report(false, nil, false), at: Date(timeIntervalSince1970: 1))
+    page.model.note(report(true, nil, false), at: Date(timeIntervalSince1970: 2))
+    page.model.note(report(false, .restored, true), at: Date(timeIntervalSince1970: 3))
+    page.model.note(report(true, .needsPermission, false), at: Date(timeIntervalSince1970: 4))
+    #expect(page.model.screen.history[one.id]?.map(\.result) == [.needsPermission, .putBack, .stopped, .ran])
+}
+
+@MainActor @Test func thePageOpensTheFirstAutomation() {
+    let (a, b) = (automation("a"), automation("b"))
+    let page = Page([a, b])
+    #expect(page.model.screen.editing == a)
+    page.model.select(b.id)
+    #expect(page.model.screen.editing == b)
+    page.model.select(nil)
+    #expect(page.model.screen.editing == a)
+}
+
+@MainActor @Test func deletingTheOpenAutomationShowsItsNeighbour() {
+    let (a, b, c) = (automation("a"), automation("b"), automation("c"))
+    let page = Page([a, b, c])
+    page.model.select(b.id)
+    page.model.delete(b.id)
+    #expect(page.model.screen.editing == c)
+    page.model.delete(c.id)
+    #expect(page.model.screen.editing == a)
+    page.model.delete(a.id)
+    #expect(page.model.screen.editing == nil)
+}
+
+@MainActor @Test func aNewOrReturnedAutomationIsSelected() {
+    let page = Page([automation("a")])
+    page.model.create(.wake, name: "New")
+    #expect(page.model.screen.editing?.name == "New")
+    guard let id = page.model.screen.editing?.id else { return }
+    page.model.delete(id)
+    page.model.undoDelete()
+    #expect(page.model.screen.editing?.id == id)
+}

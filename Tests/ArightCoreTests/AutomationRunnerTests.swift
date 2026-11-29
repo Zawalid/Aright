@@ -1,0 +1,218 @@
+import CoreGraphics
+import Foundation
+import Testing
+
+@testable import ArightCore
+
+private let chrome = "com.google.Chrome"
+private let claudeApp = "claude"
+private let notesApp = "com.apple.Notes"
+private let start = CGRect(x: 10, y: 10, width: 400, height: 300)
+private let left = CGRect(x: 4, y: 4, width: 494, height: 992)
+
+private final class Speakers: SoundSwitching, @unchecked Sendable {
+    private let lock = NSLock()
+    private var chosen = "built-in"
+    func outputs() -> [SoundOutput] {
+        [SoundOutput(uid: "built-in", name: "Speakers"), SoundOutput(uid: "studio", name: "Studio")]
+    }
+    func current() -> String? { lock.withLock { chosen } }
+    func choose(_ uid: String) -> Bool {
+        lock.withLock { chosen = uid }
+        return true
+    }
+}
+
+private final class Saved: LayoutProviding, ShapeProviding, @unchecked Sendable {
+    let layout = ArightCoreTests.layout(seats: [chrome, claudeApp])
+    var layouts: [Layout] { [layout] }
+    var isComplete: Bool { true }
+    var shapes: [UserShape] { [] }
+}
+
+private final class Collected: @unchecked Sendable {
+    private let lock = NSLock()
+    private var kept: [[RunReport]] = []
+    var all: [[RunReport]] { lock.withLock { kept } }
+    func add(_ reports: [RunReport]) { lock.withLock { kept.append(reports) } }
+}
+
+private struct Rig {
+    let suite = Suite()
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("aright-run-\(UUID().uuidString).json")
+    let system: FakeWindowSystem
+    let launcher: FakeLauncher
+    let clock = FakeClock()
+    let sound = Speakers()
+    let saved = Saved()
+    let library: AutomationLibrary
+    let engine: Engine
+    let runner: AutomationRunner
+
+    init(_ automations: [Automation], windows: [RawWindow] = [raw(1, claudeApp), raw(2, chrome)]) {
+        let system = FakeWindowSystem(windows, focused: windows.first?.window.id.raw)
+        let launcher = FakeLauncher(system)
+        let clock = self.clock
+        self.system = system
+        self.launcher = launcher
+        library = AutomationLibrary(file: file)
+        for automation in automations { _ = library.save(automation) }
+        engine = Engine(
+            system: system, store: suite.store(), shapes: saved, launcher: launcher,
+            pause: { await clock.pause($0) })
+        runner = AutomationRunner(
+            engine: engine, library: library, layouts: saved, shapes: saved, system: system, launcher: launcher,
+            sound: sound)
+    }
+
+    func start(_ automation: Automation, display: ScreenID? = nil) async -> [RunReport] {
+        await runner.handle(Firing(starts: [automation.id], ends: []), display: display)
+    }
+
+    func end(_ automation: Automation) async -> [RunReport] {
+        await runner.handle(Firing(starts: [], ends: [automation.id]), display: nil)
+    }
+}
+
+private func page(_ path: String) -> OpenItem {
+    .web(URL(string: "https://example.com/\(path)") ?? URL(fileURLWithPath: "/"))
+}
+
+@Test func stepsRunInOrder() async throws {
+    let link = try #require(URL(string: "veil://on"))
+    let saved = Saved()
+    let one = automation(steps: [.open(page("a")), .link(link), .open(page("b"))])
+    let rig = Rig([one])
+    let reports = await rig.start(one)
+    #expect(rig.launcher.opened == [page("a"), .web(link), page("b")])
+    #expect(reports == [RunReport(automation: one.id, skipped: [], stopped: false, outcome: nil)])
+    #expect(saved.layouts.count == 1)
+}
+
+@Test func aLayoutStepAppliesIt() async {
+    let rig = Rig([])
+    let one = automation(steps: [.layout(rig.saved.layout.id)])
+    _ = rig.library.save(one)
+    let reports = await rig.start(one)
+    #expect(rig.system.frame(2) == left)
+    guard case .laidOut = reports.first?.outcome else {
+        Issue.record("no layout applied")
+        return
+    }
+}
+
+@Test func whatIsGoneIsSkippedAndNamedAndTheRestRuns() async throws {
+    let file = try #require(URL(string: "file:///etc/hosts"))
+    let gone: [AutomationStep] = [
+        .layout(UUID()), .shape(UUID()), .sound(uid: "unplugged", name: "Headset"), .link(file),
+        .open(.file("/usr/bin/true")),
+    ]
+    let one = automation(steps: gone + [.open(page("a"))])
+    let rig = Rig([one])
+    let report = await rig.start(one).first
+    #expect(report?.skipped == gone && report?.stopped == false)
+    #expect(rig.launcher.opened == [page("a")] && rig.sound.current() == "built-in")
+}
+
+@Test func nothingRunsWithoutPermission() async {
+    let one = automation(steps: [.open(page("a")), .sound(uid: "studio", name: "Studio")])
+    let rig = Rig([one])
+    rig.system.distrust()
+    #expect(await rig.start(one).first?.outcome == .needsPermission)
+    #expect(rig.launcher.opened.isEmpty && rig.sound.current() == "built-in")
+}
+
+@Test func aPersonsPressStopsItAndThoseBehind() async {
+    let first = automation("a", steps: [.open(page("a")), .open(page("b"))])
+    let second = automation("b", steps: [.open(page("c"))])
+    let rig = Rig([first, second])
+    let engine = rig.engine
+    rig.launcher.whileOpening { item in
+        if item == page("a") { _ = await engine.arrange() }
+    }
+    let reports = await rig.runner.handle(Firing(starts: [first.id, second.id], ends: []), display: nil)
+    #expect(reports.map(\.stopped) == [true, true])
+    #expect(rig.launcher.opened == [page("a")])
+}
+
+@Test func openingTheWatchedAppDoesNotStartItAgain() async {
+    let one = automation(trigger: .appOpens(chrome), steps: [.open(.app(chrome))])
+    let rig = Rig([one])
+    let runner = rig.runner
+    let again = Collected()
+    rig.launcher.whileOpening { _ in
+        again.add(await runner.handle(Firing(starts: [one.id], ends: []), display: nil))
+    }
+    _ = await rig.start(one)
+    #expect(rig.launcher.opened == [.app(chrome)])
+    #expect(again.all == [[]])
+}
+
+@Test func aDisplayRunAppliesToThatDisplay() async {
+    let rig = Rig([])
+    let one = automation(trigger: .display("Side"), steps: [.layout(rig.saved.layout.id)])
+    _ = rig.library.save(one)
+    _ = await rig.start(one, display: sideScreen.id)
+    #expect(rig.system.frame(2) == left.offsetBy(dx: 1000, dy: 0))
+}
+
+@Test func endingPutsBackWindowsAppsAndSound() async {
+    let rig = Rig([], windows: [raw(1, claudeApp), raw(2, chrome), raw(4, notesApp)])
+    let one = automation(
+        trigger: .appOpens(chrome),
+        steps: [
+            .layout(rig.saved.layout.id), .hideOthers(kept: [claudeApp, chrome]), .sound(uid: "studio", name: "S"),
+        ],
+        putsBack: true)
+    _ = rig.library.save(one)
+    _ = await rig.start(one)
+    #expect(rig.sound.current() == "studio" && rig.launcher.hidden == [notesApp])
+    #expect(await rig.end(one).first?.outcome == .restored)
+    #expect(rig.system.frame(2) == start && rig.launcher.hidden.isEmpty && rig.sound.current() == "built-in")
+    #expect(await rig.end(one) == [])
+}
+
+@Test func withoutPuttingBackAnEndingDoesNothing() async {
+    let rig = Rig([])
+    let one = automation(trigger: .appOpens(chrome), steps: [.layout(rig.saved.layout.id)])
+    _ = rig.library.save(one)
+    _ = await rig.start(one)
+    #expect(await rig.end(one) == [])
+    #expect(rig.system.frame(2) == left)
+}
+
+@Test func soundChangedByThePersonIsLeftAlone() async {
+    let one = automation(
+        trigger: .appOpens(chrome), steps: [.sound(uid: "studio", name: "Studio")], putsBack: true)
+    let rig = Rig([one])
+    _ = await rig.start(one)
+    _ = rig.sound.choose("headphones")
+    _ = await rig.end(one)
+    #expect(rig.sound.current() == "headphones")
+}
+
+@Test func anEndingWhileStillRunningStopsItAndPutsBack() async {
+    let one = automation(
+        trigger: .appOpens(chrome),
+        steps: [.sound(uid: "studio", name: "Studio"), .open(page("a")), .open(page("b"))], putsBack: true)
+    let rig = Rig([one])
+    let runner = rig.runner
+    let ending = Collected()
+    rig.launcher.whileOpening { item in
+        guard item == page("a") else { return }
+        Task { ending.add(await runner.handle(Firing(starts: [], ends: [one.id]), display: nil)) }
+        for _ in 0..<200 { await Task.yield() }
+    }
+    let report = await rig.start(one).first
+    for _ in 0..<200 where ending.all.isEmpty { await Task.yield() }
+    #expect(report?.stopped == true && rig.launcher.opened == [page("a")])
+    #expect(rig.sound.current() == "built-in")
+}
+
+@Test func tryingItRunsEvenWhenSwitchedOff() async {
+    let one = automation(on: false, steps: [.open(page("a"))])
+    let rig = Rig([one])
+    #expect(await rig.runner.tryNow(one.id)?.stopped == false)
+    #expect(rig.launcher.opened == [page("a")])
+    #expect(await rig.runner.tryNow(UUID()) == nil)
+}

@@ -21,6 +21,8 @@ public actor Engine {
     private var records: [UUID: History] = [:]
     /// The record the move in progress belongs to.
     private var recording: UUID?
+    /// Records whose automation is to move nothing more.
+    private var stopped: Set<UUID> = []
     /// The person's requests still being carried out, and the automations waiting for them.
     private var busy = 0
     private var waiters: [CheckedContinuation<Void, Never>] = []
@@ -102,6 +104,23 @@ public actor Engine {
         return await inTurn { await self.performEnd(record) }
     }
 
+    /// How many things the person has asked for, to tell whether they took over.
+    public var requests: Int { request }
+
+    /// Stops what a record's automation is doing before it moves anything more, until `resume`.
+    public func stop(_ record: UUID) {
+        stopped.insert(record)
+    }
+
+    public func resume(_ record: UUID) {
+        stopped.remove(record)
+    }
+
+    /// Forgets a record that will never be ended.
+    public func discard(_ record: UUID) async {
+        await inTurn { await self.forget(record) }
+    }
+
     /// Returns once nothing the person asked for is still going on.
     public func waitForPerson() async {
         while busy > 0 || aiming != nil {
@@ -159,7 +178,7 @@ public actor Engine {
         var running: [String] = []
         var openedThings = false
         for item in LayoutRunner.toOpen(layout, present: present) {
-            guard ticket == request else { return .superseded }
+            guard !isOver(ticket, record) else { return .superseded }
             var wasRunning = false
             if case .app(let app) = item { wasRunning = await launcher.isRunning(app) }
             guard LayoutRunner.mayRun(item, in: layout), await launcher.open(item) else {
@@ -176,7 +195,7 @@ public actor Engine {
         }
 
         var waited = Duration.zero
-        while ticket == request,
+        while !isOver(ticket, record),
             awaited.contains(where: { !present.contains($0.key) && waited < $0.value })
                 || (openedThings && waited < Self.moment)
         {
@@ -214,6 +233,16 @@ public actor Engine {
     public func setPending(_ edit: PendingEdit?) async {
         await inTurn { await self.keep(edit) }
         wake()
+    }
+
+    private func forget(_ record: UUID) {
+        records[record] = nil
+        stopped.remove(record)
+    }
+
+    /// Whether a request has been overtaken: by the person, or its automation told to stop.
+    private func isOver(_ ticket: Int, _ record: UUID?) -> Bool {
+        ticket != request || record.map { stopped.contains($0) } ?? false
     }
 
     private func begin() {
@@ -528,7 +557,7 @@ public actor Engine {
     private func performLayout(
         _ layout: Layout, ticket: Int, missing: [OpenItem], elsewhere: [String], on wanted: ScreenID?, record: UUID?
     ) async -> Outcome {
-        guard ticket == request else { return .superseded }
+        guard !isOver(ticket, record) else { return .superseded }
         recording = record
         defer { recording = nil }
         clearCycle()
@@ -627,7 +656,7 @@ public actor Engine {
         screen: ScreenID?, forcing: UUID? = nil, aimed: Target? = nil, record: UUID? = nil, ticket: Int? = nil
     ) async -> Outcome {
         // An automation the person overtook while it waited its turn.
-        if let ticket, ticket != request { return .superseded }
+        if let ticket, isOver(ticket, record) { return .superseded }
         recording = record
         defer { recording = nil }
         aiming = nil
@@ -768,7 +797,7 @@ public actor Engine {
     }
 
     private func performHide(except kept: Set<String>, record: UUID, ticket: Int) async {
-        guard ticket == request, system.isTrusted else { return }
+        guard !isOver(ticket, record), system.isTrusted else { return }
         recording = record
         defer { recording = nil }
         note(hidden: await launcher.hide(except: kept), kept: kept)

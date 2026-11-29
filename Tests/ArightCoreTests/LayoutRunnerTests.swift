@@ -40,8 +40,13 @@ final class FakeLauncher: Launching, @unchecked Sendable {
     /// The next windows shown again appear only after this many more waits.
     func showAgain(after waits: Int, on clock: FakeClock) { lock.withLock { slow = (waits, clock) } }
 
+    private var during: (@Sendable (OpenItem) async -> Void)?
+    /// Something that happens while an item is being opened.
+    func whileOpening(_ work: @escaping @Sendable (OpenItem) async -> Void) { lock.withLock { during = work } }
+
     func open(_ item: OpenItem) async -> Bool {
-        lock.withLock {
+        await lock.withLock({ during })?(item)
+        return lock.withLock {
             asked.append(item)
             return !refused.contains(item)
         }

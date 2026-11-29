@@ -23,14 +23,14 @@ struct LayoutTray: View {
                             .padding(.horizontal, 8)
                     } else {
                         // The way to add more stays in sight however many there are.
-                        TrayRow(count: layout.items.count, card: Self.card, spacing: 8) { width in
+                        TrayRow(count: layout.items.count, card: Self.card, least: 112, gap: 8) { width in
                             ForEach(Array(layout.items.enumerated()), id: \.offset) { index, item in
                                 card(item, at: index).frame(width: width)
                             }
                         }
                     }
                     adding
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 0).layoutPriority(-1)
                 }
                 .frame(height: TrayMetrics.height - 20)
                 .padding(10)
@@ -318,8 +318,9 @@ struct LayoutSide: View {
 
     /// The apps that stay visible, besides those in the picture.
     private var kept: some View {
-        HStack(spacing: 6) {
+        Wrapping {
             Text(Branding.Copy.keepVisible).font(.system(size: 12)).foregroundStyle(Graphite.soft)
+                .frame(height: 24)
             ForEach(layout.kept, id: \.self) { bundleID in
                 Button {
                     actions.keep(bundleID, false)
@@ -339,8 +340,8 @@ struct LayoutSide: View {
                     .frame(width: 24, height: 24)
                     .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Graphite.hover))
             }
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 52)
         .padding(.trailing, 12)
         .padding(.bottom, 6)

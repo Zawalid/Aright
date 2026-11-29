@@ -24,6 +24,14 @@ extension PreviewCatalog {
         calling.selected = samples.call.id
         var typing = AutomationsUI()
         typing.typing = AutomationsUI.Typing(automation: samples.screen.automations[0].id, kind: .command)
+        var crowded = samples.screen
+        var busy = samples.call
+        busy.steps[1] = .hideOthers(
+            kept: [
+                "com.apple.finder", "com.apple.Notes", "com.apple.Terminal", "com.google.Chrome",
+                "net.whatsapp.WhatsApp", "com.apple.systempreferences", "a.b", "c.d", "e.f",
+            ])
+        crowded.automations = [busy]
         let welcome = { (id: String, step: WelcomeStep, state: CanvasState?) in
             PreviewScene(id, width: WelcomeView.size.width, height: WelcomeView.size.height) {
                 PreviewShell {
@@ -33,6 +41,9 @@ extension PreviewCatalog {
         }
         return [
             page("automations-empty", empty, AutomationsUI()),
+            PreviewScene.page("automations-crowded", .automations, size: MainWindowShell.minimum) {
+                AutomationsPage(state: crowded, icons: icons)
+            },
             page("automations", samples.screen, AutomationsUI()),
             page("automations-adding", adding, menu),
             page("automations-gone", gone, AutomationsUI()),

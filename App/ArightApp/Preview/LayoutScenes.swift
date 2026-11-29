@@ -39,7 +39,15 @@ extension PreviewCatalog {
             )
             .padding(16)
         }
+        var crowded = editing
+        crowded.layouts[0].kept = [
+            "com.apple.finder", "com.apple.Notes", "com.apple.Terminal", "com.google.Chrome",
+            "net.whatsapp.WhatsApp", "com.apple.systempreferences", "com.anthropic.claudefordesktop", "a.b", "c.d",
+        ]
         return [
+            PreviewScene.page("layouts-crowded", .layouts, size: MainWindowShell.minimum) {
+                LayoutsPage(state: crowded, icons: icons)
+            },
             page("layouts-empty", LayoutsScreen(current: samples.shipping, apps: samples.screen.apps), LayoutsUI()),
             page("layouts-empty-no-windows", LayoutsScreen(), LayoutsUI()),
             page("layouts", samples.screen, LayoutsUI()),

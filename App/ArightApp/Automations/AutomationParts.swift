@@ -173,7 +173,8 @@ struct AutomationTray: View {
         let words = AutomationWords(state: state)
         let (thing, happens) = words.parts(automation.trigger)
         HStack(spacing: 6) {
-            TrayRow(count: automation.steps.count + 1, card: Self.card + 16, spacing: 6) { width in
+            TrayRow(count: automation.steps.count + 1, card: Self.card, least: 118, gap: 22, spacing: 6) {
+                width in
                 card(Branding.Copy.when, title: thing, note: happens, width: width) {
                     TriggerLead(trigger: automation.trigger, icons: icons, side: 28)
                 }
@@ -190,7 +191,7 @@ struct AutomationTray: View {
                 }
             }
             add
-            Spacer(minLength: 0)
+            Spacer(minLength: 0).layoutPriority(-1)
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -219,7 +220,7 @@ struct AutomationTray: View {
             .lineLimit(1)
             .truncationMode(.middle)
         }
-        .frame(width: width.map { _ in Self.card })
+        .frame(width: width)
         .help(note.isEmpty ? title : "\(title): \(note)")
     }
 

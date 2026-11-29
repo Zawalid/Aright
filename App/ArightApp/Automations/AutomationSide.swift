@@ -16,7 +16,19 @@ struct AutomationSide: View {
     private static let field = Graphite.sideWidth - 28
 
     var body: some View {
+        ScrollViewReader { reader in
+            column
+                // What was just opened is at the top, wherever the column had been scrolled to.
+                .onChange(of: adding) { if adding { reader.scrollTo(Self.top, anchor: .top) } }
+                .onChange(of: typing) { if typing != nil { reader.scrollTo(Self.top, anchor: .top) } }
+        }
+    }
+
+    private static let top = "top"
+
+    private var column: some View {
         SideColumn {
+            Color.clear.frame(height: 0).id(Self.top)
             if adding {
                 SideSection(title: Branding.Copy.addStep, first: true) { menu }
             }
@@ -197,7 +209,7 @@ struct AutomationSide: View {
             }
         case .hideOthers(let kept):
             Text(Branding.Copy.hideStep)
-            HStack(spacing: 6) {
+            Wrapping {
                 if !kept.isEmpty {
                     Text(Branding.Copy.except).foregroundStyle(Graphite.soft)
                     ForEach(kept, id: \.self) { bundleID in

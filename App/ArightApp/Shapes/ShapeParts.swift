@@ -19,18 +19,24 @@ struct ShapeTray: View {
                 .foregroundStyle(Graphite.soft)
                 .frame(width: 40)
                 .multilineTextAlignment(.center)
-            if let captured = state.captured {
-                card(Branding.Copy.windowsNowShort, captured.partition.seats, actions.createFromWindows)
-            }
-            ForEach(Self.offered, id: \.self) { template in
-                card(template.title, template.shape(name: "", orientation: orientation).partition.seats) {
-                    actions.create(template)
+            TrayRow(count: Self.offered.count + (state.captured == nil ? 1 : 2), card: 104, least: 78, gap: 10) {
+                width in
+                if let captured = state.captured {
+                    card(Branding.Copy.windowsNowShort, captured.partition.seats, actions.createFromWindows)
+                        .frame(width: width)
                 }
+                ForEach(Self.offered, id: \.self) { template in
+                    card(template.title, template.shape(name: "", orientation: orientation).partition.seats) {
+                        actions.create(template)
+                    }
+                    .frame(width: width)
+                }
+                PictureCard(title: Branding.Copy.moreStarts, dashed: true, choose: actions.new) {
+                    Image(systemName: "plus").font(.system(size: 18, weight: .light)).foregroundStyle(Graphite.soft)
+                }
+                .frame(width: width)
             }
-            PictureCard(title: Branding.Copy.moreStarts, dashed: true, choose: actions.new) {
-                Image(systemName: "plus").font(.system(size: 18, weight: .light)).foregroundStyle(Graphite.soft)
-            }
-            Spacer(minLength: 0)
+            Spacer(minLength: 0).layoutPriority(-1)
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

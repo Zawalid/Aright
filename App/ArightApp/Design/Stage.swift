@@ -362,21 +362,66 @@ struct FlowCard<Lead: View, Content: View>: View {
     }
 }
 
-/// A few cards share the width they have; more of them keep one width and scroll.
+/// Cards share the room while each stays readable; with less room than that they keep one width and scroll.
 struct TrayRow<Cards: View>: View {
     let count: Int
+    /// The width a card has when there is room to spare, and when they scroll.
     let card: CGFloat
-    let spacing: CGFloat
+    /// The narrowest a card can be and still be read.
+    let least: CGFloat
+    /// What lies between two cards.
+    let gap: CGFloat
+    /// The space the cards' own stack puts between its views.
+    var spacing: CGFloat?
     @ViewBuilder let cards: (_ width: CGFloat?) -> Cards
 
     var body: some View {
-        if count <= 4 {
-            HStack(spacing: spacing) { cards(nil) }
-                .frame(maxWidth: CGFloat(count) * (card + spacing) - spacing)
-        } else {
-            Scrolling(axis: .horizontal) {
-                HStack(spacing: spacing) { cards(card) }.frame(height: TrayMetrics.height - 20)
+        GeometryReader { proxy in
+            if CGFloat(count) * (least + gap) - gap <= proxy.size.width {
+                HStack(spacing: spacing ?? gap) { cards(nil) }
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
+            } else {
+                Scrolling(axis: .horizontal) {
+                    HStack(spacing: spacing ?? gap) { cards(card) }.frame(height: proxy.size.height)
+                }
             }
+        }
+        .frame(maxWidth: max(CGFloat(count) * (card + gap) - gap, 0))
+        .frame(height: TrayMetrics.height - 20)
+    }
+}
+
+/// Small things side by side that move to the next line when the width runs out.
+struct Wrapping: SwiftUI.Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let places = places(width: proposal.width ?? .infinity, subviews: subviews)
+        return CGSize(
+            width: places.map(\.maxX).max() ?? 0, height: places.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        for (view, place) in zip(subviews, places(width: bounds.width, subviews: subviews)) {
+            view.place(
+                at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY),
+                proposal: ProposedViewSize(place.size))
+        }
+    }
+
+    private func places(width: CGFloat, subviews: Subviews) -> [CGRect] {
+        var next = CGPoint.zero
+        var line: CGFloat = 0
+        return subviews.map { view in
+            let size = view.sizeThatFits(.unspecified)
+            if next.x > 0, next.x + size.width > width {
+                next = CGPoint(x: 0, y: next.y + line + spacing)
+                line = 0
+            }
+            let place = CGRect(origin: next, size: size)
+            next.x += size.width + spacing
+            line = max(line, size.height)
+            return place
         }
     }
 }

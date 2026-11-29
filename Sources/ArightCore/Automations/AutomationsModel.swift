@@ -155,9 +155,7 @@ public final class AutomationsModel {
     }
 
     public func tryIt(_ id: UUID) async -> RunReport? {
-        let report = await runner.tryNow(id)
-        if let report { note(report) }
-        return report
+        await runner.tryNow(id)
     }
 
     /// Keeps what a run could not do, to say it beside the step.

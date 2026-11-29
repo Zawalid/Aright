@@ -138,13 +138,18 @@ struct NowTray: View {
         if let map = state.map {
             let selected = ui.mode == .arranged ? map.current : nil
             HStack(spacing: 10) {
-                ForEach(Desk.strip(state, limit: 6), id: \.self) { index in
-                    card(map.entries[index], index: index, on: index == selected)
+                let shown = Desk.strip(state, limit: 7)
+                TrayRow(count: shown.count + 1, card: 104, least: 72, gap: 10) { width in
+                    ForEach(shown, id: \.self) { index in
+                        card(map.entries[index], index: index, on: index == selected).frame(width: width)
+                    }
+                    PictureCard(title: Branding.Copy.keepAsLayout, dashed: true, choose: { keep(map) }) {
+                        Image(systemName: "plus").font(.system(size: 18, weight: .light))
+                            .foregroundStyle(Graphite.soft)
+                    }
+                    .frame(width: width)
                 }
-                PictureCard(title: Branding.Copy.keepAsLayout, dashed: true, choose: { keep(map) }) {
-                    Image(systemName: "plus").font(.system(size: 18, weight: .light)).foregroundStyle(Graphite.soft)
-                }
-                Spacer(minLength: 0)
+                Spacer(minLength: 0).layoutPriority(-1)
             }
             .padding(10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

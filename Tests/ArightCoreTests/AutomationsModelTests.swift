@@ -131,6 +131,7 @@ private struct Page {
     let one = automation(steps: [gone])
     let page = Page([one])
     let report = await page.model.tryIt(one.id)
+    if let report { page.model.note(report) }
     #expect(report?.skipped == [gone] && page.model.screen.skipped[one.id] == [gone])
     guard var next = page.first else { return }
     next.steps = []
@@ -166,7 +167,7 @@ private struct Page {
 @MainActor @Test func aRunIsShownInTheHistory() async {
     let one = automation(steps: [.layout(UUID())])
     let page = Page([one])
-    _ = await page.model.tryIt(one.id)
+    if let report = await page.model.tryIt(one.id) { page.model.note(report) }
     #expect(page.model.screen.history[one.id]?.map(\.result) == [.skipped(1)])
 }
 
@@ -213,4 +214,16 @@ private struct Page {
     page.model.delete(id)
     page.model.undoDelete()
     #expect(page.model.screen.editing?.id == id)
+}
+
+@MainActor @Test func aTryIsRememberedOnceByWhoeverSaysIt() async {
+    let one = automation(steps: [.layout(UUID())])
+    let page = Page([one])
+    guard let report = await page.model.tryIt(one.id) else {
+        Issue.record("nothing ran")
+        return
+    }
+    // The app notes every report it says, a try included.
+    page.model.note(report)
+    #expect(page.model.screen.history[one.id]?.count == 1)
 }

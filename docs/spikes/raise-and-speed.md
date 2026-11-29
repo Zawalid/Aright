@@ -43,4 +43,12 @@ in front and focused, and A2 stays behind.
 
 A plain press is well inside 300 ms. Only a press that meets a refusing window went over, and half of its extra time was
 a second glide. The correcting move now places windows at once. The wait stays: without it a size still being applied is
-believed. Not measured since the change.
+believed.
+
+After the change, same test:
+
+| Press | Total | Reading | First move | Waiting | Correcting move | Raising |
+|---|---|---|---|---|---|---|
+| With a window refusing its size | 224 ms | 3 | 107 | 84 | 6 | 8 |
+| Plain, pressed again | 134 ms | 3 | 108 | | | 7 |
+

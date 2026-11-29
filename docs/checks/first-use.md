@@ -150,3 +150,7 @@ layouts, aim, shapes or automations.
 - [ ] Command-Z in a shape's name undoes the typing (fixed in the stage 2 rebuild; confirm)
 - [ ] The menu panel, shape map, labels and permission window look as approved and answer clicks
 
+
+## Self test after the polish pass, 2026-11-29 (usable 1728 x 1084)
+
+All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. It covers arranging and put back only.

@@ -246,3 +246,13 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
     #expect(preview?.arrangement.placements.count == 6)
     #expect(preview?.arrangement.waiting.isEmpty == true)
 }
+
+@Test func aPressSaysHowLongItsPartsTook() async {
+    let desk = Desk()
+    _ = await desk.engine.arrange()
+    let plain = await desk.engine.lastTiming.map(\.part)
+    #expect(plain == [.read, .move, .raise])
+    desk.system.setMinimum(CGSize(width: 600, height: 100), 3)
+    _ = await desk.engine.arrange()
+    #expect(await desk.engine.lastTiming.map(\.part) == [.read, .move, .check, .correct, .raise])
+}

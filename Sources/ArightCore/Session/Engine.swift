@@ -30,6 +30,8 @@ public actor Engine {
     private var waiters: [CheckedContinuation<Void, Never>] = []
     private var pending: PendingEdit?
     private var tail: Task<Void, Never>?
+    /// The parts of the last press that moved windows.
+    public private(set) var lastTiming: [PressTiming] = []
     private var aiming: Aiming?
     private let launcher: any Launching
     private let pause: @Sendable (Duration) async -> Void
@@ -678,6 +680,7 @@ public actor Engine {
         defer { recording = nil }
         aiming = nil
         guard system.isTrusted else { return .needsPermission }
+        var watch = Stopwatch()
         let snapshot = await system.snapshot()
         relaxMinimums(snapshot)
         if forcing != nil { clearCycle() }
@@ -712,9 +715,12 @@ public actor Engine {
 
         var arrangement = decision.arrangement
         var targets = frames(arrangement)
+        watch.note(.read)
         var actual = await move(targets, from: before, order: order)
+        watch.note(.move)
 
         if await learnRefusals(targets, &actual, before: before, candidates) {
+            watch.note(.check)
             let kept =
                 decision.edit == nil
                 ? nil
@@ -741,6 +747,7 @@ public actor Engine {
             for window in second.keys { actual[window] = moved[window] }
             arrangement = replanned
             targets = second
+            watch.note(.correct)
         }
 
         let seated = arrangement.placements.map(\.window).filter { actual[$0] != nil }
@@ -748,6 +755,8 @@ public actor Engine {
         let real = snapshot.windows.first { $0.window.id == snapshot.focused }
         let steals = screen != nil || real.map { $0.isOwn || before[$0.window.id] != nil } ?? true
         await system.raise(seated, focus: steals ? seated.first : nil)
+        watch.note(.raise)
+        lastTiming = watch.parts
 
         var state = decision.cycle
         state.applied = actual.filter { seated.contains($0.key) }
@@ -784,6 +793,7 @@ public actor Engine {
                 "  window \(window.id.raw) \(window.bundleID) asked \(target.short) got \(actual[window.id]?.short ?? "nothing")"
             )
         }
+        lines.append("  took " + lastTiming.map { "\($0.part.rawValue) \($0.milliseconds) ms" }.joined(separator: ", "))
         log(lines.joined(separator: "\n"))
     }
 

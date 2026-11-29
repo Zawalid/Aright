@@ -59,7 +59,10 @@ enum WindowSelfTest {
         func timed() async -> Outcome {
             let began = Date()
             let outcome = await engine.arrange()
-            times.append(Date().timeIntervalSince(began) * 1000)
+            let took = Date().timeIntervalSince(began) * 1000
+            times.append(took)
+            let parts = await engine.lastTiming.map { "\($0.part.rawValue) \($0.milliseconds)" }
+            report("info press \(Int(took)) ms: \(parts.joined(separator: ", "))")
             await pause()
             return outcome
         }

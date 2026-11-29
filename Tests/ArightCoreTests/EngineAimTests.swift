@@ -164,3 +164,19 @@ private func numbered(_ view: AimView?) -> [UInt32] { view?.ghosts.map(\.window.
     locked.system.distrust()
     #expect(await locked.engine.beginAim() == .failure(.needsPermission))
 }
+
+private func seen(_ frames: [CGRect]) -> AimView {
+    let ghosts = frames.enumerated().map { index, frame in
+        AimGhost(window: window(UInt32(index + 1)), frame: frame, number: index + 1, isLead: index == 0)
+    }
+    let map = ShapeMap(entries: [], current: 0, group: 1, groups: 1, windows: [], screen: mainScreen.id)
+    return AimView(screen: mainScreen, ghosts: ghosts, map: map)
+}
+
+@Test func theKeyBarSitsAtTheBottomUnlessANameIsThere() {
+    let columns = seen([CGRect(x: 0, y: 0, width: 500, height: 1000), CGRect(x: 500, y: 0, width: 500, height: 1000)])
+    #expect(columns.barCentre(height: 150, width: 600) == 901)
+    let rows = seen([CGRect(x: 0, y: 0, width: 1000, height: 650), CGRect(x: 0, y: 650, width: 1000, height: 350)])
+    // The lower name is at 825 and the upper at 325, so the middle of the screen is free.
+    #expect(rows.barCentre(height: 150, width: 600) == 500)
+}

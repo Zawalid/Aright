@@ -30,6 +30,13 @@ enum Branding {
         static let makeMainShort = "Make main"
         static let likes = "Likes to be"
         static let pageNow = "Now"
+        static let aimShape = "Shape"
+        static let aimBig = "Big window"
+        static let aimCancel = "Cancel"
+        static let aimRelease = "Let go to arrange"
+        static let aimConfirm = "Arrange"
+        static func aimNumbers(_ count: Int) -> String { count > 1 ? "1 to \(count)" : "1" }
+        static func aimTitle(_ name: String, _ step: Int, of count: Int) -> String { "\(name), \(step) of \(count)" }
         static let windowsPerScreen = "Windows per screen"
         static let spacing = "Windows per screen and gap"
         static let duplicateAsMine = "Duplicate as my shape"

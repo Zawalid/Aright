@@ -39,7 +39,19 @@ extension PreviewCatalog {
         blocked.allowed = false
         blocked.opensAtLogin = false
         blocked.loginNote = Branding.Copy.loginNeedsApplications
+        let many =
+            rows + [
+                row("com.microsoft.VSCode", "Visual Studio Code", .either, .editor, false, false),
+                row("com.apple.Safari", "Safari", .either, .browser, false, false),
+                row("com.spotify.client", "Spotify", .either, nil, false, false),
+            ]
         return [
+            PreviewScene.page("apps-minimum", .apps, size: MainWindowShell.minimum) {
+                AppsPage(rows: many, icons: icons)
+            },
+            PreviewScene.page("settings-minimum", .settings, size: MainWindowShell.minimum) {
+                SettingsPage(state: settings)
+            },
             window("apps", .apps, AnyView(AppsPage(rows: rows, icons: icons))),
             window("settings", .settings, AnyView(SettingsPage(state: settings))),
             window("settings-recording", .settings, AnyView(SettingsPage(state: listening))),

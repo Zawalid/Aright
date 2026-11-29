@@ -49,6 +49,7 @@ struct SettingsHost: View {
         screen.loginNote = Branding.Copy.loginNote(model.login, failed: model.loginFailed)
         screen.showsDockIcon = model.showsDockIcon
         screen.allowed = allowed()
+        screen.appearance = model.appearance
         return screen
     }
 
@@ -66,6 +67,7 @@ struct SettingsHost: View {
         actions.openPermission = openPermission
         actions.showLog = showLog
         actions.showWelcome = showWelcome
+        actions.setAppearance = model.setAppearance
         return actions
     }
 }

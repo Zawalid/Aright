@@ -1,3 +1,4 @@
+import AppKit
 import ArightCore
 import SwiftUI
 
@@ -25,6 +26,7 @@ struct SettingsScreen {
     var loginNote: String?
     var showsDockIcon = false
     var allowed = true
+    var appearance = AppearanceChoice.matchMac
 }
 
 struct SettingsActions {
@@ -40,57 +42,145 @@ struct SettingsActions {
     var openPermission: () -> Void = {}
     var showLog: () -> Void = {}
     var showWelcome: () -> Void = {}
+    var setAppearance: (AppearanceChoice) -> Void = { _ in }
 }
 
+/// General: the app, whether a press would work, and the settings in two columns.
 struct SettingsPage: View {
     let state: SettingsScreen
     var actions = SettingsActions()
 
     var body: some View {
-        VStack(spacing: 0) {
-            PageTitle(Branding.Copy.pageSettings)
-            HStack(alignment: .top, spacing: 20) {
-                VStack(alignment: .leading, spacing: 8) {
-                    heading(Branding.Copy.shortcuts)
-                    shortcuts
-                    Text(Branding.Copy.shortcutsHint).font(.system(size: 12)).foregroundStyle(Graphite.soft)
+        Scrolling {
+            VStack(spacing: Graphite.gutter) {
+                hero
+                HStack(spacing: Graphite.gutter) {
+                    permission
+                    arrangeKey
                 }
-                .frame(width: 440)
-                VStack(alignment: .leading, spacing: 8) {
-                    heading(Branding.Copy.arranging)
-                    arranging
-                    heading(Branding.Copy.thisMac).padding(.top, 12)
-                    mac
+                .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .top, spacing: Graphite.gutter) {
+                    VStack(alignment: .leading, spacing: Graphite.gutter) {
+                        group(Branding.Copy.shortcuts, note: Branding.Copy.shortcutsHint) { shortcuts }
+                        group(Branding.Copy.thisMac) { mac }
+                    }
+                    group(Branding.Copy.arranging, note: Branding.Copy.arrangingHint) { arranging }
                 }
-                .frame(width: 440)
             }
-            .padding(.top, 8)
-            Spacer(minLength: 0)
+            .padding(.horizontal, 28)
+            .padding(.top, 2)
+            .padding(.bottom, 20)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
     }
 
-    private func heading(_ text: String) -> some View {
-        Text(text).font(.system(size: 13, weight: .semibold)).accessibilityAddTraits(.isHeader)
+    private var hero: some View {
+        HStack(spacing: 14) {
+            appIcon.frame(width: 52, height: 52).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(Branding.name).font(.system(size: 22, weight: .bold))
+                Text(Branding.Copy.about).foregroundStyle(Graphite.soft)
+            }
+            Spacer(minLength: 0)
+            Button(Branding.Copy.showAround, action: actions.showWelcome).buttonStyle(QuietButtonStyle(height: 30))
+        }
+        .padding(14)
+        .panel()
     }
 
-    private var shortcuts: some View {
-        Card {
-            ForEach(Array(state.shortcuts.enumerated()), id: \.element.id) { index, row in
-                if index > 0 { divider }
-                recorder(row)
+    /// Offscreen renders have no app icon of their own, so they draw a stand in.
+    @ViewBuilder
+    private var appIcon: some View {
+        if Graphite.offscreen {
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(Color(hex: 0x1C1C20))
+                .overlay(
+                    ShapeThumb(
+                        seats: [
+                            CGRect(x: 0, y: 0, width: 0.6, height: 1), CGRect(x: 0.6, y: 0, width: 0.4, height: 0.5),
+                            CGRect(x: 0.6, y: 0.5, width: 0.4, height: 0.5),
+                        ], on: true, hovered: false, size: CGSize(width: 32, height: 28)))
+        } else {
+            Image(nsImage: NSApplication.shared.applicationIconImage).resizable()
+        }
+    }
+
+    private var permission: some View {
+        status(
+            "checkmark.shield", Branding.Copy.accessibility,
+            state.allowed ? Branding.Copy.allowed : Branding.Copy.accessibilityNote, fine: state.allowed
+        ) {
+            Button(Branding.Copy.openSettingsShort, action: actions.openPermission)
+                .buttonStyle(QuietButtonStyle(height: 28))
+                .accessibilityLabel(Branding.Copy.openSettings)
+        }
+    }
+
+    private var arrangeKey: some View {
+        let row = state.shortcuts.first { $0.action == .arrange }
+        let taken = row?.isTaken == true
+        return status(
+            "keyboard", Branding.Copy.arrangeKey, taken ? Branding.Copy.takenNote : Branding.Copy.arrangeKeyReady,
+            fine: !taken
+        ) {
+            if let shortcut = row?.shortcut { Keycaps(keys: shortcut.display) }
+        }
+    }
+
+    private func status(
+        _ symbol: String, _ title: String, _ note: String, fine: Bool, @ViewBuilder tail: () -> some View
+    ) -> some View {
+        HStack(spacing: 10) {
+            IconTile(symbol: symbol, side: 34)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 13.5, weight: .semibold))
+                HStack(spacing: 6) {
+                    Circle().fill(fine ? Graphite.fine : Graphite.danger).frame(width: 7, height: 7)
+                    Text(note)
+                        .font(.system(size: 12))
+                        .foregroundStyle(fine ? Graphite.fine : Graphite.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            Spacer(minLength: 4)
+            tail()
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .panel()
+    }
+
+    private func group(_ title: String, note: String? = nil, @ViewBuilder rows: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13, weight: .bold)).accessibilityAddTraits(.isHeader)
+                if let note { Text(note).font(.system(size: 11.5)).foregroundStyle(Graphite.soft) }
+            }
+            .padding(.horizontal, 4)
+            VStack(spacing: 0) { rows() }
+                .padding(.vertical, 3)
+                .frame(maxWidth: .infinity)
+                .panel()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var shortcuts: some View {
+        ForEach(Array(state.shortcuts.enumerated()), id: \.element.id) { index, row in
+            if index > 0 { RowDivider() }
+            recorder(row)
         }
     }
 
     private func recorder(_ row: SettingsScreen.ShortcutRow) -> some View {
         let listening = state.listening == row.action
-        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
-        return VStack(alignment: .trailing, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(row.title).lineLimit(1)
-                Spacer()
+        return VStack(alignment: .trailing, spacing: 0) {
+            InfoRow(title: row.title) {
+                IconTile(symbol: row.action.symbol)
+            } tail: {
                 if row.shortcut != nil, row.action != .arrange, !listening {
                     Button {
                         actions.clear(row.action)
@@ -100,117 +190,77 @@ struct SettingsPage: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Branding.Copy.clearShortcut(row.title))
                 }
-                Button {
-                    actions.record(row.action)
-                } label: {
-                    Group {
-                        if listening {
-                            Text(Branding.Copy.pressKeys).foregroundStyle(Graphite.mark)
-                        } else if let shortcut = row.shortcut {
-                            HStack(spacing: 3) {
-                                ForEach(Array(shortcut.display.enumerated()), id: \.offset) { _, key in
-                                    Text(key)
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .frame(minWidth: 22, minHeight: 20)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                                .fill(Graphite.chosen))
-                                }
-                            }
-                        } else {
-                            Text(Branding.Copy.setShortcut).foregroundStyle(Graphite.soft)
-                        }
-                    }
-                    .frame(minWidth: 118, minHeight: 28)
-                    .background(shape.fill(Graphite.hover))
-                    .overlay(shape.strokeBorder(listening ? Graphite.mark : .clear, lineWidth: 1.5))
-                    .contentShape(shape)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Branding.Copy.shortcutFor(row.title))
+                ShortcutButton(keys: row.shortcut?.display, listening: listening) { actions.record(row.action) }
+                    .accessibilityLabel(Branding.Copy.shortcutFor(row.title))
             }
             if let note = listening ? state.refusal : (row.isTaken ? Branding.Copy.takenNote : nil) {
-                Text(note).font(.system(size: 12)).foregroundStyle(Graphite.danger)
+                Text(note)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Graphite.danger)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 6)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
     }
 
+    @ViewBuilder
     private var arranging: some View {
-        Card {
-            row(Branding.Copy.windowsPerScreen) {
-                Segments(
-                    options: (3...6).map { ($0, "\($0)") }, selection: state.windowsPerScreen, widest: 30,
-                    choose: actions.setWindowsPerScreen)
-            }
-            divider
-            slider(
-                Branding.Copy.gap, value: state.gap, range: 0...24, step: 1, describe: Branding.Copy.points,
-                commit: actions.setGap)
-            divider
-            slider(
-                Branding.Copy.holdBeforeAiming, value: CGFloat(state.holdTime), range: 0.15...0.6, step: 0.05,
-                describe: Branding.Copy.seconds, commit: { actions.setHoldTime(TimeInterval($0)) })
-            divider
-            toggle(Branding.Copy.glide, on: state.animates, set: actions.setAnimates)
-            divider
-            toggle(Branding.Copy.showMap, on: state.showsMap, set: actions.setShowsMap)
+        InfoRow(title: Branding.Copy.windowsPerScreen, note: Branding.Copy.windowsPerScreenNote) {
+            IconTile(symbol: "square.grid.2x2")
+        } tail: {
+            Segments(
+                options: (3...6).map { ($0, "\($0)") }, selection: state.windowsPerScreen, widest: 24,
+                choose: actions.setWindowsPerScreen)
         }
+        RowDivider()
+        slider(
+            Branding.Copy.gap, value: state.gap, range: 0...24, step: 1, describe: Branding.Copy.points,
+            commit: actions.setGap)
+        RowDivider()
+        slider(
+            Branding.Copy.holdBeforeAiming, value: CGFloat(state.holdTime), range: 0.15...0.6, step: 0.05,
+            describe: Branding.Copy.seconds, commit: { actions.setHoldTime(TimeInterval($0)) })
+        RowDivider()
+        toggle("arrow.right.to.line", Branding.Copy.glide, on: state.animates, set: actions.setAnimates)
+        RowDivider()
+        toggle("map", Branding.Copy.showMap, on: state.showsMap, set: actions.setShowsMap)
     }
 
+    @ViewBuilder
     private var mac: some View {
-        Card {
-            toggle(
-                Branding.Copy.openAtLogin, note: state.loginNote, on: state.opensAtLogin,
-                set: actions.setOpensAtLogin)
-            divider
-            toggle(Branding.Copy.showInDock, on: state.showsDockIcon, set: actions.setShowsDockIcon)
-            divider
-            row(Branding.Copy.accessibility, note: Branding.Copy.accessibilityNote) {
-                if state.allowed {
-                    Label(Branding.Copy.allowed, systemImage: "checkmark").foregroundStyle(Graphite.soft)
-                } else {
-                    Button(Branding.Copy.openSettings, action: actions.openPermission)
-                        .buttonStyle(AccentButtonStyle(height: 26))
-                }
-            }
-            divider
-            row(Branding.Copy.showWelcome, note: Branding.Copy.showWelcomeNote) {
-                Button(Branding.Copy.show, action: actions.showWelcome).buttonStyle(QuietButtonStyle(height: 26))
-            }
-            divider
-            row(Branding.Copy.pressLog, note: Branding.Copy.pressLogNote) {
-                Button(Branding.Copy.show, action: actions.showLog).buttonStyle(QuietButtonStyle(height: 26))
-            }
+        InfoRow(title: Branding.Copy.appearance) {
+            IconTile(symbol: "circle.lefthalf.filled")
+        } tail: {
+            Segments(
+                options: AppearanceChoice.allCases.map { ($0, $0.title) }, selection: state.appearance,
+                choose: actions.setAppearance)
         }
-    }
-
-    private var divider: some View {
-        Rectangle().fill(Graphite.line).frame(height: 1)
-    }
-
-    private func row(_ title: String, note: String? = nil, @ViewBuilder control: () -> some View) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                if let note {
-                    Text(note).font(.system(size: 11)).foregroundStyle(Graphite.soft)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer(minLength: 8)
-            control()
+        RowDivider()
+        toggle(
+            "power", Branding.Copy.openAtLogin, note: state.loginNote, on: state.opensAtLogin,
+            set: actions.setOpensAtLogin)
+        RowDivider()
+        toggle("dock.rectangle", Branding.Copy.showInDock, on: state.showsDockIcon, set: actions.setShowsDockIcon)
+        RowDivider()
+        InfoRow(title: Branding.Copy.showWelcome, note: Branding.Copy.showWelcomeNote) {
+            IconTile(symbol: "hand.wave")
+        } tail: {
+            Button(Branding.Copy.show, action: actions.showWelcome).buttonStyle(QuietButtonStyle(height: 26))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .frame(minHeight: 44)
+        RowDivider()
+        InfoRow(title: Branding.Copy.pressLog, note: Branding.Copy.pressLogNote) {
+            IconTile(symbol: "doc.text")
+        } tail: {
+            Button(Branding.Copy.show, action: actions.showLog).buttonStyle(QuietButtonStyle(height: 26))
+        }
     }
 
     private func toggle(
-        _ title: String, note: String? = nil, on: Bool, set: @escaping (Bool) -> Void
+        _ symbol: String, _ title: String, note: String? = nil, on: Bool, set: @escaping (Bool) -> Void
     ) -> some View {
-        row(title, note: note) {
+        InfoRow(title: title, note: note) {
+            IconTile(symbol: symbol)
+        } tail: {
             Button {
                 set(!on)
             } label: {
@@ -229,5 +279,17 @@ struct SettingsPage: View {
         MarkSlider(value: value, range: range, step: step, label: title, describe: describe, commit: commit)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
+    }
+}
+
+extension ShortcutAction {
+    var symbol: String {
+        switch self {
+        case .arrange: "macwindow"
+        case .putBack: "arrow.uturn.backward"
+        case .draw: "scribble"
+        case .shape: "rectangle.split.2x1"
+        case .layout: "square.stack"
+        }
     }
 }

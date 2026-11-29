@@ -1,80 +1,87 @@
 import ArightCore
 import SwiftUI
 
-/// How each app likes to sit, and what sort of app it is, chosen on its own row.
+/// How each app likes to sit, and what sort of app it is, one card each.
 struct AppsPage: View {
     let rows: [AppRow]
     let icons: any IconProviding
     var actions = AppsActions()
 
+    private static let columns = 3
+
     var body: some View {
-        VStack(spacing: 0) {
-            PageTitle(Branding.Copy.pageApps)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(Branding.Copy.appsHint).foregroundStyle(Graphite.soft)
-                group(Branding.Copy.appsOpen, rows.filter(\.isOpen))
-                group(Branding.Copy.appsRemembered, rows.filter { !$0.isOpen })
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: 760, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 24)
+        // Those open now come first.
+        let ordered = rows.filter(\.isOpen) + rows.filter { !$0.isOpen }
+        let lines = stride(from: 0, to: ordered.count, by: Self.columns).map {
+            Array(ordered.dropFirst($0).prefix(Self.columns))
         }
+        Scrolling {
+            VStack(alignment: .leading, spacing: Graphite.gutter) {
+                StageHead(note: Branding.Copy.appsHint) {
+                    Text(Branding.Copy.pageApps)
+                } actions: {
+                    EmptyView()
+                }
+                .frame(height: 46)
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    HStack(spacing: Graphite.gutter) {
+                        ForEach(line) { card($0) }
+                        ForEach(0..<(Self.columns - line.count), id: \.self) { _ in
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 28)
+            .padding(.bottom, 20)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
     }
 
-    @ViewBuilder
-    private func group(_ title: String, _ rows: [AppRow]) -> some View {
-        if !rows.isEmpty {
-            Text(title).font(.system(size: 13, weight: .semibold)).padding(.top, 12)
-            Card {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    if index > 0 { Rectangle().fill(Graphite.line).frame(height: 1) }
-                    line(row)
+    private func card(_ row: AppRow) -> some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                AppIcon(bundleID: row.bundleID, icons: icons, side: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.name).font(.system(size: 14, weight: .semibold))
+                    Text(row.isOpen ? Branding.Copy.appsOpen : Branding.Copy.appsRemembered)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Graphite.soft)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                if row.isChanged {
+                    Button {
+                        actions.reset(row.bundleID)
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                    }
+                    .buttonStyle(ToolButtonStyle())
+                    .help(Branding.Copy.backToUsual)
+                    .accessibilityLabel(Branding.Copy.backToUsual)
                 }
             }
-        }
-    }
-
-    private func line(_ row: AppRow) -> some View {
-        HStack(spacing: 12) {
-            Group {
-                if let icon = icons.icon(for: row.bundleID) {
-                    icon.resizable().interpolation(.high)
-                } else {
-                    Image(systemName: "app.dashed").resizable().foregroundStyle(Graphite.soft)
-                }
-            }
-            .frame(width: 30, height: 30)
-            Text(row.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-            Spacer(minLength: 12)
-            if row.isChanged {
-                Button {
-                    actions.reset(row.bundleID)
+            HStack(spacing: 8) {
+                Text(Branding.Copy.kind).font(.system(size: 11.5)).foregroundStyle(Graphite.soft)
+                Spacer(minLength: 0)
+                GlassMenu {
+                    ForEach(AppKind.allCases, id: \.self) { kind in
+                        Button(kind.title) { actions.setKind(.some(kind), row.bundleID) }
+                    }
+                    Button(Branding.Copy.noKind) { actions.setKind(.some(nil), row.bundleID) }
                 } label: {
-                    Image(systemName: "arrow.counterclockwise")
+                    DropdownLabel(text: row.kind?.title ?? Branding.Copy.noKind, width: 150)
                 }
-                .buttonStyle(ToolButtonStyle())
-                .help(Branding.Copy.backToUsual)
-                .accessibilityLabel(Branding.Copy.backToUsual)
             }
-            Segments(
-                options: [AppPreference.tall, .small, .either, .ignore].map { ($0, $0.title) },
-                selection: row.preference
-            ) { actions.setPreference($0, row.bundleID) }
-            GlassMenu {
-                ForEach(AppKind.allCases, id: \.self) { kind in
-                    Button(kind.title) { actions.setKind(.some(kind), row.bundleID) }
-                }
-                Button(Branding.Copy.noKind) { actions.setKind(.some(nil), row.bundleID) }
-            } label: {
-                DropdownLabel(text: row.kind?.title ?? Branding.Copy.noKind, width: 148)
+            PreferencePictures(selection: row.preference, options: [.tall, .small, .either, .ignore]) {
+                actions.setPreference($0, row.bundleID)
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 50)
-        .opacity(row.preference == .ignore ? 0.65 : 1)
+        .padding(12)
+        .frame(maxWidth: .infinity)
+        .panel()
     }
 }
 

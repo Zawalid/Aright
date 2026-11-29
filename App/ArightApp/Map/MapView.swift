@@ -5,6 +5,8 @@ import SwiftUI
 struct MapView: View {
     let map: ShapeMap
     let icons: any IconProviding
+    /// Something the map cannot show, such as an app that did not open.
+    var note: String?
 
     var body: some View {
         let shown = MapWindow.visible(count: map.entries.count, current: map.current, limit: 7)
@@ -22,6 +24,13 @@ struct MapView: View {
                     }
                     .frame(width: 96)
                 }
+            }
+            if let note {
+                Text(note)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 280)
             }
             // With windows waiting, equal outlines are told apart by who is seated.
             if map.groups > 1 {
@@ -42,6 +51,6 @@ struct MapView: View {
         .panelGlass(radius: 20)
         .fixedSize()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Branding.Copy.shape(map.current + 1, of: map.entries.count))
+        .accessibilityLabel(note ?? Branding.Copy.shape(map.current + 1, of: map.entries.count))
     }
 }

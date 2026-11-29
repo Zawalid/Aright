@@ -184,3 +184,28 @@ private struct Page {
     page.model.read(page.file.appendingPathExtension("absent"))
     #expect(page.model.screen.message == .cannotImport(.unreadable) && page.model.screen.importing == nil)
 }
+
+@MainActor @Test func lookingAgainDoesNotUndoANameBeingRetyped() async {
+    let mine = layout()
+    let page = Page([mine])
+    page.model.edit(mine.id)
+    page.model.rename("")
+    await page.model.appear()
+    #expect(page.open?.name == "")
+}
+
+@MainActor @Test func aProblemReadingIsToldOnceAndCanBeDismissed() async throws {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("aright-bad-\(UUID().uuidString).json")
+    try Data("nonsense".utf8).write(to: file)
+    let model = LayoutsModel(
+        library: LayoutLibrary(file: file), system: FakeWindowSystem([], focused: nil), preference: { _ in .either },
+        name: { _ in nil })
+    await model.appear()
+    guard case .library(.unreadable) = model.screen.message else {
+        Issue.record("not told")
+        return
+    }
+    model.dismiss()
+    await model.appear()
+    #expect(model.screen.message == nil)
+}

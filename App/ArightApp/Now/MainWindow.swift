@@ -14,6 +14,9 @@ final class MainWindow: NSObject, NSWindowDelegate {
     private let apps: AppsModel
     private let settings: SettingsModel
     private let system: SystemPages
+    private let layouts: LayoutsModel
+    /// Applies a saved layout.
+    private let apply: (UUID) async -> Outcome
     /// Whether Aright stays in the Dock with its window closed.
     private let staysInDock: () -> Bool
     private let icons = SystemIcons()
@@ -24,8 +27,11 @@ final class MainWindow: NSObject, NSWindowDelegate {
     init(
         model: CanvasModel, shapes: ShapesModel, drawOnScreen: @escaping () -> Void,
         openPermission: @escaping () -> Void, arranged: @escaping (Outcome) -> Void, apps: AppsModel,
-        settings: SettingsModel, system: SystemPages, staysInDock: @escaping () -> Bool
+        settings: SettingsModel, system: SystemPages, layouts: LayoutsModel,
+        apply: @escaping (UUID) async -> Outcome, staysInDock: @escaping () -> Bool
     ) {
+        self.layouts = layouts
+        self.apply = apply
         self.apps = apps
         self.settings = settings
         self.system = system
@@ -54,14 +60,18 @@ final class MainWindow: NSObject, NSWindowDelegate {
     }
 
     private func arrange(_ press: @escaping @MainActor (CanvasModel) async -> Outcome) {
+        let model = self.model
+        stepAsideAndRun { await press(model) }
+    }
+
+    private func stepAsideAndRun(_ work: @escaping @MainActor () async -> Outcome) {
         // Closed or minimized while the seats were being shown: the press is withdrawn.
         guard window?.isVisible == true else { return }
         // Out of the way first, so the result can be seen. Aright stays the app in front until the desktop has been
         // read, so the window used before it still leads.
         stepAside()
-        let model = self.model
         Task { [weak self] in
-            let outcome = await press(model)
+            let outcome = await work()
             self?.leaveDock()
             self?.arranged(outcome)
         }
@@ -120,7 +130,11 @@ final class MainWindow: NSObject, NSWindowDelegate {
         return MainWindowShell.host(
             ShellView(
                 shell: shell, now: model, shapes: shapes, icons: icons, nowActions: actions(),
-                shapesActions: shapesActions, apps: apps, settings: settings, system: system))
+                shapesActions: shapesActions, apps: apps, settings: settings, system: system, layouts: layouts,
+                openLayout: { [weak self] id in
+                    guard let apply = self?.apply else { return }
+                    self?.stepAsideAndRun { await apply(id) }
+                }))
     }
 
     private func actions() -> NowActions {
@@ -143,6 +157,17 @@ final class MainWindow: NSObject, NSWindowDelegate {
             Task {
                 await shapes.duplicate(entry, name: entry.title)
                 shell.page = .shapes
+            }
+        }
+        let layouts = self.layouts
+        actions.keepAsLayout = { entry, screen in
+            Task {
+                if let entry {
+                    await layouts.keep(entry, screen: screen, name: Branding.Copy.layoutName)
+                } else {
+                    await layouts.saveScreen(name: Branding.Copy.layoutName, screen: screen)
+                }
+                shell.page = .layouts
             }
         }
         return actions

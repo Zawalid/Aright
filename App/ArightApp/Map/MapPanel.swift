@@ -9,10 +9,10 @@ final class MapPanel {
     private var panel: FloatingPanel?
     private var hiding: Task<Void, Never>?
 
-    func show(_ map: ShapeMap) {
+    func show(_ map: ShapeMap, note: String? = nil) {
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        let content = NSHostingView(rootView: MapView(map: map, icons: icons))
+        let content = NSHostingView(rootView: MapView(map: map, icons: icons, note: note))
         let size = content.fittingSize
         panel.contentView = content
         let key = NSDeviceDescriptionKey("NSScreenNumber")
@@ -28,7 +28,8 @@ final class MapPanel {
         panel.orderFrontRegardless()
         hiding?.cancel()
         hiding = Task { [weak panel] in
-            try? await Task.sleep(for: .seconds(1.2))
+            // Words take longer to read than a picture.
+            try? await Task.sleep(for: .seconds(note == nil ? 1.2 : 4))
             if !Task.isCancelled { panel?.orderOut(nil) }
         }
     }

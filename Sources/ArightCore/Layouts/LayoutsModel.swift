@@ -27,6 +27,7 @@ public final class LayoutsModel {
     /// The apps with a window open, front to back.
     private var open: [SeatApp] = []
     private var deletedPlace = 0
+    private var toldOfProblem = false
 
     public init(
         library: LayoutLibrary, system: any WindowSystem,
@@ -48,8 +49,17 @@ public final class LayoutsModel {
         } else {
             screen.current = nil
         }
-        if screen.message == nil { screen.message = library.problem.map { .library($0) } }
+        if !toldOfProblem, let problem = library.problem {
+            toldOfProblem = true
+            screen.message = .library(problem)
+        }
         list()
+    }
+
+    /// Puts away whatever is being said.
+    public func dismiss() {
+        screen.message = nil
+        screen.deleted = nil
     }
 
     /// Keeps the windows of a screen, as they are, as a new layout.
@@ -229,7 +239,11 @@ public final class LayoutsModel {
 
     /// Reads the saved layouts again.
     private func list() {
+        let typing = screen.editing.flatMap { $0.name.trimmingCharacters(in: .whitespaces).isEmpty ? $0 : nil }
         screen.layouts = library.layouts
+        if let typing, let index = screen.layouts.firstIndex(where: { $0.id == typing.id }) {
+            screen.layouts[index].name = typing.name
+        }
         names()
     }
 

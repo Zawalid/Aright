@@ -7,7 +7,7 @@ final class LabelPanel {
     private var panel: FloatingPanel?
     private var hiding: Task<Void, Never>?
 
-    func show(_ text: String) {
+    func show(_ text: String, seconds: Double = 1.2) {
         let panel = self.panel ?? makePanel()
         self.panel = panel
         let content = NSHostingView(rootView: LabelView(text: text))
@@ -23,7 +23,7 @@ final class LabelPanel {
         panel.orderFrontRegardless()
         hiding?.cancel()
         hiding = Task { [weak panel] in
-            try? await Task.sleep(for: .seconds(1.2))
+            try? await Task.sleep(for: .seconds(seconds))
             if !Task.isCancelled { panel?.orderOut(nil) }
         }
     }

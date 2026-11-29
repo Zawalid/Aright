@@ -15,6 +15,8 @@ struct NowActions {
     var openPermission: () -> Void = {}
     var setWindowsPerScreen: (Int) -> Void = { _ in }
     var duplicate: (MapEntry) -> Void = { _ in }
+    /// Keeps the shape on show, or with none the windows as they are, as a layout.
+    var keepAsLayout: (MapEntry?, ScreenID) -> Void = { _, _ in }
 }
 
 /// The person's screen as it is, what a press does to it, and the ways to change that.

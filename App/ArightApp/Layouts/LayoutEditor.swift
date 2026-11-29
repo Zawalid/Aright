@@ -9,6 +9,7 @@ struct LayoutEditorView: View {
     let appName: (String) -> String
     let actions: LayoutsActions
     let aspect: CGFloat
+    let shortcut: ShortcutEntry
 
     @State private var ui: LayoutsUI
 
@@ -16,8 +17,9 @@ struct LayoutEditorView: View {
 
     init(
         layout: Layout, state: LayoutsScreen, icons: any IconProviding, appName: @escaping (String) -> String,
-        actions: LayoutsActions, aspect: CGFloat, ui: LayoutsUI
+        actions: LayoutsActions, aspect: CGFloat, ui: LayoutsUI, shortcut: ShortcutEntry
     ) {
+        self.shortcut = shortcut
         self.layout = layout
         self.state = state
         self.icons = icons
@@ -84,6 +86,8 @@ struct LayoutEditorView: View {
         .frame(width: Self.width)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)
+        .background(Color.clear.contentShape(Rectangle()).onTapGesture { ui.seat = nil })
+        .onExitCommand { ui.seat = nil }
     }
 
     private func heading(_ text: String) -> some View {
@@ -309,26 +313,48 @@ struct LayoutEditorView: View {
             .padding(.horizontal, 14)
             .frame(height: 50)
             divider
-            HStack {
+            keys
+        }
+    }
+
+    private var keys: some View {
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        let current = state.shortcuts[layout.id]
+        return VStack(alignment: .trailing, spacing: 4) {
+            HStack(spacing: 6) {
                 Text(Branding.Copy.layoutShortcut)
                 Spacer()
+                if current != nil, !shortcut.listening {
+                    Button(action: actions.clearShortcut) {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Graphite.soft)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Branding.Copy.clearShortcut(layout.name))
+                }
                 Button(action: actions.record) {
                     Group {
-                        if let shortcut = state.shortcuts[layout.id] {
-                            Keycaps(keys: shortcut.display)
+                        if shortcut.listening {
+                            Text(Branding.Copy.pressKeys).foregroundStyle(Graphite.mark)
+                        } else if let current {
+                            Keycaps(keys: current.display)
                         } else {
                             Text(Branding.Copy.setShortcut).foregroundStyle(Graphite.soft)
                         }
                     }
                     .frame(minWidth: 118, minHeight: 28)
-                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Graphite.hover))
-                    .contentShape(Rectangle())
+                    .background(shape.fill(Graphite.hover))
+                    .overlay(shape.strokeBorder(shortcut.listening ? Graphite.mark : .clear, lineWidth: 1.5))
+                    .contentShape(shape)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Branding.Copy.shortcutFor(layout.name))
             }
-            .padding(.horizontal, 14)
-            .frame(height: 46)
+            if let note = shortcut.note {
+                Text(note).font(.system(size: 12)).foregroundStyle(Color(hex: 0xFF7A6B))
+            }
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
     }
 
     /// The apps that stay visible, besides those in the picture.

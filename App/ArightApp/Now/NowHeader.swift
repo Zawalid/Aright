@@ -11,15 +11,27 @@ struct NowHeader: View {
         ZStack {
             if let state, state.trusted {
                 HStack(spacing: 0) {
+                    if !state.seats.isEmpty { keep(state) }
                     Spacer(minLength: 0)
                     if !state.seats.isEmpty { modes }
                 }
-                .padding(.trailing, 12)
+                .padding(.horizontal, 12)
                 screens(state)
             } else {
                 Text(Branding.name).font(.system(size: 13, weight: .semibold))
             }
         }
+    }
+
+    /// Saves what is on show as a layout: the arrangement, or the windows where they are.
+    private func keep(_ state: CanvasState) -> some View {
+        Button(Branding.Copy.keepAsLayout) {
+            guard let screen = state.screen?.id else { return }
+            let map = ui.mode == .arranged ? state.map : nil
+            let entry = map.flatMap { $0.entries.indices.contains($0.current) ? $0.entries[$0.current] : nil }
+            actions.keepAsLayout(entry, screen)
+        }
+        .buttonStyle(QuietButtonStyle(height: 24))
     }
 
     private var modes: some View {

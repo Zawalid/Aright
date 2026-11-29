@@ -8,12 +8,19 @@ final class MenuPanel: NSObject, NSWindowDelegate {
     private let model: CanvasModel
     private let actions: MenuActions
     private let keys: () -> [String]
+    private let layouts: () -> [MenuLayout]
+    private let drawKeys: () -> [String]
     private var panel: FloatingPanel?
     /// A click on the icon first takes the keys from the open panel, which closes it; that click must not reopen it.
     private var dismissed = Date.distantPast
 
-    init(model: CanvasModel, actions: MenuActions, keys: @escaping () -> [String]) {
+    init(
+        model: CanvasModel, actions: MenuActions, keys: @escaping () -> [String],
+        layouts: @escaping () -> [MenuLayout], drawKeys: @escaping () -> [String]
+    ) {
         self.keys = keys
+        self.layouts = layouts
+        self.drawKeys = drawKeys
         self.model = model
         self.actions = actions
     }
@@ -40,7 +47,9 @@ final class MenuPanel: NSObject, NSWindowDelegate {
     private func open(below button: NSStatusBarButton) {
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        let host = NSHostingController(rootView: MenuRoot(model: model, actions: closingActions(), keys: keys()))
+        let host = NSHostingController(
+            rootView: MenuRoot(
+                model: model, actions: closingActions(), keys: keys(), layouts: layouts(), drawKeys: drawKeys()))
         host.sizingOptions = [.preferredContentSize]
         panel.contentViewController = host
         guard let frame = button.window?.frame else { return }
@@ -72,6 +81,11 @@ final class MenuPanel: NSObject, NSWindowDelegate {
         wrapped.putBack = closing(actions.putBack)
         wrapped.open = closing(actions.open)
         wrapped.openPermission = closing(actions.openPermission)
+        wrapped.draw = closing(actions.draw)
+        wrapped.openLayout = { [weak self, actions] id in
+            self?.close()
+            actions.openLayout(id)
+        }
         wrapped.quit = actions.quit
         return wrapped
     }
@@ -90,9 +104,11 @@ private struct MenuRoot: View {
     let model: CanvasModel
     let actions: MenuActions
     let keys: [String]
+    let layouts: [MenuLayout]
+    let drawKeys: [String]
 
     var body: some View {
-        MenuPanelView(state: model.state, actions: actions, keys: keys)
+        MenuPanelView(state: model.state, actions: actions, keys: keys, layouts: layouts, drawKeys: drawKeys)
             .padding(10)
             .environment(\.colorScheme, .dark)
     }

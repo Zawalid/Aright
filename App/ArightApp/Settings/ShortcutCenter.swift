@@ -24,7 +24,8 @@ final class ShortcutCenter: ShortcutRegistrar {
 
     func bind(_ shortcut: Shortcut, to action: ShortcutAction) -> Bool {
         unbind(action)
-        guard register(shortcut, action) else { return false }
+        // While keys are being typed they are all given up; this one is taken with the rest afterwards.
+        guard suspended || register(shortcut, action) else { return false }
         bound[action] = shortcut
         return true
     }

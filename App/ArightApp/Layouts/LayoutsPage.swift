@@ -22,6 +22,15 @@ struct LayoutsActions {
     var record: () -> Void = {}
     var cancelImport: () -> Void = {}
     var acceptImport: (_ runningCommands: Bool) -> Void = { _ in }
+    var clearShortcut: () -> Void = {}
+    var undoDelete: () -> Void = {}
+    var dismiss: () -> Void = {}
+}
+
+/// The open layout's shortcut while it is being typed, or when the system refused it.
+struct ShortcutEntry: Equatable {
+    var listening = false
+    var note: String?
 }
 
 enum OpenItemKind: CaseIterable {
@@ -54,6 +63,7 @@ struct LayoutsPage: View {
     var actions = LayoutsActions()
     var aspect: CGFloat = 1.55
     var ui = LayoutsUI()
+    var shortcut = ShortcutEntry()
 
     private static let columns = 3
 
@@ -62,7 +72,9 @@ struct LayoutsPage: View {
             if let layout = state.editing {
                 LayoutEditorView(
                     layout: layout, state: state, icons: icons, appName: appName, actions: actions, aspect: aspect,
-                    ui: ui)
+                    ui: ui, shortcut: shortcut
+                )
+                .id(layout.id)
             } else {
                 header.frame(height: Graphite.headerHeight).padding(.horizontal, 16)
                 if state.layouts.isEmpty { empty } else { grid }
@@ -70,10 +82,40 @@ struct LayoutsPage: View {
         }
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
+        .overlay(alignment: .bottom) { toast }
         .overlay {
             if let plan = state.importing {
                 ImportCard(plan: plan, actions: actions)
             }
+        }
+    }
+
+    /// The one line of news: a problem, or a delete that can be taken back.
+    @ViewBuilder
+    private var toast: some View {
+        if let gone = state.deleted {
+            HStack(spacing: 12) {
+                Text(Branding.Copy.deleted(gone.name))
+                Button(Branding.Copy.undo, action: actions.undoDelete).buttonStyle(AccentButtonStyle(height: 26))
+                Button(action: actions.dismiss) { Image(systemName: "xmark") }
+                    .buttonStyle(ToolButtonStyle())
+                    .accessibilityLabel(Branding.Copy.close)
+            }
+            .padding(.leading, 14)
+            .padding(6)
+            .modifier(Raised(radius: 10))
+            .padding(.bottom, 24)
+        } else if let message = state.message {
+            Button(action: actions.dismiss) {
+                Text(Branding.Copy.message(message))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .modifier(Raised(radius: 10))
+            .padding(.bottom, 24)
         }
     }
 
@@ -93,6 +135,7 @@ struct LayoutsPage: View {
                 Button(Branding.Copy.saveScreen, action: actions.saveScreen)
                     .buttonStyle(AccentButtonStyle(height: 30))
                     .disabled(state.current == nil)
+                    .help(state.current == nil ? Branding.Copy.layoutsNoScreen : "")
             }
         }
     }

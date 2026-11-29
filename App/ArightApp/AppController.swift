@@ -31,16 +31,23 @@ final class AppController {
     private let afterShapes: Later
     private lazy var shortcuts = ShortcutCenter(hotKeys: hotKeys, aim: { [unowned self] in aim })
     private lazy var settings = SettingsModel(
-        store: store, shapes: library, keys: shortcuts, login: SystemLoginItem(),
+        store: store, shapes: library, layouts: layoutLibrary, keys: shortcuts, login: SystemLoginItem(),
         dockChanged: { stays in NSApp.setActivationPolicy(stays ? .regular : NSApp.activationPolicy()) },
         changed: { [model, menuModel] in
             await model.shapesChanged()
             await menuModel.shapesChanged()
         })
+    private let layoutLibrary: LayoutLibrary
+    private lazy var layouts = LayoutsModel(
+        library: layoutLibrary, system: system,
+        preference: { [store] in store.preference(for: $0) },
+        name: { AppController.appName($0) },
+        changed: { [weak self] in self?.settings.refresh() })
     private lazy var mainWindow = MainWindow(
         model: model, shapes: shapes, drawOnScreen: { [weak self] in self?.draw() },
         openPermission: { [weak self] in self?.permission.show() }, arranged: { [weak self] in self?.report($0) },
-        apps: appsModel, settings: settings, system: systemPages(),
+        apps: appsModel, settings: settings, system: systemPages(), layouts: layouts,
+        apply: { [weak self] id in await self?.apply(id) ?? .superseded },
         staysInDock: { [store] in store.showsDockIcon })
     private var started = false
     /// Links that arrived before the app finished starting.
@@ -53,6 +60,8 @@ final class AppController {
         let library = ShapeLibrary(
             file: URL.applicationSupportDirectory.appendingPathComponent("Aright/shapes.json"))
         self.library = library
+        layoutLibrary = LayoutLibrary(
+            file: URL.applicationSupportDirectory.appendingPathComponent("Aright/layouts.json"))
         let afterShapes = Later()
         self.afterShapes = afterShapes
         let launcher = SystemLauncher(
@@ -92,7 +101,9 @@ final class AppController {
         statusItem = StatusItem(
             panel: MenuPanel(
                 model: menuModel, actions: menuActions(),
-                keys: { [weak self] in self?.settings.shortcut(for: .arrange)?.display ?? [] }))
+                keys: { [weak self] in self?.settings.shortcut(for: .arrange)?.display ?? [] },
+                layouts: { [weak self] in self?.menuLayouts() ?? [] },
+                drawKeys: { [weak self] in self?.settings.shortcut(for: .draw)?.display ?? [] }))
         if !system.isTrusted { permission.show() }
         let queued = waiting
         waiting = []
@@ -123,7 +134,23 @@ final class AppController {
         case .shape(let id):
             aim.interrupt()
             Task { report(await engine.arrange(shape: id)) }
-        case .arrange, .layout: break
+        case .layout(let id): Task { report(await apply(id)) }
+        case .arrange: break
+        }
+    }
+
+    private func apply(_ id: UUID) async -> Outcome {
+        // Gone since it was offered: nothing happens.
+        guard let layout = layoutLibrary.layouts.first(where: { $0.id == id }) else { return .superseded }
+        aim.interrupt()
+        return await engine.apply(layout)
+    }
+
+    private func menuLayouts() -> [MenuLayout] {
+        layoutLibrary.layouts.map {
+            MenuLayout(
+                id: $0.id, name: $0.name, seats: $0.partition.seats,
+                keys: settings.shortcut(for: .layout($0.id))?.display ?? [])
         }
     }
 
@@ -161,7 +188,13 @@ final class AppController {
 
     /// Says what happened: the map after a press, words otherwise.
     private func report(_ outcome: Outcome) {
+        // The request that took over reports for itself.
+        if outcome == .superseded { return }
         if outcome == .needsPermission { permission.show() }
+        if case .laidOut(let done) = outcome {
+            report(done)
+            return
+        }
         if case .arranged(let shapes) = outcome, store.showsMap {
             map.show(shapes)
         } else {
@@ -170,11 +203,28 @@ final class AppController {
         if let text = Messages.text(for: outcome) { label.show(text) }
     }
 
+    private func report(_ done: LayoutReport) {
+        let note = Branding.Copy.layoutNote(done) { AppController.appName($0) ?? Branding.Copy.appName($0) }
+        if let placed = done.map, store.showsMap {
+            map.show(placed, note: note)
+            return
+        }
+        map.hide()
+        if let words = note ?? (done.map == nil ? Messages.text(for: .nothingToArrange) : nil) {
+            label.show(words, seconds: 4)
+        }
+    }
+
     private func menuActions() -> MenuActions {
         var actions = MenuActions()
         actions.arrange = { [weak self] in self?.perform(.arrange) }
         actions.putBack = { [weak self] in self?.perform(.putBack) }
         actions.open = { [weak self] in self?.showWindow() }
+        actions.draw = { [weak self] in self?.draw() }
+        actions.openLayout = { [weak self] id in
+            guard let self else { return }
+            Task { self.report(await self.apply(id)) }
+        }
         actions.quit = { NSApplication.shared.terminate(nil) }
         actions.openPermission = { [weak self] in self?.permission.show() }
         return actions

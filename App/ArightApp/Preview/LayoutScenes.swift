@@ -10,7 +10,7 @@ extension PreviewCatalog {
             PreviewScene(id, width: MainWindowShell.size.width, height: MainWindowShell.size.height) {
                 PreviewShell {
                     HStack(spacing: 0) {
-                        PageSidebar(selection: .layouts, pages: Page.allCases)
+                        PageSidebar(selection: .layouts)
                         LayoutsPage(state: state, icons: icons, ui: ui)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     }
@@ -29,6 +29,22 @@ extension PreviewCatalog {
         importing.importing = ImportPlan(layouts: [samples.shipping, samples.writing])
         var plain = samples.screen
         plain.importing = ImportPlan(layouts: [samples.writing])
+        var recording = LayoutsPage(state: editing, icons: icons)
+        recording.shortcut = ShortcutEntry(listening: true, note: Branding.Copy.shortcutRefusal(.reserved) { _ in "" })
+        var deleted = samples.screen
+        deleted.deleted = samples.writing
+        var failed = samples.screen
+        failed.message = .cannotSave(.notStraightCuts)
+        let recorded = PreviewScene(
+            "layouts-recording", width: MainWindowShell.size.width, height: MainWindowShell.size.height
+        ) {
+            PreviewShell {
+                HStack(spacing: 0) {
+                    PageSidebar(selection: .layouts)
+                    recording.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
+            }
+        }
         let menu = PreviewScene("menu-layouts", width: 316, height: 500) {
             MenuPanelView(
                 state: PreviewStates.make(seats: 3, waiting: 2), layouts: samples.menu,
@@ -43,6 +59,9 @@ extension PreviewCatalog {
             page("layouts-command", waiting, typing),
             page("layouts-import", importing, LayoutsUI()),
             page("layouts-import-plain", plain, LayoutsUI()),
+            recorded,
+            page("layouts-deleted", deleted, LayoutsUI()),
+            page("layouts-cannot-save", failed, LayoutsUI()),
             menu,
         ]
     }

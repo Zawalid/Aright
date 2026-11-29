@@ -27,11 +27,13 @@ struct ShellView: View {
     let apps: AppsModel
     let settings: SettingsModel
     let system: SystemPages
+    let layouts: LayoutsModel
+    let openLayout: (UUID) -> Void
 
     var body: some View {
         HStack(spacing: 0) {
             PageSidebar(
-                selection: shell.page, pages: Page.ready, shapes: shapes.shapes, open: shapes.editor?.shape.id,
+                selection: shell.page, pages: Page.allCases, shapes: shapes.shapes, open: shapes.editor?.shape.id,
                 choosing: shapes.isChoosing,
                 choose: { shell.page = $0 }, openShape: shapesActions.open, newShape: shapesActions.new)
             Group {
@@ -44,7 +46,9 @@ struct ShellView: View {
                     ShapesPage(state: ShapesScreen(model: shapes), icons: icons, actions: shapesActions)
                         .task { await shapes.appear() }
                 case .layouts:
-                    EmptyView()
+                    LayoutsHost(
+                        model: layouts, settings: settings, icons: icons, open: openLayout,
+                        openPermission: system.openPermission, allowed: system.allowed)
                 case .apps:
                     AppsPage(rows: apps.rows, icons: icons, actions: AppsActions.following(apps))
                         .task { await apps.refresh() }

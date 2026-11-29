@@ -1,5 +1,6 @@
 import ArightCore
 import CoreGraphics
+import Foundation
 
 /// Everything that names the app. The URL scheme is also declared in `project.yml`.
 enum Branding {
@@ -122,6 +123,49 @@ enum Branding {
 
         static let pageLayouts = "Layouts"
         static let drawShape = "Draw a shape"
+        static let keepAsLayout = "Keep as a layout"
+        static let layoutName = "Layout"
+        static let exportName = "Aright layouts.json"
+        static let refusedItem = "Aright will not open that, because opening it would run something."
+
+        static func message(_ message: LayoutsMessage) -> String {
+            switch message {
+            case .cannotSave(.notStraightCuts):
+                "These windows overlap, so they cannot be saved. Press Arrange or move them apart first."
+            case .cannotSave(.tooMany): "A layout has at most six apps. Close or minimize some windows first."
+            case .cannotSave(.tooSmall): "One of these windows is too small to be a box."
+            case .noWindows: "There are no windows to save."
+            case .library(.unreadable(let kept)):
+                "Some saved layouts could not be read. The old file is kept as \(kept.lastPathComponent)."
+            case .library(.newerVersion): "These layouts were saved by a newer Aright, so they are left as they are."
+            case .library(.cannotSave): "The layouts could not be saved."
+            case .cannotImport(.unreadable): "That file is not a file of layouts."
+            case .cannotImport(.newerVersion): "That file was made by a newer Aright."
+            case .cannotImport(.tooLarge): "That file is too large to be a file of layouts."
+            case .cannotImport(.empty): "That file holds no layouts."
+            case .refusedItem: refusedItem
+            case .cannotExport: "The file could not be written."
+            }
+        }
+
+        /// What a layout could not do, nil when it did everything.
+        static func layoutNote(_ report: LayoutReport, appName: (String) -> String) -> String? {
+            let named = report.missing.map { item in
+                switch item {
+                case .app(let bundleID): appName(bundleID)
+                case .folder(let path), .file(let path): (path as NSString).lastPathComponent
+                case .web(let address): address.host() ?? address.absoluteString
+                case .command: "the start command"
+                }
+            }
+            var parts: [String] = []
+            if !named.isEmpty { parts.append("Not opened: \(named.joined(separator: ", "))") }
+            if !report.tooLarge.isEmpty {
+                parts.append("Did not fit: \(report.tooLarge.map(appName).joined(separator: ", "))")
+            }
+            return parts.isEmpty ? nil : parts.joined(separator: ". ")
+        }
+
         static let saveScreen = "Save current screen"
         static let importLayouts = "Import"
         static let exportLayouts = "Export"

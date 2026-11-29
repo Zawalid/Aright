@@ -72,8 +72,8 @@ public actor AutomationRunner {
         self.sound = sound
     }
 
-    /// Endings first, then starts, each in list order. `display` is the screen that was just connected.
-    public func handle(_ firing: Firing, display: ScreenID?) async -> [RunReport] {
+    /// Endings first, then starts, each in list order.
+    public func handle(_ firing: Firing) async -> [RunReport] {
         // Said at once, so that a run still going stops without waiting for its turn to be over.
         for id in firing.ends where coming.contains(id) {
             cancelled.insert(id)
@@ -84,14 +84,14 @@ public actor AutomationRunner {
         // With nothing to do there is no turn to wait for.
         guard !starts.isEmpty || !ends.isEmpty else { return [] }
         coming.formUnion(starts)
-        return await inTurn { await self.work(ends: ends, starts: starts, display: display) }
+        return await inTurn { await self.work(ends: ends, starts: starts) }
     }
 
     /// Runs one now, whether or not it is switched on.
     public func tryNow(_ id: UUID) async -> RunReport? {
         guard !coming.contains(id), library.automations.contains(where: { $0.id == id }) else { return nil }
         coming.insert(id)
-        return await inTurn { await self.work(ends: [], starts: [id], display: nil) }.first
+        return await inTurn { await self.work(ends: [], starts: [id]) }.first
     }
 
     private func inTurn(_ work: @escaping @Sendable () async -> [RunReport]) async -> [RunReport] {
@@ -104,7 +104,7 @@ public actor AutomationRunner {
         return await task.value
     }
 
-    private func work(ends: [UUID], starts: [UUID], display: ScreenID?) async -> [RunReport] {
+    private func work(ends: [UUID], starts: [UUID]) async -> [RunReport] {
         var reports: [RunReport] = []
         for id in ends {
             if let report = await end(id) { reports.append(report) }
@@ -121,14 +121,14 @@ public actor AutomationRunner {
                 reports.append(RunReport(automation: id, skipped: [], stopped: true, outcome: nil))
                 continue
             }
-            let (report, byPerson) = await run(automation, display: display)
+            let (report, byPerson) = await run(automation)
             overtaken = byPerson
             reports.append(report)
         }
         return reports
     }
 
-    private func run(_ automation: Automation, display: ScreenID?) async -> (RunReport, byPerson: Bool) {
+    private func run(_ automation: Automation) async -> (RunReport, byPerson: Bool) {
         let id = automation.id
         var skipped: [AutomationStep] = []
         var outcome: Outcome?
@@ -143,8 +143,8 @@ public actor AutomationRunner {
         await engine.waitForPerson()
         await engine.resume(id)
         let requests = await engine.requests
-        // A screen is only this run's own when it is what started it.
-        let screen: ScreenID? = if case .display = automation.trigger { display } else { nil }
+        // What a screen starts goes to that screen.
+        let screen = await connected(automation.trigger)
         if automation.trigger.canEnd { active.insert(id) }
         for step in automation.steps {
             if cancelled.contains(id) { return (report(true), false) }
@@ -192,6 +192,11 @@ public actor AutomationRunner {
         let overtaken = await engine.requests != requests
         if !automation.trigger.canEnd { await engine.discard(id) }
         return (report(cancelled.contains(id)), overtaken)
+    }
+
+    private func connected(_ trigger: Trigger) async -> ScreenID? {
+        guard case .display(let name) = trigger else { return nil }
+        return await system.snapshot().screens.first { $0.name == name }?.id
     }
 
     private func choose(_ uid: String, for automation: Automation) -> Bool {

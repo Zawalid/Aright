@@ -65,12 +65,12 @@ private struct Rig {
             sound: sound)
     }
 
-    func start(_ automation: Automation, display: ScreenID? = nil) async -> [RunReport] {
-        await runner.handle(Firing(starts: [automation.id], ends: []), display: display)
+    func start(_ automation: Automation) async -> [RunReport] {
+        await runner.handle(Firing(starts: [automation.id], ends: []))
     }
 
     func end(_ automation: Automation) async -> [RunReport] {
-        await runner.handle(Firing(starts: [], ends: [automation.id]), display: nil)
+        await runner.handle(Firing(starts: [], ends: [automation.id]))
     }
 }
 
@@ -130,7 +130,7 @@ private func page(_ path: String) -> OpenItem {
     rig.launcher.whileOpening { item in
         if item == page("a") { _ = await engine.arrange() }
     }
-    let reports = await rig.runner.handle(Firing(starts: [first.id, second.id], ends: []), display: nil)
+    let reports = await rig.runner.handle(Firing(starts: [first.id, second.id], ends: []))
     #expect(reports.map(\.stopped) == [true, true])
     #expect(rig.launcher.opened == [page("a")])
 }
@@ -141,7 +141,7 @@ private func page(_ path: String) -> OpenItem {
     let runner = rig.runner
     let again = Collected()
     rig.launcher.whileOpening { _ in
-        again.add(await runner.handle(Firing(starts: [one.id], ends: []), display: nil))
+        again.add(await runner.handle(Firing(starts: [one.id], ends: [])))
     }
     _ = await rig.start(one)
     #expect(rig.launcher.opened == [.app(chrome)])
@@ -152,7 +152,7 @@ private func page(_ path: String) -> OpenItem {
     let rig = Rig([])
     let one = automation(trigger: .display("Side"), steps: [.layout(rig.saved.layout.id)])
     _ = rig.library.save(one)
-    _ = await rig.start(one, display: sideScreen.id)
+    _ = await rig.start(one)
     #expect(rig.system.frame(2) == left.offsetBy(dx: 1000, dy: 0))
 }
 
@@ -200,7 +200,7 @@ private func page(_ path: String) -> OpenItem {
     let ending = Collected()
     rig.launcher.whileOpening { item in
         guard item == page("a") else { return }
-        Task { ending.add(await runner.handle(Firing(starts: [], ends: [one.id]), display: nil)) }
+        Task { ending.add(await runner.handle(Firing(starts: [], ends: [one.id]))) }
         for _ in 0..<200 { await Task.yield() }
     }
     let report = await rig.start(one).first

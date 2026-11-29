@@ -277,7 +277,7 @@ public actor Engine {
         case .user(let id):
             guard let shape = own.first(where: { $0.id == id }) else { return nil }
             let filled = Filling.fill(
-                shape, windows: group, preference: { store.preference(for: $0) }, kind: AppKind.guess)
+                shape, windows: group, preference: { store.preference(for: $0) }, kind: { store.kind(for: $0) })
             let tree = shape.partition.tree()
             let frames = tree.frames(in: candidates.screen.usable, gap: store.gap)
             let placements = filled.seats.compactMap { seat in

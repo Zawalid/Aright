@@ -8,6 +8,12 @@ public protocol ChoiceStore: AnyObject, Sendable {
     /// Nil goes back to the guess.
     func setPreference(_ value: AppPreference?, for bundleID: String)
     var savedPreferences: [String: AppPreference] { get }
+    /// The saved kind, else the starting guess. An app may have none.
+    func kind(for bundleID: String) -> AppKind?
+    /// Nil goes back to the guess; `.some(nil)` says it has no kind.
+    func setKind(_ kind: AppKind??, for bundleID: String)
+    /// What the person chose, nil meaning no kind.
+    var savedKinds: [String: AppKind?] { get }
     func preferredShape(count: Int, orientation: Orientation) -> ShapeRef?
     func setPreferredShape(_ shape: ShapeRef, count: Int, orientation: Orientation)
     func resetShapes()
@@ -33,6 +39,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
     private enum Key {
         static let preferences = "preferences"
         static let shapes = "shapes"
+        static let kinds = "kinds"
         static let minimums = "minimums"
         static let gap = "gap"
         static let animates = "animates"
@@ -62,6 +69,24 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
 
     public var savedPreferences: [String: AppPreference] {
         lock.withLock { read(Key.preferences) ?? [:] }
+    }
+
+    public func kind(for bundleID: String) -> AppKind? {
+        if let saved = savedKinds[bundleID] { return saved }
+        return AppKind.guess(bundleID: bundleID)
+    }
+
+    public func setKind(_ kind: AppKind??, for bundleID: String) {
+        lock.withLock {
+            var all = kinds
+            // An empty name stands for "no kind", which a missing entry cannot say.
+            all[bundleID] = kind.map { $0?.rawValue ?? "" }
+            write(all, Key.kinds)
+        }
+    }
+
+    public var savedKinds: [String: AppKind?] {
+        lock.withLock { kinds.mapValues { AppKind(rawValue: $0) } }
     }
 
     public func preferredShape(count: Int, orientation: Orientation) -> ShapeRef? {
@@ -142,6 +167,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
 
     private var mainShares: [String: CGFloat] { read(Key.mainShares) ?? [:] }
     private var shapes: [String: ShapeRef] { read(Key.shapes) ?? [:] }
+    private var kinds: [String: String] { read(Key.kinds) ?? [:] }
     private var minimums: [String: CGSize] { read(Key.minimums) ?? [:] }
 
     private func shapeKey(_ count: Int, _ orientation: Orientation) -> String {

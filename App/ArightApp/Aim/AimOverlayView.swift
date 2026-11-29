@@ -106,7 +106,7 @@ struct AimOverlayView: View {
                 if confirms {
                     hint(["return"], Branding.Copy.aimConfirm)
                 } else {
-                    Text(Branding.Copy.aimRelease).foregroundStyle(Graphite.mark).fontWeight(.semibold)
+                    Text(Branding.Copy.aimRelease).foregroundStyle(Graphite.markText).fontWeight(.semibold)
                 }
             }
         }

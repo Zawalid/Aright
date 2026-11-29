@@ -63,7 +63,7 @@ struct PermissionView: View {
         VStack(spacing: 14) {
             Image(systemName: granted ? "checkmark.circle" : "macwindow.on.rectangle")
                 .font(.system(size: 52, weight: .ultraLight))
-                .foregroundStyle(Graphite.mark)
+                .foregroundStyle(Graphite.markText)
                 .padding(.bottom, 6)
             Text(granted ? Branding.Copy.grantedTitle : Branding.Copy.permissionTitle)
                 .font(.system(size: 20, weight: .semibold))

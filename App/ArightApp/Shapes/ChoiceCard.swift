@@ -139,7 +139,7 @@ struct ChoiceCard: View {
             .frame(width: 32, height: 32)
             .frame(width: box == nil ? 52 : 48, height: 44)
             .background(shape.fill(on ? Graphite.chosen : .clear))
-            .overlay(shape.strokeBorder(on ? Graphite.mark : .clear, lineWidth: 1.5))
+            .overlay(shape.strokeBorder(on ? Graphite.markLine : .clear, lineWidth: 1.5))
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -165,7 +165,7 @@ struct ChoiceCard: View {
                                 .padding(.horizontal, 10)
                                 .frame(height: 28)
                                 .background(shape.fill(on ? Graphite.chosen : Graphite.hover))
-                                .overlay(shape.strokeBorder(on ? Graphite.mark : .clear, lineWidth: 1.5))
+                                .overlay(shape.strokeBorder(on ? Graphite.markLine : .clear, lineWidth: 1.5))
                                 .contentShape(shape)
                         }
                         .buttonStyle(.plain)

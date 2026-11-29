@@ -41,7 +41,7 @@ struct WelcomeView: View {
             Spacer(minLength: 0)
             Image(systemName: "macwindow.on.rectangle")
                 .font(.system(size: 64, weight: .ultraLight))
-                .foregroundStyle(Graphite.mark)
+                .foregroundStyle(Graphite.markText)
                 .padding(.bottom, 8)
             title(Branding.Copy.welcomePermissionTitle)
             body(Branding.Copy.welcomePermissionBody)
@@ -117,7 +117,7 @@ struct WelcomeView: View {
             Spacer(minLength: 0)
             Image(systemName: "checkmark.circle")
                 .font(.system(size: 64, weight: .ultraLight))
-                .foregroundStyle(Graphite.mark)
+                .foregroundStyle(Graphite.markText)
             title(Branding.Copy.welcomeDoneTitle).padding(.bottom, 8)
             Card {
                 tip(keys, Branding.Copy.welcomeAgain)

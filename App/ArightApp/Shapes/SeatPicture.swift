@@ -28,7 +28,7 @@ struct SeatPicture: View {
                     if size.height >= 190, size.width >= 150 {
                         Text(Branding.Copy.clickToChange)
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Graphite.mark)
+                            .foregroundStyle(Graphite.markText)
                             .padding(.top, 4)
                             .opacity(hovered ? 1 : 0)
                     }

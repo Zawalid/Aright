@@ -109,13 +109,13 @@ private struct PickerCard: View {
         }
         .padding(5)
         .background(frame.fill(Graphite.desk))
-        .overlay(frame.strokeBorder(hovered && shape != nil ? Graphite.mark : Graphite.line, lineWidth: 1.5))
+        .overlay(frame.strokeBorder(hovered && shape != nil ? Graphite.markLine : Graphite.line, lineWidth: 1.5))
     }
 
     private func box(_ rule: SeatRule) -> some View {
         let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
         return shape.fill(Graphite.window)
-            .overlay(shape.strokeBorder(rule == .inUse ? Graphite.mark : Graphite.rim, lineWidth: 1.5))
+            .overlay(shape.strokeBorder(rule == .inUse ? Graphite.markLine : Graphite.rim, lineWidth: 1.5))
             .overlay {
                 if case .app(let bundleID, _) = rule, let icon = icons.icon(for: bundleID) {
                     icon.resizable().scaledToFit().frame(maxWidth: 28, maxHeight: 28).padding(3)

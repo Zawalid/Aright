@@ -49,6 +49,7 @@ final class FakeWindowSystem: WindowSystem, @unchecked Sendable {
         lock.withLock { silent[id(number)] = afterMoving }
     }
     func distrust() { lock.withLock { trusted = false } }
+    func trust() { lock.withLock { trusted = true } }
     func setMinimum(_ size: CGSize, _ number: UInt32) { lock.withLock { minimums[id(number)] = size } }
     func vanishOnMove(_ number: UInt32) { lock.withLock { _ = vanishing.insert(id(number)) } }
     func slow(_ duration: Duration) { lock.withLock { delay = duration } }

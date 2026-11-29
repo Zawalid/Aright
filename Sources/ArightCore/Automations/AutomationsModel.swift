@@ -1,0 +1,189 @@
+import Foundation
+import Observation
+
+/// The state behind the Automations page. Every change is saved as it is made.
+@MainActor
+@Observable
+public final class AutomationsModel {
+    public private(set) var screen = AutomationsScreen()
+
+    private let library: AutomationLibrary
+    private let layouts: any LayoutProviding
+    private let shapes: any ShapeProviding
+    private let system: any WindowSystem
+    private let sound: any SoundSwitching
+    private let runner: AutomationRunner
+    private let name: (String) -> String?
+    private let changed: () -> Void
+    /// The apps with a window open.
+    private var open: [SeatApp] = []
+    private var deletedPlace = 0
+    private var toldOfProblem = false
+
+    public init(
+        library: AutomationLibrary, layouts: any LayoutProviding, shapes: any ShapeProviding,
+        system: any WindowSystem, sound: any SoundSwitching, runner: AutomationRunner,
+        name: @escaping (String) -> String?, changed: @escaping () -> Void = {}
+    ) {
+        self.library = library
+        self.layouts = layouts
+        self.shapes = shapes
+        self.system = system
+        self.sound = sound
+        self.runner = runner
+        self.name = name
+        self.changed = changed
+        list()
+    }
+
+    /// The times of those switched on, for the clock to watch.
+    public var times: [(UUID, DayTime)] {
+        library.automations.compactMap { automation in
+            guard automation.isOn, case .time(let time) = automation.trigger else { return nil }
+            return (automation.id, time)
+        }
+    }
+
+    /// The page is shown, or looked at again.
+    public func appear() async {
+        let snapshot = await system.snapshot()
+        if system.isTrusted {
+            var seen: Set<String> = []
+            open = snapshot.windows.filter { !$0.isOwn && $0.isStandard }.map(\.window)
+                .filter { seen.insert($0.bundleID).inserted }
+                .map { SeatApp(bundleID: $0.bundleID, name: $0.appName) }
+        }
+        screen.displays = snapshot.screens.map(\.name)
+        if !toldOfProblem, let problem = library.problem {
+            toldOfProblem = true
+            screen.message = .library(problem)
+        }
+        list()
+    }
+
+    /// A new one, switched off until it has something to do.
+    public func create(_ trigger: Trigger, name: String) {
+        let automation = Automation(
+            id: UUID(), name: unused(name), isOn: false, trigger: trigger, steps: [], putsBack: trigger.canEnd)
+        guard library.save(automation) else { return fail() }
+        screen.message = nil
+        screen.deleted = nil
+        list()
+        changed()
+    }
+
+    public func change(_ automation: Automation) {
+        guard let index = screen.automations.firstIndex(where: { $0.id == automation.id }) else { return }
+        var shown = automation
+        if shown.steps.isEmpty { shown.isOn = false }
+        let before = screen.automations[index]
+        guard shown != before else { return }
+        var saved = shown
+        // A name being retyped is empty for a moment; the old one stays on disk meanwhile.
+        if saved.name.trimmingCharacters(in: .whitespaces).isEmpty {
+            saved.name = library.automations.first { $0.id == saved.id }?.name ?? before.name
+        }
+        guard library.save(saved) else { return fail() }
+        screen.automations[index] = shown
+        // What failed last time says nothing about steps that have changed.
+        if shown.steps != before.steps { screen.skipped[shown.id] = nil }
+        screen.message = nil
+        screen.deleted = nil
+        changed()
+    }
+
+    public func add(_ step: AutomationStep, to id: UUID) {
+        guard var automation = screen.automations.first(where: { $0.id == id }) else { return }
+        switch step {
+        case .open(let item) where !ItemCheck.mayOpen(item):
+            screen.message = .refusedItem
+        case .link(let address)
+        where [nil, "file"].contains(address.scheme?.lowercased()) || !ItemCheck.showsAsItIs(.web(address)):
+            screen.message = .refusedLink
+        default:
+            automation.steps.append(step)
+            change(automation)
+        }
+    }
+
+    public func delete(_ id: UUID) {
+        guard let place = library.automations.firstIndex(where: { $0.id == id }) else { return }
+        let gone = library.automations[place]
+        guard library.delete(id) else { return fail() }
+        deletedPlace = place
+        screen.message = nil
+        screen.deleted = gone
+        list()
+        changed()
+    }
+
+    public func undoDelete() {
+        guard let gone = screen.deleted else { return }
+        guard library.insert(gone, at: deletedPlace) else { return fail() }
+        screen.deleted = nil
+        list()
+        changed()
+    }
+
+    public func dismiss() {
+        screen.message = nil
+        screen.deleted = nil
+    }
+
+    public func tryIt(_ id: UUID) async -> RunReport? {
+        let report = await runner.tryNow(id)
+        if let report { note(report) }
+        return report
+    }
+
+    /// Keeps what a run could not do, to say it beside the step.
+    public func note(_ report: RunReport) {
+        screen.skipped[report.automation] = report.skipped.isEmpty ? nil : report.skipped
+    }
+
+    private func fail() {
+        screen.message = .library(library.problem ?? .cannotSave)
+    }
+
+    private func list() {
+        let typing = screen.automations.filter { $0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+        screen.automations = library.automations.map { saved in
+            var shown = saved
+            if let draft = typing.first(where: { $0.id == saved.id }) { shown.name = draft.name }
+            return shown
+        }
+        screen.layouts = layouts.layouts
+        screen.shapes = shapes.shapes
+        screen.outputs = sound.outputs()
+        var seen = Set(open.map(\.bundleID))
+        let others = screen.automations.flatMap(Self.apps)
+        screen.apps =
+            open
+            + others.filter { seen.insert($0).inserted }.map { SeatApp(bundleID: $0, name: name($0) ?? $0) }
+    }
+
+    /// The apps an automation names.
+    private static func apps(_ automation: Automation) -> [String] {
+        var apps: [String] = []
+        switch automation.trigger {
+        case .appOpens(let app), .appQuits(let app): apps.append(app)
+        case .display, .time, .wake: break
+        }
+        for step in automation.steps {
+            switch step {
+            case .hideOthers(let kept): apps += kept
+            case .open(.app(let app)): apps.append(app)
+            default: break
+            }
+        }
+        return apps.filter { !$0.isEmpty }
+    }
+
+    private func unused(_ name: String) -> String {
+        let used = Set(library.automations.map(\.name))
+        guard used.contains(name) else { return name }
+        var number = 2
+        while used.contains("\(name) \(number)") { number += 1 }
+        return "\(name) \(number)"
+    }
+}

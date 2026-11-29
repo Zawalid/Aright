@@ -33,6 +33,8 @@ public protocol ChoiceStore: AnyObject, Sendable {
     /// Whether the small shape map shows after a press.
     var showsMap: Bool { get set }
     var showsDockIcon: Bool { get set }
+    /// Whether the first run is over.
+    var isWelcomed: Bool { get set }
     /// The big seat's share of the width for a number of seated windows, 0.5 to 0.8.
     func mainShare(count: Int) -> CGFloat
     func setMainShare(_ share: CGFloat, count: Int)
@@ -53,6 +55,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         static let shortcuts = "shortcuts"
         static let showsMap = "showsMap"
         static let showsDockIcon = "showsDockIcon"
+        static let welcomed = "welcomed"
     }
 
     private let defaults: UserDefaults
@@ -167,6 +170,11 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
     public var showsMap: Bool {
         get { lock.withLock { read(Key.showsMap) ?? true } }
         set { lock.withLock { write(newValue, Key.showsMap) } }
+    }
+
+    public var isWelcomed: Bool {
+        get { lock.withLock { read(Key.welcomed) ?? false } }
+        set { lock.withLock { write(newValue, Key.welcomed) } }
     }
 
     public var showsDockIcon: Bool {

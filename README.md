@@ -8,6 +8,8 @@ Status: in development, not released. Verified only on macOS 26; the minimum is 
 
 - **Control-Option-A** arranges the windows on the screen you are in. The window in use gets the big seat; each app's
   Tall or Small preference places the others. Press again for the next arrangement.
+- **Hold** the shortcut instead of tapping it to see where windows would go. While Control and Option stay down,
+  left and right change the shape, 1 to 6 give that window the big seat and Escape cancels; letting go arranges.
 - **Control-Option-Shift-A** puts everything back.
 - The menu bar icon opens a panel with the same actions and **Open Aright**, whose Now page shows what the key will do.
   Drag one app onto another to swap them, pick a shape, set the main width, the gap and the windows per screen.

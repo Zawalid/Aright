@@ -72,3 +72,16 @@ All 11 checks passed. Slowest press 350 ms, above the 300 ms target; a press tha
 - [ ] Control-Option-D does not clash with another app
 - [ ] Shapes survive quitting and reopening
 
+## Stage 3, to check by hand (not verified)
+
+- [ ] A tap arranges at once; quick repeated taps each arrange once and never show outlines
+- [ ] Holding shows outlines over the real screen; letting go of Control or Option arranges
+- [ ] Left and right change the shape, a number changes the big window, Escape cancels, nothing moves before release
+- [ ] Letting go of A alone keeps aiming
+- [ ] After closing, arrows, digits and Escape work normally in other apps
+- [ ] Locking the screen or sleeping while holding closes the aim without arranging
+- [ ] With another window tool installed, Control-Option arrows still step the shape
+- [ ] A second screen
+- [ ] With VoiceOver on: the aim is spoken, Return arranges, Escape cancels
+- [ ] Holding with nothing open says there is nothing to arrange
+

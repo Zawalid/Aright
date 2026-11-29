@@ -31,6 +31,16 @@ enum Branding {
         static let likes = "Likes to be"
         static let pageNow = "Now"
         static let aimShape = "Shape"
+        static let aimClosed = "Aim closed"
+        static func aimOpened(_ view: AimView) -> String {
+            "Aiming. \(aimShown(view)). Arrows change the shape, Return arranges, Escape cancels."
+        }
+        static func aimShown(_ view: AimView) -> String {
+            let map = view.map
+            let name = map.entries.indices.contains(map.current) ? map.entries[map.current].title : ""
+            let windows = view.ghosts.map { "\($0.number), \($0.window.appName)" }.joined(separator: ". ")
+            return "\(aimTitle(name, map.current + 1, of: map.entries.count)). \(windows)"
+        }
         static let aimBig = "Big window"
         static let aimCancel = "Cancel"
         static let aimRelease = "Let go to arrange"

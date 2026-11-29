@@ -95,6 +95,7 @@ final class AppController {
     }
 
     private func draw() {
+        aim.interrupt()
         guard system.isTrusted else {
             permission.show()
             return
@@ -103,6 +104,7 @@ final class AppController {
     }
 
     private func arrange(screen: ScreenID, shape: UUID) {
+        aim.interrupt()
         Task { report(await engine.arrange(screen: screen, shape: shape)) }
     }
 

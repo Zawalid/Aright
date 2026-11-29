@@ -15,7 +15,8 @@ final class AimOverlay {
         let screen = NSScreen.screens.first {
             ($0.deviceDescription[key] as? NSNumber)?.uint32Value == aim.screen.id.raw
         }
-        guard let area = (screen ?? NSScreen.main)?.visibleFrame else { return }
+        // A screen unplugged while aiming has nowhere to draw; letting go still arranges where the windows now are.
+        guard let area = screen?.visibleFrame else { return hide() }
         let host = NSHostingView(rootView: AimOverlayView(aim: aim, icons: icons, confirms: confirms))
         host.sizingOptions = []
         panel.contentView = host

@@ -10,4 +10,5 @@
 - Three to six windows per screen, with new arrangements for five and six.
 - Your own shapes: start from a ready made one or your windows, draw lines to cut their boxes, split, remove and resize them, or make one
   over the screen itself (Control-Option-D). Each box says what goes in it, and your shapes join the cycle.
+- Hold the shortcut to aim: outlines over the screen, the shape and the big window picked by key, applied on release.
 - `aright://` links, and a local log of each press.

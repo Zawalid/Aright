@@ -318,6 +318,8 @@ public actor Engine {
         aiming = nil
         guard system.isTrusted else { return .failure(.needsPermission) }
         let snapshot = await system.snapshot()
+        // As a press would, so that what is shown is what will happen.
+        relaxMinimums(snapshot)
         guard let decision = decide(snapshot, screen: nil) else { return .failure(.nothingToArrange) }
         aiming = Aiming(snapshot: snapshot, decision: decision)
         return .success(view(decision))
@@ -396,10 +398,7 @@ public actor Engine {
         aiming = nil
         guard system.isTrusted else { return .needsPermission }
         let snapshot = await system.snapshot()
-        // A window already smaller than what was learned shows the learned size was wrong.
-        for raw in snapshot.windows where !raw.isMinimized && !raw.isFullScreen && !raw.isOwn {
-            store.relaxMinimum(to: raw.window.frame.size, for: raw.window.bundleID)
-        }
+        relaxMinimums(snapshot)
         if forcing != nil { clearCycle() }
         // The screen aimed at may have gone since; then the press goes where the windows are.
         let held = aimed.flatMap { target in snapshot.screens.contains { $0.id == target.screen } ? target : nil }
@@ -475,6 +474,13 @@ public actor Engine {
         let result = map(decision, showing: arrangement)
         describe(decision, result, asked: targets, actual: actual, focused: snapshot.focused)
         return .arranged(result)
+    }
+
+    /// A window already smaller than what was learned shows the learned size was wrong.
+    private func relaxMinimums(_ snapshot: SystemSnapshot) {
+        for raw in snapshot.windows where !raw.isMinimized && !raw.isFullScreen && !raw.isOwn {
+            store.relaxMinimum(to: raw.window.frame.size, for: raw.window.bundleID)
+        }
     }
 
     private func describe(

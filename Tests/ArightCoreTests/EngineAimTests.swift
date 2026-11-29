@@ -180,3 +180,13 @@ private func seen(_ frames: [CGRect]) -> AimView {
     // The lower name is at 825 and the upper at 325, so the middle of the screen is free.
     #expect(rows.barCentre(height: 150, width: 600) == 500)
 }
+
+@Test func aimForgetsLearnedSizesAWindowNowGoesUnder() async throws {
+    let sight = Sight()
+    // Learned once, and since disproved: Finder is 400 wide now.
+    sight.store.learnMinimum(CGSize(width: 600, height: 0), for: finderApp)
+    let view = try await sight.engine.beginAim().get()
+    #expect(sight.store.minimumSize(for: finderApp)?.width == 400)
+    _ = await sight.engine.applyAim()
+    #expect(view.ghosts.allSatisfy { sight.system.frame($0.window.id.raw) == $0.frame })
+}

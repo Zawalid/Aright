@@ -46,11 +46,14 @@ final class AimController {
             NSWorkspace.screensDidSleepNotification, NSWorkspace.willSleepNotification,
             NSWorkspace.sessionDidResignActiveNotification,
         ]
-        observers = names.map { name in
-            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.send(.lost) }
-            }
+        let lost: @Sendable (Notification) -> Void = { [weak self] _ in
+            MainActor.assumeIsolated { self?.send(.lost) }
         }
+        observers = names.map { center.addObserver(forName: $0, object: nil, queue: .main, using: lost) }
+        // Locking the screen need not put anything to sleep; the aim must not apply behind the lock.
+        observers.append(
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main, using: lost))
         return hotKeys.register(
             id: Self.shortcut, keyCode: UInt32(kVK_ANSI_A), modifiers: UInt32(controlKey | optionKey),
             released: { [weak self] in self?.send(.keyUp) },
@@ -120,14 +123,20 @@ final class AimController {
         }
         enqueue { [weak self] in
             let result = await engine.beginAim()
-            guard let self, generation == mine else { return }
+            guard let self else { return }
+            let current = generation == mine
             switch result {
             case .success(let view):
+                guard current else { return }
                 overlay.show(view, confirms: machine.confirmsWithReturn)
+                if machine.confirmsWithReturn { announce(Branding.Copy.aimOpened(view)) }
             case .failure(let refusal):
-                machine.failed()
-                close()
-                followModifiers()
+                if current {
+                    machine.failed()
+                    close()
+                    followModifiers()
+                }
+                // Said even when the keys were already let go: holding must not end in silence.
                 report(refusal == .needsPermission ? .needsPermission : .nothingToArrange)
             }
         }
@@ -139,10 +148,19 @@ final class AimController {
             let view = await change()
             guard let self, generation == mine, let view else { return }
             overlay.show(view, confirms: machine.confirmsWithReturn)
+            if machine.confirmsWithReturn { announce(Branding.Copy.aimShown(view)) }
         }
     }
 
+    /// The overlay takes no focus, so VoiceOver is told in words what it shows.
+    private func announce(_ text: String) {
+        NSAccessibility.post(
+            element: NSApplication.shared, notification: .announcementRequested,
+            userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
     private func close() {
+        if machine.confirmsWithReturn, !temporary.isEmpty { announce(Branding.Copy.aimClosed) }
         generation += 1
         expiring?.cancel()
         overlay.hide()

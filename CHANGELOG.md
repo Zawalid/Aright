@@ -16,4 +16,6 @@
 - Layouts: save a screen as it is or as it would be arranged, and open it from the window, the menu bar or a shortcut.
   It opens what is missing, places each app, can hide the rest, and asks before running a command or opening a file that came with an import.
 - "Draw a shape" in the menu bar panel.
+- Automations: a screen, an app, a time or waking runs steps, and a screen or app can put things back when it goes.
+- A first run that asks for the permission and ends on the first press.
 - `aright://` links, and a local log of each press.

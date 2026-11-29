@@ -21,12 +21,19 @@ Status: in development, not released. Verified only on macOS 26; the minimum is 
   only when they have no window here; the rest of what it lists opens every time. Opening never switches desktops: a
   running app whose window is on another desktop or full screen is named and left there. Layouts can be exported and
   imported, and a command or file that came with an import is used only after you allow it.
+- **Automations** runs steps when a screen is connected, an app opens or quits, a time comes or the Mac wakes: open a
+  layout, arrange one of your shapes, open things, hide other apps, open a link (such as a shortcut's) or switch the
+  sound output. A screen or an opened app can put things back when it goes: only windows nobody has moved since, the
+  apps it hid and the sound it set. Your own press stops a running automation. One starts at most once in ten seconds, a
+  time missed while the Mac slept or was locked is skipped, and quitting Aright forgets what was to be put back.
+  Nothing runs without the Accessibility permission.
+- The first launch asks for the permission and waits for a first press. **Settings** shows it again.
 - **Apps** says how each app likes to sit and what kind it is. **Settings** records your own shortcuts (they need
   Control, or Command with Option) and holds the other options.
 - Links: `aright://arrange`, `aright://putback`, `aright://open`.
 
 Three to six windows per screen get a seat (four by default); the rest wait behind. Your shapes and layouts are
-kept in `~/Library/Application Support/Aright/` (`shapes.json`, `layouts.json`, and the files start commands run
+kept in `~/Library/Application Support/Aright/` (`shapes.json`, `layouts.json`, `automations.json`, and the files start commands run
 from, in `commands/`). Aright needs the Accessibility permission. It uses no
 network, and nothing leaves the Mac. A log of each press (app names and positions, never window titles) is kept in
 `~/Library/Logs/Aright/aright.log`.

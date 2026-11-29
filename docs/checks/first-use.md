@@ -117,3 +117,18 @@ All 11 checks passed. Slowest press 350 ms, above the 300 ms target; a press tha
 
 All 11 checks passed. Slowest press 351 ms, still above the 300 ms target. It covers arranging and put back only, not
 layouts, aim or shapes.
+
+## Stage 5, to check by hand (not verified)
+
+- [ ] The welcome appears once, moves on when the permission is given, ends on the first press or Skip, and Settings
+      shows it again
+- [ ] Try it runs an automation and the map or a note names it
+- [ ] An app opening starts its automation; quitting it puts back untouched windows, shown apps and the sound
+- [ ] A second screen plugged in and out, once each, with a short flicker ignored
+- [ ] A time a few minutes ahead fires once; one that passes while asleep or locked does not
+- [ ] Waking with a locked screen runs after unlocking
+- [ ] A press during a running automation stops it
+- [ ] A link such as a shortcuts:// address works, and a command step opens Terminal
+- [ ] The sound output switches and switches back (probe in `spike/automations`, not run)
+- [ ] Nothing starts from a screen or app already there when Aright starts
+

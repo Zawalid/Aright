@@ -165,6 +165,7 @@ struct TrafficLights: View {
             Circle().fill(Color(hex: 0x28C840))
         }
         .frame(width: 52, height: 12)
-        .padding(18)
+        .padding(.leading, 20)
+        .padding(.top, 8)
     }
 }

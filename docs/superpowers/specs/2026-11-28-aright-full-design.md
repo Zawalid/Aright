@@ -45,12 +45,13 @@ The reference is the clickable mockup `.superpowers/brainstorm/aright-a/mockup2.
 - Marigold for what is chosen or in use, drawing and cutting, and main actions. Green only for a state that is fine,
   red only for a problem. Other colour only from app icons, including a light wash of a window picture in its app's
   colour.
-- Pages are tabs in the middle of the title bar, with "Show me around" at the left and the app's state at the right.
+- Pages are tabs in a bar under the window buttons, which sit in the plain title bar. A press that would not work is
+  said at the right of the bar; nothing says that all is well.
 - Now, Shapes, Layouts and Automations share one frame: the person's own things listed at the left (not on Now), the
   drawn screen with its name above, its main key below and a tray under that, and one full height column at the right.
 - Rows are a tinted icon tile, a title and one plain line. Choices that are about places are pictures.
 - Apps is a grid of app cards. General is the app, two state cards, and two columns of settings.
-- App window: 1180 x 760 points by default, from 1080 x 680 to 1360 x 880. The desk keeps the screen's aspect ratio.
+- App window: 1180 x 780 points by default, from 1080 x 700 to 1360 x 900. The desk keeps the screen's aspect ratio.
   No wallpaper is read.
 - Motion: seats are taken with a short spring, one after another; Reduce Motion turns it off.
 - New pages reuse the shared tokens, buttons, rows and window picture.

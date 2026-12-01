@@ -39,28 +39,21 @@ enum ShellStatus: Equatable {
     }
 }
 
-/// The title bar: the welcome again at the left, the pages in the middle, and the state at the right.
+/// The pages as tabs in the middle of the bar under the window buttons. A press that would not work is said at the right.
 struct HeaderBar: View {
     let selection: Page
     var status = ShellStatus.ready
     var choose: (Page) -> Void = { _ in }
-    var showWelcome: () -> Void = {}
     var fix: () -> Void = {}
-
-    /// Room for the window buttons.
-    private static let buttons: CGFloat = 80
 
     var body: some View {
         ZStack {
-            HStack(spacing: 0) {
-                Button(Branding.Copy.showAround, action: showWelcome)
-                    .buttonStyle(PillStyle())
-                    .padding(.leading, Self.buttons)
-                Spacer(minLength: 0)
-                state
-            }
-            .padding(.trailing, Graphite.gutter)
             tabs
+            HStack {
+                Spacer(minLength: 0)
+                if status != .ready { problem }
+            }
+            .padding(.horizontal, Graphite.gutter + 4)
         }
         .frame(height: Graphite.headerHeight)
     }
@@ -72,16 +65,16 @@ struct HeaderBar: View {
                 Button {
                     choose(page)
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 6) {
                         Image(systemName: page.symbol)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(on ? Graphite.markText : Graphite.soft)
                         Text(page.title)
                             .font(.system(size: 13, weight: on ? .semibold : .medium))
                             .foregroundStyle(on ? Graphite.text : Graphite.soft)
                     }
-                    .padding(.horizontal, 11)
-                    .frame(height: 28)
+                    .padding(.horizontal, 13)
+                    .frame(height: 32)
                     .background(
                         Capsule().fill(on ? Graphite.thumb : .clear)
                             .shadow(color: on ? Graphite.shadow : .clear, radius: 1.5, y: 1)
@@ -98,40 +91,20 @@ struct HeaderBar: View {
         .fixedSize()
     }
 
-    @ViewBuilder
-    private var state: some View {
-        let ready = status == .ready
-        let label = HStack(spacing: 7) {
-            Circle().fill(ready ? Graphite.fine : Graphite.danger).frame(width: 7, height: 7)
-            Text(status.title)
-        }
-        if ready {
-            label.modifier(Pill())
-        } else {
-            Button(action: fix) { label }.buttonStyle(PillStyle())
-        }
-    }
-}
-
-private struct Pill: ViewModifier {
-    func body(content: Content) -> some View {
-        content
+    private var problem: some View {
+        Button(action: fix) {
+            HStack(spacing: 7) {
+                Circle().fill(Graphite.danger).frame(width: 7, height: 7)
+                Text(status.title)
+            }
             .font(.system(size: 12.5, weight: .medium))
-            .foregroundStyle(Graphite.soft)
-            .lineLimit(1)
+            .foregroundStyle(Graphite.text)
             .padding(.horizontal, 12)
             .frame(height: 28)
             .background(Capsule().fill(Graphite.hover))
             .overlay(Capsule().strokeBorder(Graphite.line))
-            .fixedSize()
-    }
-}
-
-private struct PillStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .modifier(Pill())
-            .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }

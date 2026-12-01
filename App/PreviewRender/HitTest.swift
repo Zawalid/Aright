@@ -11,7 +11,6 @@ enum HitTest {
             HeaderBar(selection: .now)
             NowPage(state: PreviewStates.make(seats: 3, waiting: 3), icons: PreviewIcons())
         }
-        .ignoresSafeArea()
         window.contentView = MainWindowShell.host(page)
         window.setContentSize(MainWindowShell.size)
         window.layoutIfNeeded()
@@ -19,12 +18,13 @@ enum HitTest {
         let width = frame.bounds.width
         let height = frame.bounds.height
         // Points measured from the window's top left corner.
+        // The standard title bar is above the page, so the bar's middle is 28 + 26 down.
+        let bar: CGFloat = 54
         let points: [(String, CGFloat, CGFloat)] = [
-            ("window button", 20, 26), ("show me around", 140, 28), ("tab Now", width / 2 - 240, 28),
-            ("tab Layouts", width / 2 - 40, 28), ("tab Shapes top edge", width / 2 - 150, 16),
-            ("tab General", width / 2 + 235, 28), ("mode switch", width - 360, 80),
-            ("desk", width / 2 - 140, 300), ("side column", width - 150, 300),
-            ("arrange key", width - 390, height - 150),
+            ("window button", 20, 14), ("tab Now", width / 2 - 240, bar), ("tab Layouts", width / 2 - 40, bar),
+            ("tab Shapes top edge", width / 2 - 150, 28 + 8), ("tab General", width / 2 + 235, bar),
+            ("mode switch", width - 360, 28 + 52 + 20), ("desk", width / 2 - 140, 340),
+            ("side column", width - 150, 340), ("arrange key", width - 390, height - 150),
         ]
         for (name, x, y) in points {
             let hit = frame.hitTest(NSPoint(x: x, y: height - y))

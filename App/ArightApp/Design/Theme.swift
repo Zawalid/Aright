@@ -5,20 +5,20 @@ import SwiftUI
 /// from app icons, green for a state that is fine and red for a problem.
 enum Graphite {
     /// The window behind everything.
-    static let shell = pair(0xEBEBEE, 0x101012)
+    static let shell = pair(0xEBEBEE, 0x1B1B1E)
     /// A column, a tray or a card on the shell.
-    static let panel = pair(0xF8F8FA, 0x17171A)
+    static let panel = pair(0xF8F8FA, 0x252528)
     /// What a screen picture or a typing field is cut into.
-    static let desk = pair(0xE4E4E9, 0x121213)
-    static let menuBar = pair(0xF1F1F5, 0x1A1A1B)
+    static let desk = pair(0xE4E4E9, 0x151517)
+    static let menuBar = pair(0xF1F1F5, 0x202023)
     /// The body of a window picture, and its title strip.
-    static let window = pair(0xFBFBFC, 0x232327)
-    static let titleBar = pair(0xE7E7EB, 0x2E2E33)
+    static let window = pair(0xFBFBFC, 0x2C2C30)
+    static let titleBar = pair(0xE7E7EB, 0x38383D)
     /// A surface floating above the page.
-    static let card = pair(0xFFFFFF, 0x2A2A2E)
-    static let hover = tint(light: 0.05, dark: 0.07)
+    static let card = pair(0xFFFFFF, 0x323236)
+    static let hover = tint(light: 0.05, dark: 0.06)
     static let chosen = tint(light: 0.095, dark: 0.13)
-    static let line = tint(light: 0.09, dark: 0.09)
+    static let line = tint(light: 0.09, dark: 0.10)
     static let rim = tint(light: 0.17, dark: 0.18)
     /// The picked segment of a choice.
     static let thumb = dynamic(NSColor.white, NSColor(white: 1, alpha: 0.17))
@@ -40,7 +40,7 @@ enum Graphite {
     /// Offscreen renders cannot draw native menus or text fields.
     static var offscreen: Bool { ProcessInfo.processInfo.environment["ARIGHT_NO_GLASS"] == "1" }
 
-    static let headerHeight: CGFloat = 56
+    static let headerHeight: CGFloat = 52
     static let listWidth: CGFloat = 240
     static let sideWidth: CGFloat = 284
     static let gutter: CGFloat = 14

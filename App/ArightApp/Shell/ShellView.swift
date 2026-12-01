@@ -35,9 +35,7 @@ struct ShellView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HeaderBar(
-                selection: shell.page, status: status, choose: { shell.page = $0 },
-                showWelcome: system.showWelcome, fix: fix)
+            HeaderBar(selection: shell.page, status: status, choose: { shell.page = $0 }, fix: fix)
             Group {
                 switch shell.page {
                 case .now:
@@ -65,7 +63,6 @@ struct ShellView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Graphite.shell)
-        .ignoresSafeArea()
     }
 
     private var status: ShellStatus {

@@ -72,6 +72,7 @@ struct NowControls: View {
             .buttonStyle(QuietButtonStyle(height: 30))
             .disabled(!state.canPutBack)
             .opacity(state.canPutBack ? 1 : 0.4)
+            Spacer(minLength: 0)
             title
             Spacer(minLength: 0)
             key
@@ -85,7 +86,7 @@ struct NowControls: View {
             let current = map.entries.indices.contains(map.current) ? map.entries[map.current].title : ""
             let place = (Desk.strip(state).firstIndex(of: map.current) ?? 0) + 1
             let detail = arranged ? step(place, of: map) : Branding.Copy.openWindows(state.open.count)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(spacing: 2) {
                 Text(arranged ? current : Branding.Copy.asItIs).font(.system(size: 13, weight: .semibold))
                 Text(detail).font(.system(size: 11.5)).foregroundStyle(Graphite.soft).monospacedDigit()
             }

@@ -23,7 +23,7 @@ enum Branding {
         static let grantedBody = "Press your arrange shortcut to arrange your windows."
         static let shortcutTaken = "A shortcut is already used by another app"
         static let mainWidth = "Main width"
-        static let nowArranged = "What the next press does. Click a window to change it."
+        static let nowArranged = "What a press does. Click a window to change it."
         static let nowAsItIs = "Your windows as they are. Press Arrange to move them."
         static let nowIdle = "Your screen, and where the windows would go."
         static let selectedWindow = "Selected window"

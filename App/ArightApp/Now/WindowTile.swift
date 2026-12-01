@@ -42,7 +42,7 @@ struct WindowTile: View {
 
     private var border: Color {
         if selected { return Graphite.text }
-        return lead ? Graphite.markLine : Graphite.rim
+        return lead ? Graphite.text.opacity(0.55) : Graphite.rim
     }
 
     private var bar: some View {

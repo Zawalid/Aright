@@ -51,7 +51,7 @@ The reference is the clickable mockup `.superpowers/brainstorm/aright-a/mockup2.
   drawn screen with its name above, its main key below and a tray under that, and one full height column at the right.
 - Rows are a tinted icon tile, a title and one plain line. Choices that are about places are pictures.
 - Apps is a grid of app cards. General is the app, two state cards, and two columns of settings.
-- App window: 1180 x 780 points by default, from 1080 x 700 to 1360 x 900. The desk keeps the screen's aspect ratio.
+- App window: 1180 x 740 points by default, from 1080 x 680 to 1360 x 900. The desk keeps the screen's aspect ratio.
   No wallpaper is read.
 - Motion: seats are taken with a short spring, one after another; Reduce Motion turns it off.
 - New pages reuse the shared tokens, buttons, rows and window picture.

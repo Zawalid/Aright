@@ -72,7 +72,7 @@ struct StageHead<Title: View, Actions: View>: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
-                title().font(.system(size: 19, weight: .bold)).lineLimit(1)
+                title().font(.system(size: 20, weight: .semibold)).lineLimit(1)
                 Text(note).font(.system(size: 12.5)).foregroundStyle(Graphite.soft).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

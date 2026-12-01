@@ -34,35 +34,76 @@ struct ShellView: View {
     let tryAutomation: (UUID) -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            HeaderBar(selection: shell.page, status: status, choose: { shell.page = $0 }, fix: fix)
-            Group {
-                switch shell.page {
-                case .now:
-                    NowPage(
-                        state: now.state, icons: icons, actions: nowActions,
-                        keys: settings.shortcut(for: .arrange)?.display ?? [])
-                case .shapes:
-                    ShapesPage(state: ShapesScreen(model: shapes), icons: icons, actions: shapesActions)
-                        .task { await shapes.appear() }
-                case .layouts:
-                    LayoutsHost(
-                        model: layouts, settings: settings, icons: icons, open: openLayout,
-                        openPermission: system.openPermission, allowed: system.allowed)
-                case .automations:
-                    AutomationsHost(model: automations, icons: icons, tryIt: tryAutomation)
-                case .apps:
-                    AppsPage(rows: apps.rows, icons: icons, actions: AppsActions.following(apps))
-                        .task { await apps.refresh() }
-                case .settings:
-                    SettingsHost(
-                        model: settings, allowed: system.allowed, openPermission: system.openPermission,
-                        showLog: system.showLog, showWelcome: system.showWelcome)
+        ZStack(alignment: .top) {
+            HStack(spacing: 0) {
+                AppSidebar(
+                    selection: shell.page, status: status, counts: counts, choose: { shell.page = $0 }, fix: fix
+                ) { page in
+                    switch page {
+                    case .shapes:
+                        ShapesSidebar(state: ShapesScreen(model: shapes), actions: shapesActions)
+                    case .layouts:
+                        LayoutsSidebar(state: layoutsScreen, edit: layouts.edit, save: saveLayout)
+                    case .automations:
+                        AutomationsSidebar(
+                            state: automations.screen, icons: icons, select: automations.select,
+                            toggle: { automation in
+                                var next = automation
+                                next.isOn.toggle()
+                                automations.change(next)
+                            }, create: { automations.create($0, name: Branding.Copy.automationName) })
+                    case .now, .apps, .settings:
+                        EmptyView()
+                    }
                 }
+                page
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            WindowDragRegion().frame(height: Graphite.titleBand)
         }
+        .ignoresSafeArea()
         .background(Graphite.shell)
+    }
+
+    private var page: some View {
+        Group {
+            switch shell.page {
+            case .now:
+                NowPage(
+                    state: now.state, icons: icons, actions: nowActions,
+                    keys: settings.shortcut(for: .arrange)?.display ?? [])
+            case .shapes:
+                ShapesPage(state: ShapesScreen(model: shapes), icons: icons, actions: shapesActions)
+                    .task { await shapes.appear() }
+            case .layouts:
+                LayoutsHost(
+                    model: layouts, settings: settings, icons: icons, open: openLayout,
+                    openPermission: system.openPermission, allowed: system.allowed)
+            case .automations:
+                AutomationsHost(model: automations, icons: icons, tryIt: tryAutomation)
+            case .apps:
+                AppsPage(rows: apps.rows, icons: icons, actions: AppsActions.following(apps))
+                    .task { await apps.refresh() }
+            case .settings:
+                SettingsHost(
+                    model: settings, allowed: system.allowed, openPermission: system.openPermission,
+                    showLog: system.showLog, showWelcome: system.showWelcome)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var counts: [Page: Int] {
+        [
+            .shapes: shapes.shapes.count, .layouts: layouts.screen.layouts.count,
+            .automations: automations.screen.automations.count,
+        ]
+    }
+
+    private var layoutsScreen: LayoutsScreen { layouts.screen }
+
+    private func saveLayout() {
+        guard system.allowed() else { return system.openPermission() }
+        Task { await layouts.saveScreen(name: Branding.Copy.layoutName) }
     }
 
     private var status: ShellStatus {

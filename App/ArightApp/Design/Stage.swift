@@ -28,12 +28,11 @@ struct Scrolling<Content: View>: View {
     }
 }
 
-/// The frame Now, Shapes, Layouts and Automations share: the person's own things at the left, the screen with its name
-/// above, the main key below and a tray under that, and one full height column at the right.
-struct StageFrame<List: View, Head: View, Stage: View, Controls: View, Tray: View, Side: View>: View {
+/// The frame Now, Shapes, Layouts and Automations share: the screen with its name above, the main key below and a tray
+/// under that, and one full height column at the right.
+struct StageFrame<Head: View, Stage: View, Controls: View, Tray: View, Side: View>: View {
     /// False leaves the stage all the height, when there is nothing to do under it.
     var lower = true
-    @ViewBuilder let list: () -> List
     @ViewBuilder let head: () -> Head
     @ViewBuilder let stage: () -> Stage
     @ViewBuilder let controls: () -> Controls
@@ -42,7 +41,6 @@ struct StageFrame<List: View, Head: View, Stage: View, Controls: View, Tray: Vie
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            list()
             VStack(spacing: 12) {
                 head().frame(height: 46)
                 stage().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -52,9 +50,9 @@ struct StageFrame<List: View, Head: View, Stage: View, Controls: View, Tray: Vie
                     tray().frame(height: TrayMetrics.height)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
-            .padding(.bottom, 12)
+            .padding(.horizontal, 24)
+            .padding(.top, Graphite.titleBand + 12)
+            .padding(.bottom, 14)
             .frame(maxWidth: .infinity)
             side()
         }
@@ -84,104 +82,6 @@ struct StageHead<Title: View, Actions: View>: View {
     }
 }
 
-/// The person's own things down the left, ending in the way to make another.
-struct ListColumn<Rows: View>: View {
-    let title: String
-    @ViewBuilder let rows: () -> Rows
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Graphite.soft)
-                .padding(.horizontal, 20)
-                .padding(.top, 18)
-                .padding(.bottom, 8)
-                .accessibilityAddTraits(.isHeader)
-            Scrolling {
-                VStack(spacing: 3) { rows() }
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 10)
-            }
-        }
-        .frame(width: Graphite.listWidth)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Graphite.sidebar)
-        .overlay(alignment: .trailing) { Rectangle().fill(Graphite.line).frame(width: 1) }
-    }
-}
-
-/// One thing in a list: picking it, and anything switched on it.
-struct ListRow<Lead: View, Tail: View>: View {
-    let title: String
-    let note: String
-    var on = false
-    let choose: () -> Void
-    @ViewBuilder let lead: () -> Lead
-    @ViewBuilder let tail: () -> Tail
-
-    @State private var hovered = false
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        HStack(spacing: 8) {
-            Button(action: choose) {
-                HStack(spacing: 10) {
-                    lead()
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.system(size: 13, weight: .semibold))
-                        Text(note).font(.system(size: 11.5)).foregroundStyle(Graphite.soft)
-                    }
-                    .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(on ? .isSelected : [])
-            tail()
-        }
-        .padding(8)
-        .background(shape.fill(on ? Graphite.chosen : (hovered ? Graphite.hover : .clear)))
-        .onHover { hovered = $0 }
-    }
-}
-
-extension ListRow where Tail == EmptyView {
-    init(
-        title: String, note: String, on: Bool = false, choose: @escaping () -> Void,
-        @ViewBuilder lead: @escaping () -> Lead
-    ) {
-        self.init(title: title, note: note, on: on, choose: choose, lead: lead, tail: { EmptyView() })
-    }
-}
-
-/// The dashed row that makes another one.
-struct NewRowLabel: View {
-    let title: String
-    let note: String
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "plus")
-                .font(.system(size: 13))
-                .foregroundStyle(Graphite.soft)
-                .frame(width: 42, height: 30)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Graphite.rim, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13, weight: .semibold))
-                Text(note).font(.system(size: 11.5)).foregroundStyle(Graphite.soft)
-            }
-            .lineLimit(1)
-            Spacer(minLength: 0)
-        }
-        .padding(8)
-        .contentShape(Rectangle())
-    }
-}
-
 /// The full height column at the right: sections one under another.
 struct SideColumn<Content: View>: View {
     @ViewBuilder let content: () -> Content
@@ -189,7 +89,8 @@ struct SideColumn<Content: View>: View {
     var body: some View {
         Scrolling {
             VStack(alignment: .leading, spacing: 0) { content() }
-                .padding(.vertical, 6)
+                .padding(.top, Graphite.titleBand + 10)
+                .padding(.bottom, 10)
                 .frame(width: Graphite.sideWidth)
         }
         .frame(width: Graphite.sideWidth)

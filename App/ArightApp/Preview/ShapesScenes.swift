@@ -7,7 +7,9 @@ extension PreviewCatalog {
         let icons = PreviewIcons.chosen()
         let editing = ShapesSamples.editing()
         let shapesPage = { (id: String, state: ShapesScreen, ui: EditorUI) in
-            PreviewScene.page(id, .shapes) { ShapesPage(state: state, icons: icons, ui: ui) }
+            PreviewScene.page(
+                id, .shapes, children: AnyView(ShapesSidebar(state: state, actions: ShapesActions()))
+            ) { ShapesPage(state: state, icons: icons, ui: ui) }
         }
         var starting = ShapesScreen(screen: PreviewStates.builtIn, shapes: editing.shapes)
         starting.apps = editing.apps
@@ -39,7 +41,10 @@ extension PreviewCatalog {
             shapesPage("shapes-drawing", editing, stroke),
             shapesPage("shapes-menu", editing, menu),
             shapesPage("shapes-deleted", gone, EditorUI()),
-            PreviewScene.page("shapes-minimum", .shapes, size: MainWindowShell.minimum) {
+            PreviewScene.page(
+                "shapes-minimum", .shapes, size: MainWindowShell.minimum,
+                children: AnyView(ShapesSidebar(state: editing, actions: ShapesActions()))
+            ) {
                 ShapesPage(state: editing, icons: icons, ui: menu)
             },
             overlay("draw-overlay", .drawing),

@@ -27,8 +27,6 @@ struct ShapesPage: View {
         Group {
             if let editor = state.editor, !state.isChoosing {
                 StageFrame {
-                    list
-                } head: {
                     head(editor)
                 } stage: {
                     canvas
@@ -43,8 +41,6 @@ struct ShapesPage: View {
                 }
             } else {
                 StageFrame(lower: false) {
-                    list
-                } head: {
                     StageHead(note: Branding.Copy.pickClosest) {
                         Text(Branding.Copy.newShape)
                     } actions: {
@@ -83,30 +79,6 @@ struct ShapesPage: View {
             return .handled
         }
         .onExitCommand(perform: closeMenu)
-    }
-
-    private var list: some View {
-        ListColumn(title: Branding.Copy.yourShapes) {
-            ForEach(state.shapes) { shape in
-                let on = shape.id == state.editor?.shape.id && !state.isChoosing
-                ListRow(
-                    title: shape.name,
-                    note: Branding.Copy.shapeSummary(shape.partition.seats.count, inUse: shape.inCycle), on: on
-                ) {
-                    actions.open(shape.id)
-                } lead: {
-                    ShapeThumb(
-                        seats: shape.partition.seats, on: on, hovered: false, size: CGSize(width: 36, height: 24)
-                    )
-                    .frame(width: 42, height: 30)
-                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Graphite.shell))
-                }
-            }
-            Button(action: actions.new) {
-                NewRowLabel(title: Branding.Copy.newShape, note: Branding.Copy.newShapeNote)
-            }
-            .buttonStyle(.plain)
-        }
     }
 
     private func takeKeys() {

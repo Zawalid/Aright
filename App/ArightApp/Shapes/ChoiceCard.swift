@@ -209,11 +209,12 @@ private struct Floating: ViewModifier {
 /// A switch that also draws offscreen.
 struct OnOff: View {
     let on: Bool
+    var small = false
 
     var body: some View {
         Capsule()
             .fill(on ? Graphite.mark : Graphite.rim)
-            .frame(width: 34, height: 20)
+            .frame(width: small ? 28 : 34, height: small ? 17 : 20)
             .overlay(alignment: on ? .trailing : .leading) { Circle().fill(.white).padding(2) }
     }
 }

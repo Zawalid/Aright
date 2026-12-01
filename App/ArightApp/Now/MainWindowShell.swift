@@ -11,11 +11,12 @@ enum MainWindowShell {
     static func make() -> NSWindow {
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered, defer: false)
         window.title = Branding.name
         window.titleVisibility = .hidden
-        // The title bar is the window's own colour, and everything else starts below it, so that every click reaches
-        // the page: a toolbar or a view under the title bar takes the clicks of whatever is behind it.
+        // The page runs up under the window buttons. A toolbar would take the clicks of whatever lies under it, so
+        // there is none; the strip at the top holds no control and drags the window.
         window.titlebarAppearsTransparent = true
         window.backgroundColor = NSColor(Graphite.shell)
         window.isReleasedWhenClosed = false

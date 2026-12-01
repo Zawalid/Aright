@@ -7,10 +7,14 @@ enum HitTest {
     static func run() {
         _ = NSApplication.shared
         let window = MainWindowShell.make()
-        let page = VStack(spacing: 0) {
-            HeaderBar(selection: .now)
+        let page = HStack(spacing: 0) {
+            AppSidebar(selection: .shapes) {
+                _ in
+                ShapesSidebar(state: ShapesScreen(screen: PreviewStates.builtIn), actions: ShapesActions())
+            }
             NowPage(state: PreviewStates.make(seats: 3, waiting: 3), icons: PreviewIcons())
         }
+        .ignoresSafeArea()
         window.contentView = MainWindowShell.host(page)
         window.setContentSize(MainWindowShell.size)
         window.layoutIfNeeded()
@@ -18,13 +22,12 @@ enum HitTest {
         let width = frame.bounds.width
         let height = frame.bounds.height
         // Points measured from the window's top left corner.
-        // The standard title bar is above the page, so the bar's middle is 28 + 26 down.
-        let bar: CGFloat = 54
+        let side = Graphite.navWidth
         let points: [(String, CGFloat, CGFloat)] = [
-            ("window button", 20, 14), ("tab Now", width / 2 - 240, bar), ("tab Layouts", width / 2 - 40, bar),
-            ("tab Shapes top edge", width / 2 - 150, 28 + 8), ("tab General", width / 2 + 235, bar),
-            ("mode switch", width - 360, 28 + 52 + 20), ("desk", width / 2 - 140, 340),
-            ("side column", width - 150, 340), ("arrange key", width - 390, height - 150),
+            ("window button", 20, 14), ("sidebar Now", 100, 28 + 22 + 16),
+            ("sidebar Shapes", 100, 28 + 22 + 16 + 46 + 14),
+            ("mode switch", side + 400, 28 + 12 + 24), ("desk", side + 300, 340), ("side column", width - 150, 340),
+            ("arrange key", width - 340, height - 150),
         ]
         for (name, x, y) in points {
             let hit = frame.hitTest(NSPoint(x: x, y: height - y))

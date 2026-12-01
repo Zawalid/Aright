@@ -68,7 +68,7 @@ struct SettingsPage: View {
                 }
             }
             .padding(.horizontal, 28)
-            .padding(.top, 2)
+            .padding(.top, Graphite.titleBand + 14)
             .padding(.bottom, 20)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

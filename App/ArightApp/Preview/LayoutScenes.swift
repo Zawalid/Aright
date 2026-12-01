@@ -7,7 +7,9 @@ extension PreviewCatalog {
         let icons = PreviewIcons.chosen()
         let samples = LayoutSamples()
         let page = { (id: String, state: LayoutsScreen, ui: LayoutsUI) in
-            PreviewScene.page(id, .layouts) { LayoutsPage(state: state, icons: icons, ui: ui) }
+            PreviewScene.page(
+                id, .layouts, children: AnyView(LayoutsSidebar(state: state, edit: { _ in }, save: {}))
+            ) { LayoutsPage(state: state, icons: icons, ui: ui) }
         }
         var editing = samples.screen
         editing.open = samples.shipping.id
@@ -28,8 +30,13 @@ extension PreviewCatalog {
         var failed = samples.screen
         failed.message = .cannotSave(.notStraightCuts)
         let held = recording
-        let recorded = PreviewScene.page("layouts-recording", .layouts) { held }
-        let minimum = PreviewScene.page("layouts-minimum", .layouts, size: MainWindowShell.minimum) {
+        let recorded = PreviewScene.page(
+            "layouts-recording", .layouts, children: AnyView(LayoutsSidebar(state: editing, edit: { _ in }, save: {}))
+        ) { held }
+        let minimum = PreviewScene.page(
+            "layouts-minimum", .layouts, size: MainWindowShell.minimum,
+            children: AnyView(LayoutsSidebar(state: editing, edit: { _ in }, save: {}))
+        ) {
             LayoutsPage(state: editing, icons: icons)
         }
         let menu = PreviewScene("menu-layouts", width: 332, height: 500) {
@@ -45,7 +52,10 @@ extension PreviewCatalog {
             "net.whatsapp.WhatsApp", "com.apple.systempreferences", "com.anthropic.claudefordesktop", "a.b", "c.d",
         ]
         return [
-            PreviewScene.page("layouts-crowded", .layouts, size: MainWindowShell.minimum) {
+            PreviewScene.page(
+                "layouts-crowded", .layouts, size: MainWindowShell.minimum,
+                children: AnyView(LayoutsSidebar(state: crowded, edit: { _ in }, save: {}))
+            ) {
                 LayoutsPage(state: crowded, icons: icons)
             },
             page("layouts-empty", LayoutsScreen(current: samples.shipping, apps: samples.screen.apps), LayoutsUI()),

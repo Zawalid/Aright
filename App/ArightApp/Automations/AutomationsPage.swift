@@ -36,20 +36,22 @@ struct AutomationsUI: Equatable {
 }
 
 /// Automations: the list, the screen the open one makes, and its chain from what starts it to what it does.
+extension AutomationsScreen {
+    /// One of each kind of trigger, filled in with what this Mac has.
+    var starters: [Trigger] {
+        [
+            .display(displays.last ?? ""), .appOpens(apps.first?.bundleID ?? ""),
+            .time(DayTime(hour: 9, minute: 0, weekdays: [2, 3, 4, 5, 6])), .wake,
+        ]
+    }
+}
+
 struct AutomationsPage: View {
     let state: AutomationsScreen
     let icons: any IconProviding
     var actions = AutomationsActions()
     var ui = AutomationsUI()
     var aspect: CGFloat = 1.55
-
-    /// One of each kind, filled in with what this Mac has.
-    private var starters: [Trigger] {
-        [
-            .display(state.displays.last ?? ""), .appOpens(state.apps.first?.bundleID ?? ""),
-            .time(DayTime(hour: 9, minute: 0, weekdays: [2, 3, 4, 5, 6])), .wake,
-        ]
-    }
 
     var body: some View {
         Group {
@@ -68,8 +70,6 @@ struct AutomationsPage: View {
         let words = AutomationWords(state: state)
         let idle = automation.steps.isEmpty
         return StageFrame {
-            list
-        } head: {
             StageHead(
                 note: idle ? Branding.Copy.chooseStep : Branding.Copy.screenAfter(words.when(automation.trigger))
             ) {
@@ -104,45 +104,6 @@ struct AutomationsPage: View {
         }
     }
 
-    private var list: some View {
-        let words = AutomationWords(state: state)
-        return ListColumn(title: Branding.Copy.yourAutomations) {
-            ForEach(state.automations) { automation in
-                ListRow(
-                    title: automation.name, note: words.short(automation.trigger),
-                    on: automation.id == state.editing?.id
-                ) {
-                    actions.select(automation.id)
-                } lead: {
-                    TriggerLead(trigger: automation.trigger, icons: icons)
-                        .frame(width: 34, height: 30)
-                } tail: {
-                    Button {
-                        var next = automation
-                        next.isOn.toggle()
-                        actions.change(next)
-                    } label: {
-                        OnOff(on: automation.isOn)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(automation.steps.isEmpty)
-                    .opacity(automation.steps.isEmpty ? 0.4 : 1)
-                    .help(automation.steps.isEmpty ? Branding.Copy.chooseStep : "")
-                    .accessibilityLabel(automation.name)
-                    .accessibilityAddTraits(automation.isOn ? .isSelected : [])
-                }
-            }
-            GlassMenu {
-                ForEach(Array(starters.enumerated()), id: \.offset) { _, trigger in
-                    Button(Branding.Copy.starter(trigger).title) { actions.create(trigger) }
-                }
-            } label: {
-                NewRowLabel(title: Branding.Copy.newAutomation, note: Branding.Copy.newAutomationNote)
-                    .frame(width: Graphite.listWidth - 20)
-            }
-        }
-    }
-
     @ViewBuilder
     private func name(_ automation: Automation) -> some View {
         if Graphite.offscreen {
@@ -170,7 +131,7 @@ struct AutomationsPage: View {
             Text(Branding.Copy.automationsEmptyTitle).font(.system(size: 22, weight: .semibold))
             Text(Branding.Copy.automationsEmptyBody).foregroundStyle(Graphite.soft).padding(.bottom, 18)
             HStack(alignment: .top, spacing: 16) {
-                ForEach(Array(starters.enumerated()), id: \.offset) { _, trigger in
+                ForEach(Array(state.starters.enumerated()), id: \.offset) { _, trigger in
                     StarterCard(trigger: trigger) { actions.create(trigger) }
                 }
             }
@@ -178,8 +139,7 @@ struct AutomationsPage: View {
         }
         .padding(.horizontal, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .panel()
-        .padding([.horizontal, .bottom], Graphite.gutter)
+        .padding(.top, Graphite.titleBand)
     }
 
     @ViewBuilder

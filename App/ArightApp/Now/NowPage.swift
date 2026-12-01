@@ -45,8 +45,6 @@ struct NowPage: View {
 
     var body: some View {
         StageFrame(lower: arrangeable != nil) {
-            EmptyView()
-        } head: {
             NowHead(state: state, actions: actions, ui: $ui)
         } stage: {
             DeskView(state: state, icons: icons, actions: actions, ui: $ui)

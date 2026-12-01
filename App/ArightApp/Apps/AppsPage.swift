@@ -33,6 +33,7 @@ struct AppsPage: View {
                 }
             }
             .padding(.horizontal, 28)
+            .padding(.top, Graphite.titleBand + 12)
             .padding(.bottom, 20)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

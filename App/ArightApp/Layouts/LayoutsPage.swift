@@ -102,8 +102,6 @@ struct LayoutsPage: View {
 
     private func editor(_ layout: Layout) -> some View {
         StageFrame {
-            list
-        } head: {
             StageHead(note: Branding.Copy.savedOn(layout.screenName)) {
                 name(layout)
             } actions: {
@@ -134,36 +132,6 @@ struct LayoutsPage: View {
                 layout: layout, state: state, icons: icons, appName: appName, actions: actions, shortcut: shortcut,
                 ui: $ui)
         }
-    }
-
-    private var list: some View {
-        ListColumn(title: Branding.Copy.yourLayouts) {
-            ForEach(state.layouts) { layout in
-                let on = layout.id == state.editing?.id
-                ListRow(title: layout.name, note: summary(layout), on: on) {
-                    actions.edit(layout.id)
-                } lead: {
-                    ShapeThumb(
-                        seats: layout.partition.seats, on: on, hovered: false, size: CGSize(width: 36, height: 24)
-                    )
-                    .frame(width: 42, height: 30)
-                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Graphite.shell))
-                }
-            }
-            Button(action: actions.saveScreen) {
-                NewRowLabel(title: Branding.Copy.saveScreen, note: Branding.Copy.saveScreenNote)
-            }
-            .buttonStyle(.plain)
-            .disabled(state.current == nil)
-            .opacity(state.current == nil ? 0.45 : 1)
-            .help(state.current == nil ? Branding.Copy.layoutsNoScreen : "")
-        }
-    }
-
-    private func summary(_ layout: Layout) -> String {
-        let apps = Branding.Copy.appCount(layout.seats.compactMap { $0 }.count)
-        guard let keys = state.shortcuts[layout.id] else { return apps }
-        return "\(apps), \(keys.display.joined())"
     }
 
     @ViewBuilder
@@ -238,8 +206,7 @@ struct LayoutsPage: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .panel()
-        .padding([.horizontal, .bottom], Graphite.gutter)
+        .padding(.top, Graphite.titleBand)
     }
 }
 

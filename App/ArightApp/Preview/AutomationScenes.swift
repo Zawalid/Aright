@@ -7,7 +7,12 @@ extension PreviewCatalog {
         let icons = PreviewIcons.chosen()
         let samples = AutomationSamples()
         let page = { (id: String, state: AutomationsScreen, ui: AutomationsUI) in
-            PreviewScene.page(id, .automations) { AutomationsPage(state: state, icons: icons, ui: ui) }
+            PreviewScene.page(
+                id, .automations,
+                children: AnyView(
+                    AutomationsSidebar(
+                        state: state, icons: icons, select: { _ in }, toggle: { _ in }, create: { _ in }))
+            ) { AutomationsPage(state: state, icons: icons, ui: ui) }
         }
         var empty = samples.screen
         empty.automations = []
@@ -41,7 +46,12 @@ extension PreviewCatalog {
         }
         return [
             page("automations-empty", empty, AutomationsUI()),
-            PreviewScene.page("automations-crowded", .automations, size: MainWindowShell.minimum) {
+            PreviewScene.page(
+                "automations-crowded", .automations, size: MainWindowShell.minimum,
+                children: AnyView(
+                    AutomationsSidebar(
+                        state: crowded, icons: icons, select: { _ in }, toggle: { _ in }, create: { _ in }))
+            ) {
                 AutomationsPage(state: crowded, icons: icons)
             },
             page("automations", samples.screen, AutomationsUI()),
@@ -49,7 +59,12 @@ extension PreviewCatalog {
             page("automations-gone", gone, AutomationsUI()),
             page("automations-call", calling, AutomationsUI()),
             page("automations-typing", samples.screen, typing),
-            PreviewScene.page("automations-minimum", .automations, size: MainWindowShell.minimum) {
+            PreviewScene.page(
+                "automations-minimum", .automations, size: MainWindowShell.minimum,
+                children: AnyView(
+                    AutomationsSidebar(
+                        state: calling, icons: icons, select: { _ in }, toggle: { _ in }, create: { _ in }))
+            ) {
                 AutomationsPage(state: calling, icons: icons)
             },
             welcome("welcome-permission", .permission, nil),

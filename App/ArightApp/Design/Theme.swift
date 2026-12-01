@@ -42,8 +42,9 @@ enum Graphite {
     /// Offscreen renders cannot draw native menus or text fields.
     static var offscreen: Bool { ProcessInfo.processInfo.environment["ARIGHT_NO_GLASS"] == "1" }
 
-    static let headerHeight: CGFloat = 52
-    static let listWidth: CGFloat = 236
+    /// The strip at the top where the window buttons sit and the window is dragged.
+    static let titleBand: CGFloat = 28
+    static let navWidth: CGFloat = 220
     static let sideWidth: CGFloat = 288
     static let gutter: CGFloat = 16
     static let radius: CGFloat = 12

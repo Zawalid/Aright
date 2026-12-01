@@ -36,11 +36,14 @@ public struct PlanRequest: Sendable {
     public var gap: CGFloat
     /// The big seat's share of the width, for the shapes that have a main column.
     public var mainShare: CGFloat
+    /// Shares the person gave the splits of this shape, by `LayoutNode.key`.
+    public var sizes: [String: [CGFloat]]
 
     public init(
         seated: [ManagedWindow], preferences: [WindowID: AppPreference], area: CGRect, shape: ShapeID, gap: CGFloat,
-        mainShare: CGFloat = Planner.defaultMainShare
+        mainShare: CGFloat = Planner.defaultMainShare, sizes: [String: [CGFloat]] = [:]
     ) {
+        self.sizes = sizes
         self.seated = seated
         self.preferences = preferences
         self.area = area
@@ -93,53 +96,57 @@ public enum Planner {
 
         let rest = others.indices.map { $0 + 1 }
         let big = LayoutNode.seat(0)
-        let tree: LayoutNode
+        let drawn: LayoutNode
         switch shape {
         case .oneFull:
-            tree = big
+            drawn = big
         case .oneCentered:
-            tree = .inset(widthFraction: 0.8, heightFraction: 0.9, 0)
+            drawn = .inset(widthFraction: 0.8, heightFraction: 0.9, 0)
         case .twoDefault, .threeDefault, .fourDefault:
-            tree = pair(.horizontal, request.mainShare, big, preferenceColumn())
+            drawn = pair(.horizontal, request.mainShare, big, preferenceColumn())
         case .twoMirrored, .threeMirrored:
-            tree = pair(.horizontal, 1 - request.mainShare, preferenceColumn(), big)
+            drawn = pair(.horizontal, 1 - request.mainShare, preferenceColumn(), big)
         case .twoHalves:
-            tree = pair(.horizontal, 0.5, big, .seat(1))
+            drawn = pair(.horizontal, 0.5, big, .seat(1))
         case .threeColumns:
-            tree = .split(
+            drawn = .split(
                 .horizontal,
                 [LayoutNode.Part(0.5, big), LayoutNode.Part(0.25, .seat(1)), LayoutNode.Part(0.25, .seat(2))])
         case .threeTop, .fourTop:
-            tree = pair(.vertical, 0.65, big, even(.horizontal, rest))
+            drawn = pair(.vertical, 0.65, big, even(.horizontal, rest))
         case .fourHalf:
-            tree = pair(.horizontal, 0.5, big, even(.vertical, rest))
+            drawn = pair(.horizontal, 0.5, big, even(.vertical, rest))
         case .fourGrid:
-            tree = pair(.vertical, 0.5, even(.horizontal, [0, 1]), even(.horizontal, [2, 3]))
+            drawn = pair(.vertical, 0.5, even(.horizontal, [0, 1]), even(.horizontal, [2, 3]))
         case .fiveGrid:
-            tree = pair(
+            drawn = pair(
                 .horizontal, 0.6, big, pair(.horizontal, 0.5, even(.vertical, [1, 2]), even(.vertical, [3, 4])))
         case .fiveMiddle, .sixMiddle:
             let right = shape == .fiveMiddle ? [3, 4] : [3, 4, 5]
-            tree = .split(
+            drawn = .split(
                 .horizontal,
                 [
                     LayoutNode.Part(0.25, even(.vertical, [1, 2])), LayoutNode.Part(0.5, big),
                     LayoutNode.Part(0.25, even(.vertical, right)),
                 ])
         case .fiveTop:
-            tree = pair(.vertical, 0.65, big, even(.horizontal, rest))
+            drawn = pair(.vertical, 0.65, big, even(.horizontal, rest))
         case .sixTop:
-            tree = pair(.vertical, 0.6, big, even(.horizontal, rest))
+            drawn = pair(.vertical, 0.6, big, even(.horizontal, rest))
         case .sixGrid:
-            tree = pair(.vertical, 0.5, even(.horizontal, [0, 1, 2]), even(.horizontal, [3, 4, 5]))
+            drawn = pair(.vertical, 0.5, even(.horizontal, [0, 1, 2]), even(.horizontal, [3, 4, 5]))
         case .portraitTop:
-            tree = pair(.vertical, 0.6, big, portraitOthers())
+            drawn = pair(.vertical, 0.6, big, portraitOthers())
         case .portraitBottom:
-            tree = pair(.vertical, 0.4, portraitOthers(), big)
+            drawn = pair(.vertical, 0.4, portraitOthers(), big)
         case .portraitBands:
-            tree = even(.vertical, [0] + rest)
+            drawn = even(.vertical, [0] + rest)
         }
 
+        // The main width has a setting of its own, so the sizes leave that line alone.
+        var sizes = request.sizes
+        if shape.hasMainWidth { sizes[LayoutNode.key([])] = nil }
+        let tree = drawn.applying(sizes)
         let frames = tree.frames(in: request.area, gap: request.gap)
         let windows = seated.prefix(1) + order.map { others[$0] }
         let placements = windows.enumerated().compactMap { seat, window in

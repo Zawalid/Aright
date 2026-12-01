@@ -15,6 +15,7 @@ struct NowSide: View {
                     window(seat)
                     if !state.waiting.isEmpty { waiting(state) }
                 }
+                if !state.ignored.isEmpty { ignored(state) }
                 fit(state)
             } else if state != nil {
                 SideSection(title: Branding.Copy.accessibility, note: Branding.Copy.accessibilityNote, first: true) {
@@ -64,11 +65,35 @@ struct NowSide: View {
         }
     }
 
+    /// Apps a press leaves alone, one row each, with a way back.
+    private func ignored(_ state: CanvasState) -> some View {
+        var seen: Set<String> = []
+        let apps = state.ignored.filter { seen.insert($0.bundleID).inserted }
+        return SideSection(title: Branding.Copy.ignored, note: Branding.Copy.ignoredNote) {
+            ForEach(Array(apps.enumerated()), id: \.element.id.raw) { index, window in
+                if index > 0 { RowDivider() }
+                InfoRow(title: window.appName) {
+                    AppIcon(bundleID: window.bundleID, icons: icons, side: 28)
+                } tail: {
+                    Button(Branding.Copy.include) { actions.setPreference(.either, window.id) }
+                        .buttonStyle(QuietButtonStyle(height: 26))
+                        .accessibilityLabel("\(Branding.Copy.include) \(window.appName)")
+                }
+            }
+        }
+    }
+
     private static let shown = 3
 
     private func waiting(_ state: CanvasState) -> some View {
         let rest = state.waiting.dropFirst(Self.shown)
         return SideSection(title: Branding.Copy.waiting, note: Branding.Copy.waitingNote(state.waiting.count)) {
+            Text(Branding.Copy.waitingWhy(state.windowsPerScreen))
+                .font(.system(size: 11.5))
+                .foregroundStyle(Graphite.soft)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 4)
             ForEach(Array(state.waiting.prefix(Self.shown).enumerated()), id: \.element.id.raw) { index, window in
                 if index > 0 { RowDivider() }
                 InfoRow(title: window.appName, note: window.title.isEmpty ? nil : oneLine(window.title)) {
@@ -82,6 +107,12 @@ struct NowSide: View {
                 .windowDrag(window.id) { actions.swap($0, window.id) }
                 .contextMenu { Button(Branding.Copy.makeMain) { actions.makeMain(window.id) } }
                 .help(Branding.Copy.window(window))
+            }
+            if state.windowsPerScreen < 6 {
+                Button(Branding.Copy.showMoreAtOnce) { actions.setWindowsPerScreen(state.windowsPerScreen + 1) }
+                    .buttonStyle(QuietButtonStyle(height: 26))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
             }
             if !rest.isEmpty {
                 GlassMenu {
@@ -111,6 +142,18 @@ struct NowSide: View {
         actions.swap(window, last)
     }
 
+    /// The usual main widths, one click each.
+    private func widthChips(_ share: CGFloat) -> some View {
+        let percent = Int((share * 100).rounded())
+        return Segments(
+            options: [50, 60, 70, 80].map { ($0, "\($0)%") },
+            selection: [50, 60, 70, 80].contains(percent) ? percent : nil,
+            widest: 36
+        ) { actions.setMainShare(CGFloat($0) / 100) }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 6)
+    }
+
     /// What applies to every shape: how many windows a press seats, the main width and the gap between them.
     private func fit(_ state: CanvasState) -> some View {
         SideSection(title: Branding.Copy.fit, first: state.seats.isEmpty) {
@@ -128,6 +171,7 @@ struct NowSide: View {
                 )
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
+                widthChips(share)
             }
             MarkSlider(
                 value: state.gap, range: 0...24, step: 1, label: Branding.Copy.gap,
@@ -135,6 +179,12 @@ struct NowSide: View {
             )
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
+            if state.isResized {
+                Button(Branding.Copy.resetSizes, action: actions.resetSizes)
+                    .buttonStyle(QuietButtonStyle(height: 26))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+            }
         }
     }
 }

@@ -35,7 +35,9 @@ public enum Desk {
 
     /// Every window once, in a stable order, so that moving between modes can animate each of them.
     /// `mainShare` previews a width being dragged.
-    public static func tiles(_ state: CanvasState, mode: DeskMode, mainShare: CGFloat? = nil) -> [DeskTile] {
+    public static func tiles(
+        _ state: CanvasState, mode: DeskMode, mainShare: CGFloat? = nil, tree: LayoutNode? = nil
+    ) -> [DeskTile] {
         let tiles: [DeskTile]
         switch mode {
         case .asItIs:
@@ -46,9 +48,12 @@ public enum Desk {
             }
         case .arranged:
             let mirrored = isMirrored(state)
+            let planned = tree.flatMap { frames(of: $0, in: state) }
             let seated = state.seats.map { seat in
                 var frame = seat.frame
-                if let share = mainShare, state.mainShare != nil {
+                if let drawn = planned?[seat.index] {
+                    frame = drawn
+                } else if let share = mainShare, state.mainShare != nil {
                     let width = seat.index == 0 ? share : 1 - share
                     let onRight = (seat.index == 0) == mirrored
                     frame = CGRect(x: onRight ? 1 - width : 0, y: frame.minY, width: width, height: frame.height)
@@ -121,7 +126,103 @@ public enum Desk {
         return min(max(wanted, mainShares.lowerBound), max(most, mainShares.lowerBound))
     }
 
-    private static func isMirrored(_ state: CanvasState) -> Bool {
+    public static func isMirrored(_ state: CanvasState) -> Bool {
         (state.seats.first?.frame.minX ?? 0) > 0.001
+    }
+}
+
+// MARK: Resizing
+
+extension Desk {
+    /// How far a line has been moved: the shape as it would then be, where the line stands, and the shares.
+    public struct Resize: Equatable, Sendable {
+        public let tree: LayoutNode
+        public let position: CGFloat
+        public let fractions: [CGFloat]
+        /// True when a window stops the line where it is.
+        public let held: Bool
+    }
+
+    /// Every line of the shape on show.
+    public static func handles(_ state: CanvasState) -> [LayoutNode.Handle] {
+        state.tree?.handles() ?? []
+    }
+
+    /// The line that sets the main width, which has a setting of its own.
+    public static func isMain(_ handle: LayoutNode.Handle, in state: CanvasState) -> Bool {
+        state.mainShare != nil && handle.path.isEmpty && handle.index == 0
+    }
+
+    /// The most a line is pulled to a half, a third or a quarter of the two parts either side of it.
+    private static let detents: [CGFloat] = [0.25, 1.0 / 3, 0.5, 2.0 / 3, 0.75]
+    private static let pull: CGFloat = 0.02
+    /// No part of a shape is given less than this share of its split.
+    private static let leastShare: CGFloat = 0.1
+
+    /// Where a line dragged to `wanted` would stand, inside what the windows allow.
+    public static func resize(
+        _ state: CanvasState, _ handle: LayoutNode.Handle, to wanted: CGFloat, snapping: Bool
+    ) -> Resize? {
+        guard let tree = state.tree, let area = state.screen?.usable, let sizes = tree.fractions(at: handle.path),
+            sizes.indices.contains(handle.index + 1)
+        else { return nil }
+        if isMain(handle, in: state) {
+            guard let share = share(atEdge: wanted, in: state) else { return nil }
+            let mirrored = isMirrored(state)
+            let held = state.mainLimit.map { (mirrored ? 1 - wanted : wanted) > $0.share + 0.005 } ?? false
+            let fractions = mirrored ? [1 - share, share] : [share, 1 - share]
+            return Resize(
+                tree: tree.setting(path: handle.path, fractions: fractions),
+                position: mirrored ? 1 - share : share, fractions: fractions, held: held)
+        }
+        guard handle.parentLength > 0 else { return nil }
+        let total = sizes[handle.index] + sizes[handle.index + 1]
+        let start = handle.position - sizes[handle.index] * handle.parentLength
+        let points = (handle.axis == .horizontal ? area.width : area.height) * handle.parentLength
+        let minimum = { (seat: Int) -> CGSize in
+            state.seats.first { $0.index == seat }.flatMap { state.minimums[$0.window.id] } ?? .zero
+        }
+        // What each of the two parts needs, as a share of the split.
+        func least(_ part: Int) -> CGFloat {
+            guard case .split(_, let parts)? = node(of: tree, at: handle.path) else { return leastShare }
+            let needed = parts[part].node.minimumExtent(along: handle.axis, gap: state.gap, minimum: minimum)
+            return max(leastShare, needed / max(points, 1))
+        }
+        var position = wanted
+        if snapping {
+            let share = (position - start) / (total * handle.parentLength)
+            if let near = detents.min(by: { abs($0 - share) < abs($1 - share) }), abs(near - share) < pull {
+                position = start + near * total * handle.parentLength
+            }
+        }
+        let lowest = start + least(handle.index) * handle.parentLength
+        let highest = start + (total - least(handle.index + 1)) * handle.parentLength
+        let clamped = lowest <= highest ? min(max(position, lowest), highest) : lowest
+        let first = (clamped - start) / handle.parentLength
+        var fractions = sizes
+        fractions[handle.index] = first
+        fractions[handle.index + 1] = total - first
+        return Resize(
+            tree: tree.setting(path: handle.path, fractions: fractions), position: clamped, fractions: fractions,
+            held: abs(clamped - position) > 0.002)
+    }
+
+    private static func node(of tree: LayoutNode, at path: [Int]) -> LayoutNode? {
+        var node = tree
+        for step in path {
+            guard case .split(_, let parts) = node, parts.indices.contains(step) else { return nil }
+            node = parts[step].node
+        }
+        return node
+    }
+
+    /// The seats of a shape as fractions of the screen's usable area.
+    static func frames(of tree: LayoutNode, in state: CanvasState) -> [Int: CGRect]? {
+        guard let area = state.screen?.usable, area.width > 0, area.height > 0 else { return nil }
+        return tree.frames(in: CGRect(origin: .zero, size: area.size), gap: 0).mapValues { frame in
+            CGRect(
+                x: frame.minX / area.width, y: frame.minY / area.height, width: frame.width / area.width,
+                height: frame.height / area.height)
+        }
     }
 }

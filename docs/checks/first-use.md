@@ -171,3 +171,7 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 
 - [ ] On Now the plus under the shapes offers "Keep as a shape" and "Keep as a layout", each opening its page
 - [ ] Pointing at a window that is not the main one offers "Make main"; a window not in use can be set to Ignore
+- [ ] On Now every line between windows can be dragged (Option moves freely), double-click resets it, and "Reset sizes" puts a shape back
+- [ ] Arrows change the shape, Return arranges, 1 to 6 make that window main, double-click makes a window main
+- [ ] "Ignore this app" moves a window to Ignored, and Include brings it back
+- [ ] Your own shapes in the strip have a badge and a menu (edit, move, leave out)

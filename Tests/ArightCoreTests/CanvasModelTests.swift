@@ -175,3 +175,29 @@ private struct Canvas {
     _ = await canvas.model.putBack()
     #expect(canvas.model.state?.canPutBack == false)
 }
+
+@MainActor @Test func ignoredAppsAreListedAndCanComeBack() async {
+    let canvas = Canvas()
+    canvas.store.setPreference(.ignore, for: chrome)
+    await canvas.model.refresh()
+    #expect(canvas.model.state?.ignored.map(\.id.raw) == [2])
+    #expect(canvas.seated == [1, 3])
+    await canvas.model.setPreference(.either, of: id(2))
+    #expect(canvas.model.state?.ignored.isEmpty == true)
+    #expect(canvas.seated.contains(2))
+}
+
+@MainActor @Test func ignoringAWindowSendsItToTheList() async {
+    let canvas = Canvas()
+    await canvas.model.refresh()
+    await canvas.model.setPreference(.ignore, of: id(2))
+    #expect(canvas.model.state?.ignored.map(\.id.raw) == [2])
+    #expect(canvas.seated.contains(2) == false)
+}
+
+@MainActor @Test func windowsThatCannotBeArrangedAreNotListedAsIgnored() async {
+    let canvas = Canvas([raw(4, chrome) { $0.isMinimized = true }])
+    canvas.store.setPreference(.ignore, for: chrome)
+    await canvas.model.refresh()
+    #expect(canvas.model.state?.ignored.map(\.id.raw) == [2])
+}

@@ -204,6 +204,8 @@ struct PictureCard<Picture: View>: View {
     let title: String
     var on = false
     var dashed = false
+    /// A small symbol in the corner, for what is the person's own.
+    var badge: String?
     var hover: (Bool) -> Void = { _ in }
     let choose: () -> Void
     @ViewBuilder let picture: () -> Picture
@@ -216,6 +218,17 @@ struct PictureCard<Picture: View>: View {
             VStack(spacing: 6) {
                 picture()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .topTrailing) {
+                        if let badge {
+                            Image(systemName: badge)
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(Graphite.text.opacity(0.8))
+                                .frame(width: 16, height: 16)
+                                .background(Circle().fill(Graphite.chosen))
+                                .padding(4)
+                                .accessibilityHidden(true)
+                        }
+                    }
                     .background(shape.fill(dashed ? .clear : Graphite.panel))
                     .overlay(
                         shape.strokeBorder(
@@ -238,23 +251,6 @@ struct PictureCard<Picture: View>: View {
         .help(title)
         .accessibilityLabel(title)
         .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
-
-/// The look of a dashed card that adds something, for a menu to wear.
-struct AddCardLabel: View {
-    let title: String
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        VStack(spacing: 6) {
-            Image(systemName: "plus").font(.system(size: 18, weight: .light)).foregroundStyle(Graphite.soft)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(shape.strokeBorder(Graphite.rim, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
-            Text(title).font(.system(size: 12)).foregroundStyle(Graphite.soft).lineLimit(1)
-        }
-        .frame(maxWidth: 112)
-        .contentShape(Rectangle())
     }
 }
 
@@ -293,6 +289,8 @@ struct TrayRow<Cards: View>: View {
     let gap: CGFloat
     /// The space the cards' own stack puts between its views.
     var spacing: CGFloat?
+    /// The card to keep in sight when they scroll; each is given that number as its id.
+    var focus: Int?
     @ViewBuilder let cards: (_ width: CGFloat?) -> Cards
 
     var body: some View {
@@ -301,8 +299,12 @@ struct TrayRow<Cards: View>: View {
                 HStack(spacing: spacing ?? gap) { cards(nil) }
                     .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
             } else {
-                Scrolling(axis: .horizontal) {
-                    HStack(spacing: spacing ?? gap) { cards(card) }.frame(height: proxy.size.height)
+                ScrollViewReader { reader in
+                    Scrolling(axis: .horizontal) {
+                        HStack(spacing: spacing ?? gap) { cards(card) }.frame(height: proxy.size.height)
+                    }
+                    .onAppear { if let focus { reader.scrollTo(focus, anchor: .center) } }
+                    .onChange(of: focus) { if let focus { withAnimation { reader.scrollTo(focus, anchor: .center) } } }
                 }
             }
         }

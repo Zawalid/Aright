@@ -476,10 +476,11 @@ public actor Engine {
             return Fitting.plan(
                 PlanRequest(
                     seated: group, preferences: preferences, area: candidates.screen.usable, shape: shape,
-                    gap: store.gap, mainShare: store.mainShare(count: group.count)),
+                    gap: store.gap, mainShare: store.mainShare(count: group.count),
+                    sizes: store.shapeSizes(for: shape)),
                 candidatesBeyondSeats: waiting, minimums: minimums(candidates),
                 preferredShape: { store.preferredShape(count: $0, orientation: orientation)?.builtInID },
-                mainShare: { store.mainShare(count: $0) })
+                mainShare: { store.mainShare(count: $0) }, sizes: { store.shapeSizes(for: $0) })
         }
     }
 

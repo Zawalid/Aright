@@ -7,7 +7,8 @@ public enum Fitting {
 
     public static func plan(
         _ request: PlanRequest, candidatesBeyondSeats: [WindowID], minimums: [WindowID: CGSize],
-        preferredShape: (Int) -> ShapeID?, mainShare: ((Int) -> CGFloat)? = nil
+        preferredShape: (Int) -> ShapeID?, mainShare: ((Int) -> CGFloat)? = nil,
+        sizes: ((ShapeID) -> [String: [CGFloat]])? = nil
     ) -> Arrangement {
         var request = request
         request.seated = Array(request.seated.prefix(Planner.maximumSeats))
@@ -27,6 +28,7 @@ public enum Fitting {
             request.shape =
                 ShapeCatalog.shapes(
                     count: count, orientation: Orientation(area: request.area), preferred: preferredShape(count))[0]
+            if let sizes { request.sizes = sizes(request.shape) }
         }
     }
 

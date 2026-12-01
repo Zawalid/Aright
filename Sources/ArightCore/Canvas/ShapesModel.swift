@@ -158,6 +158,28 @@ public final class ShapesModel {
         update { $0.inCycle = inCycle }
     }
 
+    /// Takes a shape out of the cycle without opening it. It stays in the list, to be put back.
+    public func leaveOut(_ id: UUID) async {
+        guard var shape = library.shapes.first(where: { $0.id == id }), shape.inCycle else { return }
+        shape.inCycle = false
+        guard library.save(shape) else {
+            message = .library(library.problem ?? .cannotSave)
+            return
+        }
+        shapes = library.shapes
+        if editor?.shape.id == id { editor?.shape.inCycle = false }
+        await changed()
+    }
+
+    /// Moves a shape earlier (negative) or later in the list, which is the order the cycle offers them in.
+    public func move(_ id: UUID, by offset: Int) async {
+        guard let place = library.shapes.firstIndex(where: { $0.id == id }) else { return }
+        let target = min(max(place + offset, 0), library.shapes.count - 1)
+        guard target != place, library.move(id, to: target) else { return }
+        shapes = library.shapes
+        await changed()
+    }
+
     /// Keeps a drawing. False when it could not be kept, with the reason in `message`.
     public func save() async -> Bool {
         guard var shape = editor?.shape else { return false }

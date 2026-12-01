@@ -70,3 +70,29 @@ private func state(_ windows: [RawWindow] = [raw(1, "claude"), raw(2, "b"), raw(
     ui.reconcile(with: try await state([raw(1), raw(2)]))
     #expect(ui.drag == nil)
 }
+
+@MainActor @Test func aLineBeingDraggedSurvivesARefreshAndLetsGoWhenTheShapeArrives() async throws {
+    let current = try await state()
+    let handle = try #require(Desk.handles(current).first { !Desk.isMain($0, in: current) })
+    let moved = try #require(Desk.resize(current, handle, to: 0.4, snapping: false))
+    var held = DeskUI(
+        mode: .arranged, drag: DeskUI.Drag(share: 0.5, held: false, handle: handle.id, tree: moved.tree))
+    held.reconcile(with: current)
+    #expect(held.drag != nil)
+    var released = DeskUI(
+        mode: .arranged,
+        drag: DeskUI.Drag(share: 0.5, held: false, released: true, handle: handle.id, tree: moved.tree))
+    released.reconcile(with: current)
+    #expect(released.drag != nil)
+    var landed = DeskUI(
+        mode: .arranged,
+        drag: DeskUI.Drag(share: 0.5, held: false, released: true, handle: handle.id, tree: current.tree))
+    landed.reconcile(with: current)
+    #expect(landed.drag == nil)
+}
+
+@MainActor @Test func aLineThatTheShapeNoLongerHasLetsGo() async throws {
+    var ui = DeskUI(mode: .arranged, drag: DeskUI.Drag(share: 0.5, held: false, handle: "r.7:0"))
+    ui.reconcile(with: try await state())
+    #expect(ui.drag == nil)
+}

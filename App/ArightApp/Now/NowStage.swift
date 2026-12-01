@@ -12,10 +12,37 @@ struct NowHead: View {
         StageHead(note: note(ready)) {
             name
         } actions: {
+            // With little room the layout button keeps only its symbol and the screens get narrower.
+            ViewThatFits(in: .horizontal) {
+                controls(ready, compact: false)
+                controls(ready, compact: true)
+            }
+        }
+    }
+
+    private func controls(_ ready: Bool, compact: Bool) -> some View {
+        HStack(spacing: 8) {
             if let state, state.trusted, state.screens.count == 2 {
-                Segments(options: state.screens.map { ($0.id, $0.name) }, selection: state.screen?.id, widest: 132) {
+                Segments(
+                    options: state.screens.map { ($0.id, $0.name) }, selection: state.screen?.id,
+                    widest: compact ? 70 : 132
+                ) {
                     actions.chooseScreen($0)
                 }
+            }
+            if let state, ready, let screen = state.screen?.id {
+                Button {
+                    actions.keepAsLayout(NowTray.shown(state, ui), screen)
+                } label: {
+                    if compact {
+                        Image(systemName: "square.stack").frame(width: 14)
+                    } else {
+                        Label(Branding.Copy.saveAsLayout, systemImage: "square.stack")
+                    }
+                }
+                .buttonStyle(QuietButtonStyle(height: 28))
+                .help(Branding.Copy.saveAsLayoutHelp)
+                .accessibilityLabel(Branding.Copy.saveAsLayout)
             }
             if ready { modes }
         }
@@ -118,6 +145,7 @@ struct NowControls: View {
             }
         }
         .buttonStyle(KeyButtonStyle(keyed: true))
+        .help(Branding.Copy.arrangeHelp)
         .onHover { over in
             // Once the plan is on show there is nothing more to preview.
             if over, ui.mode == .asItIs {
@@ -131,6 +159,12 @@ struct NowControls: View {
 
 /// Every shape to try, and keeping the one on show.
 struct NowTray: View {
+    /// What is on show: the arrangement, or with none the windows where they are.
+    static func shown(_ state: CanvasState, _ ui: DeskUI) -> MapEntry? {
+        guard let map = state.map, ui.mode == .arranged, map.entries.indices.contains(map.current) else { return nil }
+        return map.entries[map.current]
+    }
+
     let state: CanvasState
     let actions: NowActions
     @Binding var ui: DeskUI
@@ -139,12 +173,19 @@ struct NowTray: View {
         if let map = state.map {
             let selected = ui.mode == .arranged ? map.current : nil
             HStack(spacing: 10) {
-                let shown = Desk.strip(state, limit: 7)
-                TrayRow(count: shown.count + 1, card: 104, least: 72, gap: 10) { width in
+                let shown = Desk.strip(state)
+                TrayRow(count: shown.count + 1, card: 104, least: 72, gap: 10, focus: map.current) { width in
                     ForEach(shown, id: \.self) { index in
-                        card(map.entries[index], index: index, on: index == selected).frame(width: width)
+                        card(map.entries[index], index: index, on: index == selected).frame(width: width).id(index)
                     }
-                    keepMenu(map).frame(width: width)
+                    PictureCard(
+                        title: Branding.Copy.newShape, dashed: true,
+                        choose: { actions.keepAsShape(NowTray.shown(state, ui)) }
+                    ) {
+                        Image(systemName: "plus").font(.system(size: 18, weight: .light)).foregroundStyle(Graphite.soft)
+                    }
+                    .help(Branding.Copy.newShapeHelp)
+                    .frame(width: width)
                 }
                 Spacer(minLength: 0).layoutPriority(-1)
             }
@@ -167,7 +208,10 @@ struct NowTray: View {
             ui.mode = .arranged
             actions.pick(entry)
         }
-        return PictureCard(title: entry.title, on: on, hover: hover, choose: choose) {
+        let own = entry.shape.userID
+        return PictureCard(
+            title: entry.title, on: on, badge: own == nil ? nil : "person.fill", hover: hover, choose: choose
+        ) {
             GeometryReader { proxy in
                 ShapeThumb(
                     seats: entry.seats, on: on, hovered: ui.peek == .shape(index),
@@ -176,27 +220,31 @@ struct NowTray: View {
                 .padding(4)
             }
         }
+        .help(own == nil ? entry.title : "\(entry.title). \(Branding.Copy.yoursShape)")
         .contextMenu {
-            Button(Branding.Copy.duplicateAsMine) { actions.duplicate(entry) }
-        }
-    }
-
-    /// What is on show: the arrangement, or with none the windows where they are.
-    private func shown(_ map: ShapeMap) -> MapEntry? {
-        ui.mode == .arranged && map.entries.indices.contains(map.current) ? map.entries[map.current] : nil
-    }
-
-    /// One plus, and a choice of what to keep: a shape of your own, or a whole layout.
-    private func keepMenu(_ map: ShapeMap) -> some View {
-        GlassMenu {
-            Button(Branding.Copy.keepAsShape) { actions.keepAsShape(shown(map)) }
-            Button(Branding.Copy.keepAsLayout) {
-                if let screen = state.screen?.id { actions.keepAsLayout(shown(map), screen) }
+            if let own {
+                Button(Branding.Copy.editShape) { actions.editShape(own) }
+                Button(Branding.Copy.moveEarlier) { actions.moveShape(own, -1) }
+                Button(Branding.Copy.moveLater) { actions.moveShape(own, 1) }
+                Divider()
+                Button(Branding.Copy.leaveOutShape) { actions.leaveOut(own) }
+            } else {
+                Button(Branding.Copy.duplicateAsMine) { actions.duplicate(entry) }
             }
-        } label: {
-            AddCardLabel(title: Branding.Copy.keepAs)
         }
-        .help(Branding.Copy.keepAsHint)
-        .accessibilityLabel(Branding.Copy.keepAsHint)
+    }
+}
+
+/// One quiet line under the screen, saying what can be done.
+struct HintLine: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 12))
+            .foregroundStyle(Graphite.soft)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
+            .animation(.easeOut(duration: 0.12), value: text)
     }
 }

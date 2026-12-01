@@ -38,6 +38,12 @@ public final class ShapeLibrary: ShapeProviding, @unchecked Sendable {
         }
     }
 
+    /// Moves a shape to a place in the list.
+    public func move(_ id: UUID, to index: Int) -> Bool {
+        guard let shape = shapes.first(where: { $0.id == id }) else { return false }
+        return insert(shape, at: index)
+    }
+
     public func delete(_ id: UUID) -> Bool {
         change { shapes in shapes.removeAll { $0.id == id } }
     }

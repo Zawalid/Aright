@@ -60,12 +60,27 @@ public struct CanvasState: Equatable, Sendable {
     public let mainLimit: MainLimit?
     /// How many windows a press seats, 3 to 6.
     public let windowsPerScreen: Int
+    /// The shape on show as lines between parts, for a built in shape or a person's.
+    public let tree: LayoutNode?
+    public let shape: ShapeRef?
+    /// What each seated window insists on, in points.
+    public let minimums: [WindowID: CGSize]
+    /// Whether the person has changed any size of the shape on show.
+    public let isResized: Bool
+    /// Windows of apps set to be ignored, which a press leaves alone.
+    public let ignored: [ManagedWindow]
 
     public init(
         trusted: Bool, screens: [ScreenInfo], screen: ScreenInfo?, seats: [CanvasSeat], waiting: [ManagedWindow],
         map: ShapeMap?, mainShare: CGFloat?, gap: CGFloat, canPutBack: Bool, open: [OpenWindow] = [],
-        mainLimit: MainLimit? = nil, windowsPerScreen: Int = 4
+        mainLimit: MainLimit? = nil, windowsPerScreen: Int = 4, tree: LayoutNode? = nil, shape: ShapeRef? = nil,
+        minimums: [WindowID: CGSize] = [:], isResized: Bool = false, ignored: [ManagedWindow] = []
     ) {
+        self.ignored = ignored
+        self.tree = tree
+        self.shape = shape
+        self.minimums = minimums
+        self.isResized = isResized
         self.trusted = trusted
         self.screens = screens
         self.screen = screen

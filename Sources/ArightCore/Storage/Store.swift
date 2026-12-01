@@ -22,6 +22,10 @@ public protocol ChoiceStore: AnyObject, Sendable {
     func preferredShape(count: Int, orientation: Orientation) -> ShapeRef?
     func setPreferredShape(_ shape: ShapeRef, count: Int, orientation: Orientation)
     func resetShapes()
+    /// The shares the person gave the splits of a built in shape, by `LayoutNode.key`.
+    func shapeSizes(for shape: ShapeID) -> [String: [CGFloat]]
+    /// Nil goes back to the shape's own.
+    func setShapeSizes(_ sizes: [String: [CGFloat]]?, for shape: ShapeID)
     func minimumSize(for bundleID: String) -> CGSize?
     /// Keeps the larger of each dimension.
     func learnMinimum(_ size: CGSize, for bundleID: String)
@@ -56,6 +60,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         static let gap = "gap"
         static let animates = "animates"
         static let mainShares = "mainShares"
+        static let shapeSizes = "shapeSizes"
         static let windowsPerScreen = "windowsPerScreen"
         static let holdTime = "holdTime"
         static let shortcuts = "shortcuts"
@@ -123,6 +128,28 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
 
     public func resetShapes() {
         lock.withLock { defaults.removeObject(forKey: Key.shapes) }
+    }
+
+    public func shapeSizes(for shape: ShapeID) -> [String: [CGFloat]] {
+        lock.withLock { Self.usable(allSizes[shape.rawValue] ?? [:]) }
+    }
+
+    public func setShapeSizes(_ sizes: [String: [CGFloat]]?, for shape: ShapeID) {
+        lock.withLock {
+            var all = allSizes
+            let kept = sizes.map(Self.usable) ?? [:]
+            all[shape.rawValue] = kept.isEmpty ? nil : kept
+            write(all, Key.shapeSizes)
+        }
+    }
+
+    /// Only what could be used: a split written the way splits are, with shares that make a whole.
+    private static func usable(_ sizes: [String: [CGFloat]]) -> [String: [CGFloat]] {
+        sizes.filter { key, shares in
+            let steps = key.split(separator: ".", omittingEmptySubsequences: false)
+            return steps.first == "r" && steps.dropFirst().allSatisfy { Int($0) != nil }
+                && LayoutNode.usable(shares, count: shares.count) && shares.count >= 2
+        }
     }
 
     public func minimumSize(for bundleID: String) -> CGSize? {
@@ -211,6 +238,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
     }
 
     private var mainShares: [String: CGFloat] { read(Key.mainShares) ?? [:] }
+    private var allSizes: [String: [String: [CGFloat]]] { read(Key.shapeSizes) ?? [:] }
     private var shapes: [String: ShapeRef] { read(Key.shapes) ?? [:] }
     private var kinds: [String: String] { read(Key.kinds) ?? [:] }
     private var minimums: [String: CGSize] { read(Key.minimums) ?? [:] }

@@ -163,6 +163,19 @@ final class MainWindow: NSObject, NSWindowDelegate {
         actions.pick = { entry in Task { await model.pick(entry) } }
         actions.setMainShare = { share in Task { await model.setMainShare(share) } }
         actions.setGap = { gap in Task { await model.setGap(gap) } }
+        actions.resize = { handle, position in Task { await model.resize(handle, to: position) } }
+        actions.resetSizes = { Task { await model.resetSizes() } }
+        actions.resetLine = { handle in Task { await model.resetSize(handle) } }
+        let shapesModel = self.shapes
+        let page = self.shell
+        actions.editShape = { id in
+            Task {
+                await shapesModel.open(id)
+                page.page = .shapes
+            }
+        }
+        actions.leaveOut = { id in Task { await shapesModel.leaveOut(id) } }
+        actions.moveShape = { id, offset in Task { await shapesModel.move(id, by: offset) } }
         actions.setWindowsPerScreen = { count in Task { await model.setWindowsPerScreen(count) } }
         actions.setPreference = { preference, window in Task { await model.setPreference(preference, of: window) } }
         actions.chooseScreen = { screen in Task { await model.choose(screen: screen) } }

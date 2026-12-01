@@ -257,3 +257,44 @@ private func placed(_ number: UInt32, _ app: String, _ frame: CGRect) -> RawWind
     await studio.model.undoDelete()
     #expect(studio.library.shapes.map(\.name) == ["a", "b", "c"])
 }
+
+@MainActor @Test func aShapeCanBeLeftOutOfArrangeWithoutOpeningIt() async {
+    let first = userShape([.inUse, .next], seats: halves)
+    let second = userShape([.inUse, .next], seats: halves)
+    let studio = Studio([first, second], windows: [raw(1, chrome)])
+    await studio.model.appear()
+    await studio.model.leaveOut(second.id)
+    #expect(studio.library.shapes.map(\.inCycle) == [true, false])
+    #expect(studio.model.shapes.map(\.inCycle) == [true, false])
+    #expect(studio.model.editor?.shape.id == first.id)
+    #expect(studio.changes.value == 1)
+    // Already out: nothing more to tell.
+    await studio.model.leaveOut(second.id)
+    #expect(studio.changes.value == 1)
+}
+
+@MainActor @Test func theOpenShapeLeftOutShowsItAsOut() async {
+    let first = userShape([.inUse, .next], seats: halves)
+    let studio = Studio([first], windows: [raw(1, chrome)])
+    await studio.model.appear()
+    await studio.model.leaveOut(first.id)
+    #expect(studio.model.editor?.shape.inCycle == false)
+}
+
+@MainActor @Test func aShapeMovesEarlierOrLaterInTheList() async {
+    let (a, b, c) = (
+        userShape([.inUse], seats: [unit(0, 0, 1, 1)]), userShape([.inUse], seats: [unit(0, 0, 1, 1)]),
+        userShape([.inUse], seats: [unit(0, 0, 1, 1)])
+    )
+    let studio = Studio([a, b, c], windows: [raw(1, chrome)])
+    await studio.model.appear()
+    await studio.model.move(c.id, by: -1)
+    #expect(studio.library.shapes.map(\.id) == [a.id, c.id, b.id])
+    await studio.model.move(a.id, by: 1)
+    #expect(studio.model.shapes.map(\.id) == [c.id, a.id, b.id])
+    // At the end of the list there is nowhere further to go.
+    await studio.model.move(b.id, by: 1)
+    await studio.model.move(c.id, by: -1)
+    #expect(studio.library.shapes.map(\.id) == [c.id, a.id, b.id])
+    #expect(studio.changes.value == 2)
+}

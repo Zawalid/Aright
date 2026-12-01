@@ -83,6 +83,58 @@ public final class CanvasModel {
         await restart()
     }
 
+    /// Moves one line of the shape on show. The main line is the main width; any other is kept for that shape.
+    public func resize(_ handle: LayoutNode.Handle, to position: CGFloat) async {
+        guard let state, case .builtIn(let shape)? = state.shape,
+            let result = Desk.resize(state, handle, to: position, snapping: false)
+        else { return }
+        if Desk.isMain(handle, in: state) {
+            let mirrored = Desk.isMirrored(state)
+            guard let share = mirrored ? result.fractions.last : result.fractions.first else { return }
+            store.setMainShare(share, count: state.seats.count)
+        } else {
+            var sizes = store.shapeSizes(for: shape)
+            sizes[handle.key] = result.fractions
+            store.setShapeSizes(sizes, for: shape)
+        }
+        await restart()
+    }
+
+    /// One line back to where its shape puts it.
+    public func resetSize(_ handle: LayoutNode.Handle) async {
+        guard let state, case .builtIn(let shape)? = state.shape else { return }
+        if Desk.isMain(handle, in: state) {
+            store.setMainShare(Planner.defaultMainShare, count: state.seats.count)
+        } else {
+            var sizes = store.shapeSizes(for: shape)
+            sizes[handle.key] = nil
+            store.setShapeSizes(sizes, for: shape)
+        }
+        await restart()
+    }
+
+    /// Back to the sizes the shape on show starts with.
+    public func resetSizes() async {
+        guard let state, case .builtIn(let shape)? = state.shape else { return }
+        store.setShapeSizes(nil, for: shape)
+        if shape.hasMainWidth { store.setMainShare(Planner.defaultMainShare, count: state.seats.count) }
+        await restart()
+    }
+
+    /// The windows on a screen that would be arranged but for their app being set to be ignored.
+    private func ignored(_ snapshot: SystemSnapshot, on screen: ScreenID?) -> [ManagedWindow] {
+        snapshot.windows.filter {
+            $0.screen == screen && $0.isStandard && $0.isResizable && !$0.isMinimized && !$0.isHidden
+                && !$0.isFullScreen && !$0.isOwn && store.preference(for: $0.window.bundleID) == .ignore
+        }.map(\.window)
+    }
+
+    private func isResized(_ shape: ShapeRef, count: Int) -> Bool {
+        guard case .builtIn(let id) = shape else { return false }
+        return !store.shapeSizes(for: id).isEmpty
+            || (id.hasMainWidth && abs(store.mainShare(count: count) - Planner.defaultMainShare) > 0.0001)
+    }
+
     public func setGap(_ gap: CGFloat) async {
         store.gap = gap
         await restart()
@@ -99,7 +151,7 @@ public final class CanvasModel {
     }
 
     public func setPreference(_ preference: AppPreference, of window: WindowID) async {
-        let all = (state?.seats.map(\.window) ?? []) + (state?.waiting ?? [])
+        let all = (state?.seats.map(\.window) ?? []) + (state?.waiting ?? []) + (state?.ignored ?? [])
         guard let bundleID = all.first(where: { $0.id == window })?.bundleID else { return }
         store.setPreference(preference, for: bundleID)
         await restart()
@@ -153,8 +205,8 @@ public final class CanvasModel {
             let screen = snapshot.screens.first { $0.id == wanted } ?? snapshot.screens.first
             return CanvasState(
                 trusted: true, screens: snapshot.screens, screen: screen, seats: [], waiting: [], map: nil,
-                mainShare: nil, gap: gap, canPutBack: canPutBack,
-                windowsPerScreen: store.windowsPerScreen)
+                mainShare: nil, gap: gap, canPutBack: canPutBack, windowsPerScreen: store.windowsPerScreen,
+                ignored: ignored(snapshot, on: screen?.id))
         }
         let windows = Dictionary(uniqueKeysWithValues: preview.candidates.ordered.map { ($0.id, $0) })
         // Already in order: the window in use first.
@@ -177,7 +229,14 @@ public final class CanvasModel {
             mainShare: mainShare, gap: gap, canPutBack: canPutBack,
             open: open(snapshot, windows, area: area, inUse: preview.candidates.ordered.first?.id),
             mainLimit: mainShare == nil ? nil : limit(seats, area: area, gap: gap),
-            windowsPerScreen: store.windowsPerScreen)
+            windowsPerScreen: store.windowsPerScreen, tree: preview.arrangement.tree,
+            shape: preview.arrangement.shape,
+            minimums: Dictionary(
+                uniqueKeysWithValues: seats.compactMap { seat in
+                    store.minimumSize(for: seat.window.bundleID).map { (seat.window.id, $0) }
+                }),
+            isResized: isResized(preview.arrangement.shape, count: seats.count),
+            ignored: ignored(snapshot, on: preview.candidates.screen.id))
     }
 
     private func open(

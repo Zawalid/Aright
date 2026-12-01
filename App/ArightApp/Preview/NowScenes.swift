@@ -42,7 +42,8 @@ enum PreviewStates {
 
     static func make(
         seats count: Int, waiting: Int = 0, screen: ScreenInfo = builtIn, screens: [ScreenInfo]? = nil,
-        names: [String] = [], trusted: Bool = true, shape chosen: Int = 0, limit: MainLimit? = nil
+        names: [String] = [], trusted: Bool = true, shape chosen: Int = 0, limit: MainLimit? = nil,
+        resized: Bool = false
     ) -> CanvasState {
         let windows = (0..<(count + waiting)).map { index in
             window(index, name: names.indices.contains(index) ? names[index] : nil)
@@ -63,10 +64,14 @@ enum PreviewStates {
         }
         var seats: [CanvasSeat] = []
         var map: ShapeMap?
+        var tree: LayoutNode?
+        var shapeRef: ShapeRef?
         if count > 0, trusted {
             let shapes = ShapeCatalog.shapes(count: count, orientation: Orientation(area: area), preferred: nil)
             let current = min(chosen, shapes.count - 1)
             let first = unit(shapes[current])
+            tree = first.0.tree
+            shapeRef = .builtIn(shapes[current])
             let byID = Dictionary(uniqueKeysWithValues: seated.map { ($0.id, $0) })
             seats = zip(first.0.placements, first.1).enumerated().compactMap { index, pair in
                 byID[pair.0.window].map {
@@ -92,7 +97,7 @@ enum PreviewStates {
             trusted: trusted, screens: screens ?? [screen], screen: trusted ? screen : nil, seats: seats,
             waiting: trusted ? Array(windows.dropFirst(count)) : [], map: map,
             mainShare: hasWidth ? limit?.share ?? 0.69 : nil, gap: 4, canPutBack: waiting > 0, open: open,
-            mainLimit: limit)
+            mainLimit: limit, tree: tree, shape: shapeRef, isResized: resized)
     }
 }
 
@@ -105,6 +110,14 @@ extension PreviewCatalog {
             }
         }
         let arranged = DeskUI(mode: .arranged)
+        let lineState = PreviewStates.make(seats: 4, waiting: 2)
+        let lineHandle = lineState.tree?.handles().first { $0.path == [1] && $0.index == 0 }
+        let lineMoved = lineHandle.flatMap { Desk.resize(lineState, $0, to: 0.62, snapping: false) }
+        let lineDrag = DeskUI(
+            mode: .arranged,
+            drag: lineMoved.map {
+                DeskUI.Drag(share: $0.position, held: false, handle: lineHandle?.id, tree: $0.tree)
+            })
         let three = PreviewStates.make(seats: 3, waiting: 3)
         return [
             scene("now-as-it-is", three, DeskUI()),
@@ -116,6 +129,8 @@ extension PreviewCatalog {
                 "now-drag-held",
                 PreviewStates.make(seats: 3, waiting: 3, limit: MainLimit(share: 0.58, appName: "System Settings")),
                 DeskUI(mode: .arranged, drag: DeskUI.Drag(share: 0.58, held: true))),
+            scene("now-resized", PreviewStates.make(seats: 4, waiting: 2, resized: true), arranged),
+            scene("now-line", lineState, lineDrag),
             scene("now-columns", PreviewStates.make(seats: 3, waiting: 3, shape: 1), arranged),
             scene("now-mirrored", PreviewStates.make(seats: 3, waiting: 3, shape: 2), arranged),
             scene("now-four-waiting", PreviewStates.make(seats: 4, waiting: 5), arranged),

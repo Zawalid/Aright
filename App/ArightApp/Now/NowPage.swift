@@ -7,6 +7,14 @@ struct NowActions {
     var swap: (WindowID, WindowID) -> Void = { _, _ in }
     var pick: (MapEntry) -> Void = { _ in }
     var setMainShare: (CGFloat) -> Void = { _ in }
+    /// Moves a line between windows; the main line sets the main width.
+    var resize: (LayoutNode.Handle, CGFloat) -> Void = { _, _ in }
+    var resetSizes: () -> Void = {}
+    var resetLine: (LayoutNode.Handle) -> Void = { _ in }
+    /// A shape of the person's own, from the strip.
+    var editShape: (UUID) -> Void = { _ in }
+    var leaveOut: (UUID) -> Void = { _ in }
+    var moveShape: (UUID, Int) -> Void = { _, _ in }
     var setGap: (CGFloat) -> Void = { _ in }
     var setPreference: (AppPreference, WindowID) -> Void = { _, _ in }
     var chooseScreen: (ScreenID) -> Void = { _ in }
@@ -32,6 +40,9 @@ struct NowPage: View {
     @State private var ui: DeskUI
     /// The short wait between showing the seats and moving the real windows.
     @State private var pending: Task<Void, Never>?
+    /// The page takes the keys: arrows change the shape, Return arranges, a number makes that window main.
+    @FocusState private var focused: Bool
+    @State private var hint = DeskHint.idle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -49,7 +60,10 @@ struct NowPage: View {
         StageFrame(lower: arrangeable != nil) {
             NowHead(state: state, actions: actions, ui: $ui)
         } stage: {
-            DeskView(state: state, icons: icons, actions: actions, ui: $ui)
+            VStack(spacing: 8) {
+                DeskView(state: state, icons: icons, actions: actions, ui: $ui, hint: $hint)
+                if arrangeable != nil { HintLine(text: hintText).frame(height: 18) }
+            }
         } controls: {
             if let arrangeable {
                 NowControls(state: arrangeable, actions: actions, keys: keys, ui: $ui, arrange: arrange)
@@ -62,6 +76,21 @@ struct NowPage: View {
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
         .onExitCommand { ui.selected = nil }
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onAppear { focused = true }
+        .onKeyPress(.leftArrow) { step(-1) }
+        .onKeyPress(.rightArrow) { step(1) }
+        .onKeyPress(.return) { press() }
+        .onKeyPress(characters: CharacterSet(charactersIn: "123456")) { key in
+            guard let number = Int(key.characters),
+                let seat = arrangeable?.seats.first(where: { $0.index == number - 1 }),
+                seat.index != 0
+            else { return .ignored }
+            actions.makeMain(seat.id)
+            return .handled
+        }
         .onChange(of: state) { ui.reconcile(with: state) }
         // Going back to the windows as they are takes the press back, and so does leaving the page.
         .onChange(of: ui.mode) {
@@ -74,6 +103,36 @@ struct NowPage: View {
     private var arrangeable: CanvasState? {
         guard let state, state.trusted, !state.seats.isEmpty else { return nil }
         return state
+    }
+
+    /// What can be done with what the pointer is on.
+    private var hintText: String {
+        guard ui.mode == .arranged else { return Branding.Copy.hintAsItIs }
+        return switch hint {
+        case .idle: Branding.Copy.hintChoose
+        case .inUse: Branding.Copy.hintInUse
+        case .window: Branding.Copy.hintWindow
+        case .line: Branding.Copy.hintLine
+        }
+    }
+
+    /// The next or the earlier shape of the strip.
+    private func step(_ by: Int) -> KeyPress.Result {
+        guard let state = arrangeable, let map = state.map else { return .ignored }
+        let order = Desk.strip(state)
+        guard let place = order.firstIndex(of: map.current), !order.isEmpty else { return .ignored }
+        let next = order[((place + by) % order.count + order.count) % order.count]
+        ui.peek = nil
+        ui.selected = nil
+        ui.mode = .arranged
+        actions.pick(map.entries[next])
+        return .handled
+    }
+
+    private func press() -> KeyPress.Result {
+        guard arrangeable != nil else { return .ignored }
+        arrange()
+        return .handled
     }
 
     private func cancelPending() {

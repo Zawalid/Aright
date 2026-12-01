@@ -1,8 +1,8 @@
 import ArightCore
 import SwiftUI
 
-/// One window on the desk: its buttons on top and who it is in the middle. Nothing is captured from the screen. As
-/// the tile shrinks it drops the title, then the name, and keeps the icon.
+/// One window on the desk: who it is, in the middle, on a plain surface. Nothing is captured from the screen. As the
+/// tile shrinks it drops the title, then the name, and keeps the icon. The window in use wears a small tag.
 struct WindowTile: View {
     let window: ManagedWindow
     let icon: Image?
@@ -13,19 +13,16 @@ struct WindowTile: View {
     /// Steps back so that outlines drawn over it can be read.
     var dimmed = false
 
-    static let radius: CGFloat = 8
-    private static let barHeight: CGFloat = 26
+    static let radius: CGFloat = 10
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
         GeometryReader { proxy in
-            let barred = proxy.size.height >= 72 && proxy.size.width >= 72
-            VStack(spacing: 0) {
-                if barred { bar }
-                identity(in: proxy.size)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height)
+            identity(in: proxy.size)
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .overlay(alignment: .topLeading) {
+                    if lead, proxy.size.width >= 90, proxy.size.height >= 60 { tag }
+                }
         }
         .background(shape.fill(tint?.opacity(Graphite.wash) ?? .clear))
         .background(shape.fill(Graphite.window))
@@ -34,7 +31,7 @@ struct WindowTile: View {
         .overlay(
             shape.strokeBorder(border.opacity(dimmed ? 0.35 : 1), lineWidth: selected || lead ? 1.5 : 1)
         )
-        .shadow(color: Graphite.shadow, radius: 12, y: 7)
+        .shadow(color: Graphite.shadow, radius: 10, y: 5)
         .contentShape(shape)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Branding.Copy.tile(window, lead: lead))
@@ -45,23 +42,17 @@ struct WindowTile: View {
         return lead ? Graphite.text.opacity(0.55) : Graphite.rim
     }
 
-    private var bar: some View {
-        HStack(spacing: 6) {
-            ForEach(Array([0xFF5F57, 0xFEBC2E, 0x28C840].enumerated()), id: \.offset) { _, hex in
-                Circle()
-                    .fill(lead ? Color(hex: UInt32(hex)) : Graphite.rim)
-                    .frame(width: 9, height: 9)
-            }
-            Spacer(minLength: 0)
-            if lead {
-                Text(Branding.Copy.inUseShort).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Graphite.soft)
-            }
+    /// Says which window the person is in.
+    private var tag: some View {
+        HStack(spacing: 5) {
+            Circle().fill(Graphite.mark).frame(width: 6, height: 6)
+            Text(Branding.Copy.inUseShort).font(.system(size: 10.5, weight: .semibold))
         }
-        .padding(.horizontal, 10)
-        .frame(height: Self.barHeight)
-        .background(tint?.opacity(Graphite.wash + 0.1) ?? .clear)
-        .background(Graphite.titleBar)
-        .overlay(alignment: .bottom) { Rectangle().fill(Graphite.line).frame(height: 1) }
+        .foregroundStyle(Graphite.text.opacity(0.8))
+        .padding(.horizontal, 8)
+        .frame(height: 20)
+        .background(Capsule().fill(Graphite.chosen))
+        .padding(8)
         .opacity(dimmed ? 0.2 : 1)
     }
 
@@ -92,7 +83,6 @@ struct WindowTile: View {
             }
         }
         .padding(.horizontal, 14)
-        .padding(.bottom, size.height >= 150 ? 18 : 0)
         .opacity(dimmed ? 0 : 1)
     }
 }

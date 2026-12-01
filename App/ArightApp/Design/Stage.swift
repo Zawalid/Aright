@@ -241,6 +241,23 @@ struct PictureCard<Picture: View>: View {
     }
 }
 
+/// The look of a dashed card that adds something, for a menu to wear.
+struct AddCardLabel: View {
+    let title: String
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        VStack(spacing: 6) {
+            Image(systemName: "plus").font(.system(size: 18, weight: .light)).foregroundStyle(Graphite.soft)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(shape.strokeBorder(Graphite.rim, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+            Text(title).font(.system(size: 12)).foregroundStyle(Graphite.soft).lineLimit(1)
+        }
+        .frame(maxWidth: 112)
+        .contentShape(Rectangle())
+    }
+}
+
 /// One card of a chain in a tray: what it is, and what it is about.
 struct FlowCard<Lead: View, Content: View>: View {
     let kind: String

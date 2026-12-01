@@ -53,6 +53,9 @@ struct WindowTile: View {
                     .frame(width: 9, height: 9)
             }
             Spacer(minLength: 0)
+            if lead {
+                Text(Branding.Copy.inUseShort).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Graphite.soft)
+            }
         }
         .padding(.horizontal, 10)
         .frame(height: Self.barHeight)

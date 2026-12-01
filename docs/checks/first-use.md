@@ -169,3 +169,5 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 - [ ] Add a step with the right column scrolled down: the choices come into sight
 - [ ] Try it adds one line to Last runs, which is still there after a relaunch
 
+- [ ] On Now the plus under the shapes offers "Keep as a shape" and "Keep as a layout", each opening its page
+- [ ] Pointing at a window that is not the main one offers "Make main"; a window not in use can be set to Ignore

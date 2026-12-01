@@ -84,6 +84,7 @@ struct DeskView: View {
             dimmed: dimmed
         )
         .frame(width: max(frame.width, 1), height: max(frame.height, 1))
+        .modifier(HoverMain(show: seated && !tile.isLead && ui.drag == nil) { actions.makeMain(tile.id) })
         .modifier(SeatActions(seat: seated ? state.seats.first { $0.id == tile.id } : nil, actions: actions, ui: $ui))
         .offset(x: frame.minX, y: frame.minY)
         .opacity(tile.isShown ? 1 : 0)
@@ -225,6 +226,26 @@ struct DeskView: View {
         }
         .padding(24)
         .modifier(Raised(radius: Graphite.radius))
+    }
+}
+
+/// A window pointed at offers to lead.
+private struct HoverMain: ViewModifier {
+    let show: Bool
+    let action: () -> Void
+
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { hovered = $0 }
+            .overlay(alignment: .bottom) {
+                if show, hovered {
+                    Button(Branding.Copy.makeMainShort, action: action)
+                        .buttonStyle(AccentButtonStyle(height: 26))
+                        .padding(.bottom, 10)
+                }
+            }
     }
 }
 

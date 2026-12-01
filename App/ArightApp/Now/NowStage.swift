@@ -144,11 +144,7 @@ struct NowTray: View {
                     ForEach(shown, id: \.self) { index in
                         card(map.entries[index], index: index, on: index == selected).frame(width: width)
                     }
-                    PictureCard(title: Branding.Copy.keepAsLayout, dashed: true, choose: { keep(map) }) {
-                        Image(systemName: "plus").font(.system(size: 18, weight: .light))
-                            .foregroundStyle(Graphite.soft)
-                    }
-                    .frame(width: width)
+                    keepMenu(map).frame(width: width)
                 }
                 Spacer(minLength: 0).layoutPriority(-1)
             }
@@ -185,11 +181,22 @@ struct NowTray: View {
         }
     }
 
-    /// Saves what is on show as a layout: the arrangement, or the windows where they are.
-    private func keep(_ map: ShapeMap) {
-        guard let screen = state.screen?.id else { return }
-        let entry =
-            ui.mode == .arranged && map.entries.indices.contains(map.current) ? map.entries[map.current] : nil
-        actions.keepAsLayout(entry, screen)
+    /// What is on show: the arrangement, or with none the windows where they are.
+    private func shown(_ map: ShapeMap) -> MapEntry? {
+        ui.mode == .arranged && map.entries.indices.contains(map.current) ? map.entries[map.current] : nil
+    }
+
+    /// One plus, and a choice of what to keep: a shape of your own, or a whole layout.
+    private func keepMenu(_ map: ShapeMap) -> some View {
+        GlassMenu {
+            Button(Branding.Copy.keepAsShape) { actions.keepAsShape(shown(map)) }
+            Button(Branding.Copy.keepAsLayout) {
+                if let screen = state.screen?.id { actions.keepAsLayout(shown(map), screen) }
+            }
+        } label: {
+            AddCardLabel(title: Branding.Copy.keepAs)
+        }
+        .help(Branding.Copy.keepAsHint)
+        .accessibilityLabel(Branding.Copy.keepAsHint)
     }
 }

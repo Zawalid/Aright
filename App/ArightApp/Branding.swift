@@ -284,6 +284,9 @@ enum Branding {
         static let openAright = "Open Aright"
 
         static let keepAsLayout = "Keep as a layout"
+        static let keepAsShape = "Keep as a shape"
+        static let keepAs = "Keep as"
+        static let keepAsHint = "Save what is on show as a shape or a layout"
         static let layoutName = "Layout"
         static let exportName = "Aright layouts.json"
         static let refusedItem = "Aright will not open that: it would run something, or it is not what it looks like."

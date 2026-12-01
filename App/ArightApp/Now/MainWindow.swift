@@ -177,6 +177,16 @@ final class MainWindow: NSObject, NSWindowDelegate {
                 shell.page = .shapes
             }
         }
+        actions.keepAsShape = { entry in
+            Task {
+                if let entry {
+                    await shapes.duplicate(entry, name: entry.title)
+                } else {
+                    await shapes.createFromWindows(name: Branding.Copy.myDesk)
+                }
+                shell.page = .shapes
+            }
+        }
         let layouts = self.layouts
         actions.keepAsLayout = { entry, screen in
             Task {

@@ -17,6 +17,8 @@ struct NowActions {
     var duplicate: (MapEntry) -> Void = { _ in }
     /// Keeps the shape on show, or with none the windows as they are, as a layout.
     var keepAsLayout: (MapEntry?, ScreenID) -> Void = { _, _ in }
+    /// Keeps the shape on show, or with none the windows as they are, as a shape of the person's own.
+    var keepAsShape: (MapEntry?) -> Void = { _ in }
 }
 
 /// The person's screen as it is, what a press does to it, and the ways to change that.

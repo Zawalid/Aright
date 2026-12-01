@@ -55,9 +55,12 @@ struct NowSide: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            PreferencePictures(selection: seat.preference) { actions.setPreference($0, seat.id) }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 4)
+            PreferencePictures(
+                selection: seat.preference,
+                options: lead ? [.tall, .small, .either] : [.tall, .small, .either, .ignore]
+            ) { actions.setPreference($0, seat.id) }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 4)
         }
     }
 

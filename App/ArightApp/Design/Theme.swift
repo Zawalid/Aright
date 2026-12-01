@@ -5,9 +5,11 @@ import SwiftUI
 /// from app icons, green for a state that is fine and red for a problem.
 enum Graphite {
     /// The window behind everything.
-    static let shell = pair(0xEBEBEE, 0x1B1B1E)
-    /// A column, a tray or a card on the shell.
-    static let panel = pair(0xF8F8FA, 0x252528)
+    static let shell = pair(0xF5F5F7, 0x1E1E21)
+    /// The list at the left, a little apart from the page.
+    static let sidebar = pair(0xEDEDF0, 0x19191C)
+    /// A card or a control raised from the page.
+    static let panel = pair(0xFFFFFF, 0x27272B)
     /// What a screen picture or a typing field is cut into.
     static let desk = pair(0xE4E4E9, 0x151517)
     static let menuBar = pair(0xF1F1F5, 0x202023)
@@ -16,10 +18,10 @@ enum Graphite {
     static let titleBar = pair(0xE7E7EB, 0x38383D)
     /// A surface floating above the page.
     static let card = pair(0xFFFFFF, 0x323236)
-    static let hover = tint(light: 0.05, dark: 0.06)
-    static let chosen = tint(light: 0.095, dark: 0.13)
-    static let line = tint(light: 0.09, dark: 0.10)
-    static let rim = tint(light: 0.17, dark: 0.18)
+    static let hover = tint(light: 0.045, dark: 0.055)
+    static let chosen = tint(light: 0.08, dark: 0.10)
+    static let line = tint(light: 0.08, dark: 0.075)
+    static let rim = tint(light: 0.15, dark: 0.15)
     /// The picked segment of a choice.
     static let thumb = dynamic(NSColor.white, NSColor(white: 1, alpha: 0.17))
     static let text = pair(0x1C1C1F, 0xF2F2F4)
@@ -35,16 +37,16 @@ enum Graphite {
     static let danger = pair(0xB4372A, 0xFF7A6B)
     static let shadow = dynamic(color(0x000000, 0.14), color(0x000000, 0.42))
     /// How strongly a window picture takes its app's colour.
-    static let wash = 0.15
+    static let wash = 0.0
 
     /// Offscreen renders cannot draw native menus or text fields.
     static var offscreen: Bool { ProcessInfo.processInfo.environment["ARIGHT_NO_GLASS"] == "1" }
 
     static let headerHeight: CGFloat = 52
-    static let listWidth: CGFloat = 240
-    static let sideWidth: CGFloat = 284
-    static let gutter: CGFloat = 14
-    static let radius: CGFloat = 14
+    static let listWidth: CGFloat = 236
+    static let sideWidth: CGFloat = 288
+    static let gutter: CGFloat = 16
+    static let radius: CGFloat = 12
 
     /// Windows take their seats with a short spring, one after another.
     static func flight(_ order: Int, reduced: Bool) -> Animation? {

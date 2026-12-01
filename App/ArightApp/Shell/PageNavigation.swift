@@ -56,6 +56,7 @@ struct HeaderBar: View {
             .padding(.horizontal, Graphite.gutter + 4)
         }
         .frame(height: Graphite.headerHeight)
+        .overlay(alignment: .bottom) { Rectangle().fill(Graphite.line).frame(height: 1) }
     }
 
     private var tabs: some View {
@@ -66,28 +67,21 @@ struct HeaderBar: View {
                     choose(page)
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: page.symbol)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(on ? Graphite.markText : Graphite.soft)
-                        Text(page.title)
-                            .font(.system(size: 13, weight: on ? .semibold : .medium))
-                            .foregroundStyle(on ? Graphite.text : Graphite.soft)
+                        Image(systemName: page.symbol).font(.system(size: 12, weight: .medium))
+                        Text(page.title).font(.system(size: 13, weight: .medium))
                     }
-                    .padding(.horizontal, 13)
-                    .frame(height: 32)
+                    .foregroundStyle(on ? Graphite.text : Graphite.soft)
+                    .padding(.horizontal, 12)
+                    .frame(height: 30)
                     .background(
-                        Capsule().fill(on ? Graphite.thumb : .clear)
-                            .shadow(color: on ? Graphite.shadow : .clear, radius: 1.5, y: 1)
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(on ? Graphite.chosen : .clear)
                     )
-                    .contentShape(Capsule())
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(3)
-        .background(Capsule().fill(Graphite.hover))
-        .overlay(Capsule().strokeBorder(Graphite.line))
         .fixedSize()
     }
 
@@ -102,7 +96,6 @@ struct HeaderBar: View {
             .padding(.horizontal, 12)
             .frame(height: 28)
             .background(Capsule().fill(Graphite.hover))
-            .overlay(Capsule().strokeBorder(Graphite.line))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

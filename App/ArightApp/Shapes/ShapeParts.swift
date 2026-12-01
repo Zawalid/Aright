@@ -38,9 +38,8 @@ struct ShapeTray: View {
             }
             Spacer(minLength: 0).layoutPriority(-1)
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .panel()
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
     private func card(_ title: String, _ seats: [CGRect], _ choose: @escaping () -> Void) -> some View {

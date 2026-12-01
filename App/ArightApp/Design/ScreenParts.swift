@@ -11,7 +11,6 @@ struct ScreenStage<Picture: View>: View {
             let width = min(proxy.size.width, proxy.size.height * shape)
             picture()
                 .frame(width: max(width, 1), height: max(width / shape, 1))
-                .shadow(color: Graphite.shadow, radius: 14, y: 8)
                 .frame(width: proxy.size.width, height: proxy.size.height)
         }
     }

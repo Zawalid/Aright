@@ -35,6 +35,5 @@ struct EditorCanvas: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Graphite.rim))
-        .shadow(color: Graphite.shadow, radius: 14, y: 8)
     }
 }

@@ -151,9 +151,8 @@ struct NowTray: View {
                 }
                 Spacer(minLength: 0).layoutPriority(-1)
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .panel()
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }
 

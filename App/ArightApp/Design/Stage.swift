@@ -41,21 +41,23 @@ struct StageFrame<List: View, Head: View, Stage: View, Controls: View, Tray: Vie
     @ViewBuilder let side: () -> Side
 
     var body: some View {
-        HStack(alignment: .top, spacing: Graphite.gutter) {
+        HStack(alignment: .top, spacing: 0) {
             list()
             VStack(spacing: 12) {
                 head().frame(height: 46)
                 stage().frame(maxWidth: .infinity, maxHeight: .infinity)
                 if lower {
                     controls().frame(height: 48)
+                    Rectangle().fill(Graphite.line).frame(height: 1)
                     tray().frame(height: TrayMetrics.height)
                 }
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .padding(.bottom, 12)
             .frame(maxWidth: .infinity)
             side()
         }
-        .padding(.horizontal, Graphite.gutter)
-        .padding(.bottom, Graphite.gutter)
     }
 }
 
@@ -89,13 +91,12 @@ struct ListColumn<Rows: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title.uppercased())
-                .font(.system(size: 11, weight: .bold))
-                .tracking(0.6)
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Graphite.soft)
-                .padding(.horizontal, 18)
-                .padding(.top, 16)
-                .padding(.bottom, 6)
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
+                .padding(.bottom, 8)
                 .accessibilityAddTraits(.isHeader)
             Scrolling {
                 VStack(spacing: 3) { rows() }
@@ -105,7 +106,8 @@ struct ListColumn<Rows: View>: View {
         }
         .frame(width: Graphite.listWidth)
         .frame(maxHeight: .infinity, alignment: .top)
-        .panel()
+        .background(Graphite.sidebar)
+        .overlay(alignment: .trailing) { Rectangle().fill(Graphite.line).frame(width: 1) }
     }
 }
 
@@ -121,7 +123,7 @@ struct ListRow<Lead: View, Tail: View>: View {
     @State private var hovered = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         HStack(spacing: 8) {
             Button(action: choose) {
                 HStack(spacing: 10) {
@@ -192,7 +194,7 @@ struct SideColumn<Content: View>: View {
         }
         .frame(width: Graphite.sideWidth)
         .frame(maxHeight: .infinity, alignment: .top)
-        .panel()
+        .overlay(alignment: .leading) { Rectangle().fill(Graphite.line).frame(width: 1) }
     }
 }
 
@@ -229,9 +231,9 @@ struct IconTile: View {
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: side * 0.46, weight: .medium))
-            .foregroundStyle(Graphite.markText)
+            .foregroundStyle(Graphite.text.opacity(0.78))
             .frame(width: side, height: side)
-            .background(RoundedRectangle(cornerRadius: side * 0.3, style: .continuous).fill(Graphite.markWash))
+            .background(RoundedRectangle(cornerRadius: side * 0.3, style: .continuous).fill(Graphite.chosen))
             .accessibilityHidden(true)
     }
 }
@@ -313,10 +315,10 @@ struct PictureCard<Picture: View>: View {
             VStack(spacing: 6) {
                 picture()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(shape.fill(dashed ? .clear : Graphite.shell))
+                    .background(shape.fill(dashed ? .clear : Graphite.panel))
                     .overlay(
                         shape.strokeBorder(
-                            on ? Graphite.markLine : (hovered ? Graphite.soft : Graphite.rim),
+                            on ? Graphite.text.opacity(0.75) : (hovered ? Graphite.soft : Graphite.line),
                             style: StrokeStyle(lineWidth: on ? 1.5 : 1, dash: dashed ? [5, 4] : [])))
                 Text(title)
                     .font(.system(size: 12, weight: on ? .semibold : .regular))
@@ -357,7 +359,7 @@ struct FlowCard<Lead: View, Content: View>: View {
         }
         .padding(9)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(shape.fill(Graphite.shell))
+        .background(shape.fill(Graphite.panel))
         .overlay(shape.strokeBorder(Graphite.line))
     }
 }
@@ -441,7 +443,7 @@ struct PlaceChoice: View {
                 GeometryReader { proxy in
                     ForEach(Array(boxes.enumerated()), id: \.offset) { _, box in
                         RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(box.1 ? (on ? Graphite.mark : Graphite.rim) : Graphite.chosen)
+                            .fill(box.1 ? (on ? Graphite.text.opacity(0.78) : Graphite.rim) : Graphite.chosen)
                             .frame(width: box.0.width * proxy.size.width, height: box.0.height * proxy.size.height)
                             .offset(x: box.0.minX * proxy.size.width, y: box.0.minY * proxy.size.height)
                     }
@@ -454,8 +456,8 @@ struct PlaceChoice: View {
             }
             .padding(6)
             .frame(maxWidth: .infinity)
-            .background(shape.fill(Graphite.shell))
-            .overlay(shape.strokeBorder(on ? Graphite.markLine : Graphite.line, lineWidth: on ? 1.5 : 1))
+            .background(shape.fill(Graphite.panel))
+            .overlay(shape.strokeBorder(on ? Graphite.text.opacity(0.75) : Graphite.line, lineWidth: on ? 1.5 : 1))
             .contentShape(shape)
         }
         .buttonStyle(.plain)

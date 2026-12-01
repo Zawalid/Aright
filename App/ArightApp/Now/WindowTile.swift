@@ -32,7 +32,7 @@ struct WindowTile: View {
         .overlay(shape.fill(Graphite.desk.opacity(dimmed ? 0.8 : 0)))
         .clipShape(shape)
         .overlay(
-            shape.strokeBorder(border.opacity(dimmed ? 0.35 : 1), lineWidth: selected || lead ? 2 : 1)
+            shape.strokeBorder(border.opacity(dimmed ? 0.35 : 1), lineWidth: selected || lead ? 1.5 : 1)
         )
         .shadow(color: Graphite.shadow, radius: 12, y: 7)
         .contentShape(shape)

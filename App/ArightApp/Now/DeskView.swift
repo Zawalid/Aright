@@ -22,7 +22,7 @@ struct DeskView: View {
 
     private func desk(_ screen: ScreenInfo?, size: CGSize) -> some View {
         let area = DeskScreen.usable(screen, in: size)
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return ZStack(alignment: .topLeading) {
             Wallpaper()
                 .onTapGesture { ui.selected = nil }
@@ -41,7 +41,6 @@ struct DeskView: View {
         .coordinateSpace(name: Self.space)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Graphite.rim))
-        .shadow(color: Graphite.shadow, radius: 14, y: 8)
     }
 
     private var peeked: [DeskGhost] {

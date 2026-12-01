@@ -33,11 +33,9 @@ struct LayoutTray: View {
                     Spacer(minLength: 0).layoutPriority(-1)
                 }
                 .frame(height: TrayMetrics.height - 20)
-                .padding(10)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .panel()
     }
 
     private func card(_ item: OpenItem, at index: Int) -> some View {

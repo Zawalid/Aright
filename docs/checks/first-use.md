@@ -189,3 +189,23 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 - [ ] "Start with this one" for a window count makes the next press with that many windows begin there
 - [ ] A shape kept to one screen is offered there and not on another
 - [ ] A shape's shortcut can be recorded and cleared, and arranges with it
+
+## Layouts page, to check by hand (not verified)
+
+- [ ] A layout's lines can be dragged, a box cut by dragging across it, split or removed; Command-Z takes it back
+- [ ] Clicking a box chooses its app; width and height can be stepped or typed
+- [ ] "Update" takes the boxes and apps of the screen and keeps the items, shortcut and name; Command-Z returns the old boxes
+- [ ] Each box says "Open now" or "Opens when you press Open", truthfully
+- [ ] Duplicate, drag to reorder, "Move up" and "Move down", delete and undo from the sidebar menu
+- [ ] Export one layout and all, and import them back
+- [ ] Typing a name, a web page or a command: digits and Delete stay in the field
+- [ ] "When you press Open" matches what then happens: what opens, moves and hides.
+- [ ] Open a layout with a missing file in it: "Last time" says so on the page.
+- [ ] Click an item card, or its pencil: a command or web page is retyped, anything else is chosen again.
+- [ ] Drag a card to another's place; drag a file, a folder and a browser link onto the row.
+- [ ] Two boxes of one app, each given its own folder: Open puts each window in its own box
+- [ ] The same Open again, with both windows already there, opens nothing new
+- [ ] A web page in a browser box; a file in an editor box asks nothing when picked here
+- [ ] "Opens on": a second screen, and "The screen you are on"
+- [ ] Open a layout, come back to its page, "Undo open": windows return and hidden apps show; opened apps stay open
+- [ ] "New from a shape" in the sidebar and on the empty page; "Save as a shape" lands on the Shapes page

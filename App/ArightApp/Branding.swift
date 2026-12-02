@@ -339,16 +339,66 @@ enum Branding {
             }
         }
 
+        /// What an item is called in a sentence.
+        static func itemName(_ item: OpenItem, appName: (String) -> String) -> String {
+            switch item {
+            case .app(let bundleID): appName(bundleID)
+            case .folder(let path), .file(let path): (path as NSString).lastPathComponent
+            case .web(let address): address.host() ?? address.absoluteString
+            case .command: "the start command"
+            }
+        }
+
+        static let itShows = "What it shows"
+        static func showsNote(_ app: String) -> String {
+            "Give \(app) a folder, file or page to open here. Two boxes of one app can show different things."
+        }
+        static let chooseFolder = "Folder"
+        static let chooseFile = "File"
+        static let pageForBox = "Web page for this box"
+        static func shows(_ name: String) -> String { "Shows \(name)" }
+        static func placeShowing(_ place: String, _ name: String) -> String { "\(place), shows \(name)" }
+        static func shownIn(_ app: String) -> String { "In the box of \(app)" }
+        static func shownInBox(_ item: String, _ app: String) -> String { "\(item) in \(app)" }
+        static let opensOnTitle = "Opens on"
+        static let screenYouAreOn = "The screen you are on"
+        static let currentScreen = "Current screen"
+        static let screenAway = "Not connected. It opens on the screen you are on."
+        static func opensOn(_ screen: String, connected: [String]) -> String {
+            if screen.isEmpty { return "Opens on the screen you are on" }
+            return connected.isEmpty || connected.contains(screen) ? "Opens on \(screen)" : "\(screen) is not connected"
+        }
+
+        static let undoOpen = "Undo open"
+        static let undoOpenNote = "Windows go back and hidden apps return. Nothing is quit."
+        static let newFromShape = "New from a shape"
+        static let readyShapes = "Ready made"
+        static let keepAsShape = "Save as a shape"
+        static let keepAsShapeNote = "The boxes, without the extras"
+
+        static let whenYouPressOpen = "When you press Open"
+        static let forecastOpens = "Opens"
+        static let forecastMoves = "Moves"
+        static let forecastAlso = "Also"
+        static let forecastHides = "Hides"
+        static let forecastWaits = "Skips"
+        static let forecastCannot = "Fails"
+        static let nothingWouldHappen = "Nothing yet. Choose an app for a box, or add something below."
+        static func lastTime(_ problem: String?, placed: Bool) -> String {
+            if let problem { return "Last time: \(problem)" }
+            return placed ? "Last time everything worked." : "Last time no window was placed."
+        }
+
+        static let change = "Change"
+        static let moveLeft = "Move left"
+        static let moveRight = "Move right"
+        static let keepChange = "Save"
+        static func changing(_ kind: String) -> String { "Change \(kind.lowercased())" }
+        static let dropHere = "Drop to add it."
+
         /// What a layout could not do, nil when it did everything.
         static func layoutNote(_ report: LayoutReport, appName: (String) -> String) -> String? {
-            let named = report.missing.map { item in
-                switch item {
-                case .app(let bundleID): appName(bundleID)
-                case .folder(let path), .file(let path): (path as NSString).lastPathComponent
-                case .web(let address): address.host() ?? address.absoluteString
-                case .command: "the start command"
-                }
-            }
+            let named = report.missing.map { itemName($0, appName: appName) }
             var parts: [String] = []
             if !named.isEmpty { parts.append("Not opened: \(named.joined(separator: ", "))") }
             if !report.elsewhere.isEmpty {
@@ -366,10 +416,22 @@ enum Branding {
         }
 
         static let saveScreen = "Save current screen"
+        static let updateFromScreen = "Update from screen"
+        static let updateFromScreenShort = "Update"
+        static let updateHelp = "Take the boxes and apps from your screen as it is now"
+        static let hintLayout = "Click a box to choose its app. Drag across a box to cut it. Drag a line to resize."
+        static let appIsOpen = "Open now"
+        static let appWillOpen = "Opens when you press Open"
+        static let files = "Files"
+        static let exportThisLayout = "Export this layout"
+        static let exportThisLayoutNote = "Commands need allowing again"
+        static let exportAllLayouts = "Export all"
+        static let importLayoutsMenu = "Import layouts"
+        static func copyName(_ name: String) -> String { "\(name) copy" }
         static let saveScreenNote = "From what is open"
         static let yourLayouts = "Your layouts"
         static let appsInLayout = "Apps in this layout"
-        static let whenItOpens = "When it opens"
+        static let options = "Options"
         static let needsYou = "Needs your permission"
         static let opensApp = "Opens with the layout"
         static let opensFolder = "Opens in Finder"
@@ -391,7 +453,7 @@ enum Branding {
         static let layoutsNoScreen = "Open a few windows that do not overlap, then save them here."
         static let openLayout = "Open"
         static let alsoOpens = "Also opens"
-        static let nothingElse = "Only the apps in the picture."
+        static let nothingElse = "Drag a file, folder or link here."
         static let addLabel = "Add"
         static let addApp = "App"
         static let addFolder = "Folder"
@@ -427,10 +489,6 @@ enum Branding {
             if !apps.isEmpty { parts.append("Apps: \(apps.joined(separator: ", "))") }
             if !places.isEmpty { parts.append("Opens: \(places.joined(separator: ", "))") }
             return parts.joined(separator: "\n")
-        }
-
-        static func savedOn(_ screen: String) -> String {
-            "Saved on \(screen). Scaled to fit other screens."
         }
 
         static func leftOut(_ count: Int) -> String {
@@ -608,7 +666,7 @@ enum Branding {
             case .inUse: choiceInUse
             case .next: choiceNext
             case .empty: "Kept empty"
-            case .app(let bundleID, _): appName(bundleID)
+            case .app(let bundleID, _), .opening(let bundleID, _): appName(bundleID)
             case .kind(let kind, _): "Any \(kind.title.lowercased())"
             }
         }
@@ -618,6 +676,7 @@ enum Branding {
             case .next: "Your next most recent"
             case .empty: "Nothing goes here"
             case .app(_, let orNext): orNext ? "Or any window if closed" : "Empty if closed"
+            case .opening(_, let item): shows(itemName(item) { $0 })
             case .kind(_, let orNext): orNext ? "Or any window if none" : "Empty if none"
             }
         }

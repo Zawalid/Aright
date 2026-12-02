@@ -43,11 +43,33 @@ public struct SystemLauncher: Launching {
         }
     }
 
+    public func open(_ item: OpenItem, with app: String) async -> Bool {
+        let found: URL?
+        switch item {
+        case .folder(let path): found = ItemCheck.url(for: path)
+        case .file(let path): found = ItemCheck.runs(whenOpenedBy: app) ? nil : ItemCheck.url(for: path)
+        case .web(let address): found = address
+        case .app, .command: found = nil
+        }
+        guard let found, let place = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else {
+            return false
+        }
+        await unhide([app])
+        return await answered { done in
+            NSWorkspace.shared.open([found], withApplicationAt: place, configuration: Self.quietly()) { _, error in
+                done(error == nil)
+            }
+        }
+    }
+
     public func isRunning(_ app: String) async -> Bool {
         !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty
     }
 
-    public func opener(of item: OpenItem) async -> String? {
+    public func opener(of item: OpenItem) async -> String? { Self.app(showing: item) }
+
+    /// The app that shows the item.
+    public static func app(showing item: OpenItem) -> String? {
         switch item {
         case .app(let app): app
         case .command: Self.terminal

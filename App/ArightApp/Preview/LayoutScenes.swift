@@ -13,6 +13,23 @@ extension PreviewCatalog {
         }
         var editing = samples.screen
         editing.open = samples.shipping.id
+        editing.editor = LayoutSamples.editor(samples.shipping)
+        editing.present = ["com.anthropic.claudefordesktop", "com.google.Chrome"]
+        editing.forecast = samples.forecast(open: ["com.anthropic.claudefordesktop", "com.google.Chrome", "a.mail"])
+        var opened = editing
+        opened.opened[samples.shipping.id] = LayoutReport(
+            map: nil, missing: [.app("com.apple.Terminal")], tooLarge: ["com.google.Chrome"])
+        opened.undoable = samples.shipping.id
+        var shown = editing
+        shown.layouts[0].shows = [0: .folder("~/Projects/site"), 2: .folder("~/Projects/api")]
+        shown.editor = LayoutSamples.editor(shown.layouts[0])
+        shown.screens = [samples.shipping.screenName, "Studio Display"]
+        var boxChosen = LayoutsUI()
+        boxChosen.seat = 0
+        var retyping = LayoutsUI()
+        retyping.typing = .command
+        retyping.changing = 2
+        retyping.text = "cd ~/Projects/site && npm run dev"
         var choosing = LayoutsUI()
         choosing.seat = 1
         var typing = LayoutsUI()
@@ -62,6 +79,10 @@ extension PreviewCatalog {
             page("layouts-empty-no-windows", LayoutsScreen(), LayoutsUI()),
             page("layouts", samples.screen, LayoutsUI()),
             page("layouts-editing", editing, LayoutsUI()),
+            page("layouts-opened", opened, LayoutsUI()),
+            page("layouts-retyping", editing, retyping),
+            page("layouts-box", shown, boxChosen),
+            page("layouts-boxes", shown, LayoutsUI()),
             page("layouts-seat", editing, choosing),
             page("layouts-command", waiting, typing),
             page("layouts-import", importing, LayoutsUI()),
@@ -88,6 +109,25 @@ private struct LayoutSamples {
     let writing: Layout
     let screen: LayoutsScreen
     let menu: [MenuLayout]
+
+    /// What opening the first sample would do. Its folder is one every Mac has, so that it is not called missing.
+    func forecast(open: [String]) -> LayoutForecast {
+        var layout = shipping
+        layout.items = [.folder("~")] + shipping.items.dropFirst()
+        return LayoutForecast(layout, open: open) { _ in nil }
+    }
+
+    /// The boxes of a layout as the model keeps them.
+    static func editor(_ layout: Layout) -> ShapeEditor {
+        ShapeEditor(
+            shape: UserShape(
+                id: layout.id, name: layout.name, partition: layout.partition,
+                rules: layout.seats.enumerated().map { box, app in
+                    guard let app else { return .empty }
+                    return layout.shows[box].map { .opening(app, $0) } ?? .app(app, orNext: false)
+                }, inCycle: false,
+                orientation: .landscape))
+    }
 
     init() {
         let rect = { (x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat) in CGRect(x: x, y: y, width: w, height: h) }
@@ -122,6 +162,8 @@ private struct LayoutSamples {
             (Self.claude, "Claude"), (Self.chrome, "Chrome"), (Self.finder, "Finder"), (Self.terminal, "Terminal"),
             (Self.notes, "Notes"), (Self.chat, "WhatsApp"),
         ].map { SeatApp(bundleID: $0.0, name: $0.1) }
+        screen.editor = Self.editor(shipping)
+        screen.present = [Self.claude, Self.chrome]
         self.screen = screen
         menu = [shipping, writing, calls].map {
             MenuLayout(id: $0.id, name: $0.name, seats: $0.partition.seats, keys: keys[$0.id]?.display ?? [])

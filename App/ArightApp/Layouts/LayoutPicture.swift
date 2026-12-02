@@ -8,14 +8,12 @@ struct LayoutPicture: View {
     let appName: (String) -> String
     /// Names under the icons, for the large picture.
     var named = false
-    var chosen: Int?
-    var choose: ((Int) -> Void)?
 
     var body: some View {
         let frame = RoundedRectangle(cornerRadius: 10, style: .continuous)
         GeometryReader { proxy in
             ForEach(Array(layout.partition.seats.enumerated()), id: \.offset) { index, seat in
-                box(index)
+                face(index)
                     .padding(named ? 4 : 3)
                     .frame(width: seat.width * proxy.size.width, height: seat.height * proxy.size.height)
                     .offset(x: seat.minX * proxy.size.width, y: seat.minY * proxy.size.height)
@@ -32,26 +30,9 @@ struct LayoutPicture: View {
         layout.seats.indices.contains(index) ? layout.seats[index] : nil
     }
 
-    @ViewBuilder
-    private func box(_ index: Int) -> some View {
-        let face = face(index)
-        if let choose {
-            Button {
-                choose(index)
-            } label: {
-                face
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Branding.Copy.box(index + 1, app(index).map(appName) ?? Branding.Copy.emptySeat))
-        } else {
-            face
-        }
-    }
-
     private func face(_ index: Int) -> some View {
         let bundleID = app(index)
         let shape = RoundedRectangle(cornerRadius: named ? WindowTile.radius : 5, style: .continuous)
-        let on = chosen == index
         return GeometryReader { proxy in
             let size = proxy.size
             let side =
@@ -81,11 +62,8 @@ struct LayoutPicture: View {
         .background(shape.fill(bundleID.flatMap(icons.tint)?.opacity(Graphite.wash) ?? .clear))
         .background(shape.fill(bundleID == nil ? Graphite.panel.opacity(0.7) : Graphite.window))
         .overlay(
-            shape.strokeBorder(
-                on ? Graphite.markLine : Graphite.rim,
-                style: StrokeStyle(lineWidth: on ? 2 : 1.5, dash: bundleID == nil && !on ? [5, 4] : []))
+            shape.strokeBorder(Graphite.rim, style: StrokeStyle(lineWidth: 1.5, dash: bundleID == nil ? [5, 4] : []))
         )
-        .contentShape(shape)
     }
 }
 

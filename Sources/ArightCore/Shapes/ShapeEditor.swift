@@ -136,6 +136,13 @@ public struct ShapeEditor: Equatable, Sendable {
         selected = chosen.flatMap { order.firstIndex(of: $0) }
     }
 
+    /// Takes other boxes altogether, as one step that can be taken back.
+    public mutating func replace(_ partition: Partition, rules: [SeatRule]) -> EditRefusal? {
+        guard rules.count == partition.seats.count else { return nil }
+        selected = nil
+        return commit(partition.seats, rules)
+    }
+
     public func canSplit(_ seat: Int, sideBySide: Bool) -> Bool {
         let seats = shape.partition.seats
         guard seats.indices.contains(seat), seats.count < Partition.maximumSeats else { return false }

@@ -17,6 +17,8 @@ final class MainWindow: NSObject, NSWindowDelegate {
     private let layouts: LayoutsModel
     /// Applies a saved layout.
     private let apply: (UUID) async -> Outcome
+    /// Takes the last opening of a layout back.
+    private let undo: () async -> Outcome?
     private let automations: AutomationsModel
     /// Tries an automation and says what came of it.
     private let trying: (UUID) async -> Void
@@ -31,13 +33,14 @@ final class MainWindow: NSObject, NSWindowDelegate {
         model: CanvasModel, shapes: ShapesModel, drawOnScreen: @escaping () -> Void,
         openPermission: @escaping () -> Void, arranged: @escaping (Outcome) -> Void, apps: AppsModel,
         settings: SettingsModel, system: SystemPages, layouts: LayoutsModel,
-        apply: @escaping (UUID) async -> Outcome, automations: AutomationsModel,
+        apply: @escaping (UUID) async -> Outcome, undo: @escaping () async -> Outcome?, automations: AutomationsModel,
         trying: @escaping (UUID) async -> Void, staysInDock: @escaping () -> Bool
     ) {
         self.automations = automations
         self.trying = trying
         self.layouts = layouts
         self.apply = apply
+        self.undo = undo
         self.apps = apps
         self.settings = settings
         self.system = system
@@ -145,6 +148,12 @@ final class MainWindow: NSObject, NSWindowDelegate {
                 openLayout: { [weak self] id in
                     guard let apply = self?.apply else { return }
                     self?.stepAsideAndRun { await apply(id) }
+                },
+                undoOpen: { [weak self] in
+                    guard let undo = self?.undo else { return }
+                    Task { [weak self] in
+                        if let outcome = await undo() { self?.arranged(outcome) }
+                    }
                 }, automations: automations,
                 tryAutomation: { [weak self] id in
                     guard let trying = self?.trying else { return }

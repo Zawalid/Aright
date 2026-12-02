@@ -43,6 +43,7 @@ final class AppController {
         library: layoutLibrary, system: system,
         preference: { [store] in store.preference(for: $0) },
         name: { AppController.appName($0) },
+        opener: { SystemLauncher.app(showing: $0) },
         changed: { [weak self] in self?.settings.refresh() })
     private let automationLibrary: AutomationLibrary
     private let launcher: SystemLauncher
@@ -74,7 +75,8 @@ final class AppController {
         model: model, shapes: shapes, drawOnScreen: { [weak self] in self?.draw() },
         openPermission: { [weak self] in self?.permission.show() }, arranged: { [weak self] in self?.report($0) },
         apps: appsModel, settings: settings, system: systemPages(), layouts: layouts,
-        apply: { [weak self] id in await self?.apply(id) ?? .superseded }, automations: automations,
+        apply: { [weak self] id in await self?.apply(id) ?? .superseded },
+        undo: { [weak self] in await self?.undoOpen() }, automations: automations,
         trying: { [weak self] id in await self?.tryAutomation(id) },
         staysInDock: { [store] in store.showsDockIcon })
     private var started = false
@@ -165,6 +167,8 @@ final class AppController {
         aim.interrupt()
         Task {
             let outcome = route == .arrange ? await engine.arrange() : await engine.putBack()
+            // Everything put back takes the last opening with it.
+            if route != .arrange { await layouts.noteUndone() }
             report(outcome)
         }
     }
@@ -182,11 +186,20 @@ final class AppController {
         }
     }
 
+    private func undoOpen() async -> Outcome {
+        aim.interrupt()
+        let outcome = await engine.undoOpen()
+        await layouts.noteUndone()
+        return outcome
+    }
+
     private func apply(_ id: UUID) async -> Outcome {
         // Gone since it was offered: nothing happens.
         guard let layout = layoutLibrary.layouts.first(where: { $0.id == id }) else { return .superseded }
         aim.interrupt()
-        return await engine.apply(layout)
+        let outcome = await engine.apply(layout)
+        if case .laidOut(let done) = outcome { await layouts.noteOpened(id, done) }
+        return outcome
     }
 
     /// Something happened that automations may be waiting for.

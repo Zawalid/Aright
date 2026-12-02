@@ -13,6 +13,11 @@ private let start = CGRect(x: 10, y: 10, width: 400, height: 300)
 private let left = CGRect(x: 4, y: 4, width: 494, height: 992)
 private let right = CGRect(x: 502, y: 4, width: 494, height: 992)
 
+struct Shown: Equatable {
+    let app: String
+    let item: OpenItem
+}
+
 /// Opens nothing, but remembers what it was asked and hides windows of the desktop in memory.
 final class FakeLauncher: Launching, @unchecked Sendable {
     private let lock = NSLock()
@@ -32,6 +37,16 @@ final class FakeLauncher: Launching, @unchecked Sendable {
         case .command: "com.apple.Terminal"
         case .web: "browser"
         case .folder, .file: "com.apple.finder"
+        }
+    }
+
+    private var inApps: [Shown] = []
+    var shown: [Shown] { lock.withLock { inApps } }
+
+    func open(_ item: OpenItem, with app: String) async -> Bool {
+        lock.withLock {
+            inApps.append(Shown(app: app, item: item))
+            return !refused.contains(item)
         }
     }
 

@@ -19,7 +19,7 @@ public struct ImportPlan: Equatable, Sendable {
     }
 
     /// Everything in them that needs the person's agreement.
-    public var asking: [OpenItem] { layouts.flatMap { $0.items.filter(Layout.needsApproval) } }
+    public var asking: [OpenItem] { layouts.flatMap(\.asking) }
 }
 
 /// The saved layouts, for those that only look.
@@ -89,6 +89,12 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
         }
     }
 
+    /// Moves a layout to a place in the list.
+    public func move(_ id: UUID, to index: Int) -> Bool {
+        guard let layout = layouts.first(where: { $0.id == id }) else { return false }
+        return insert(layout, at: index)
+    }
+
     public func delete(_ id: UUID) -> Bool {
         guard change({ layouts in layouts.removeAll { $0.id == id } }) else { return false }
         lock.withLock { _ = deleted.insert(id) }
@@ -99,7 +105,7 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
     public func approve(_ item: OpenItem, in id: UUID) -> Bool {
         var found = false
         let saved = change { layouts in
-            guard let index = layouts.firstIndex(where: { $0.id == id }), layouts[index].items.contains(item)
+            guard let index = layouts.firstIndex(where: { $0.id == id }), layouts[index].everything.contains(item)
             else { return }
             layouts[index].approved.insert(item)
             found = true
@@ -107,9 +113,9 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
         return saved && found
     }
 
-    /// Writes every layout to a file to be shared. Agreements to commands stay here.
-    public func export(to place: URL) -> Bool {
-        let shared = layouts.map { layout in
+    /// Writes these layouts, or all of them, to a file to be shared. Agreements to commands stay here.
+    public func export(_ ids: [UUID]? = nil, to place: URL) -> Bool {
+        let shared = layouts.filter { ids?.contains($0.id) ?? true }.map { layout in
             var copy = layout
             copy.approved = []
             return copy
@@ -139,7 +145,9 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
         case .unreadable: return .failure(.unreadable)
         case .items(let layouts, dropped: let leftOut):
             guard !layouts.isEmpty else { return .failure(.empty) }
-            guard layouts.allSatisfy({ $0.items.allSatisfy(ItemCheck.showsAsItIs) }) else { return .failure(.hidden) }
+            guard layouts.allSatisfy({ $0.everything.allSatisfy(ItemCheck.showsAsItIs) }) else {
+                return .failure(.hidden)
+            }
             return .success(
                 ImportPlan(
                     layouts: layouts.map { layout in
@@ -161,7 +169,7 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
                     while used.contains("\(layout.name) \(number)") { number += 1 }
                     layout.name = "\(layout.name) \(number)"
                 }
-                layout.approved = allowing ? Set(layout.items.filter(Layout.needsApproval)) : []
+                layout.approved = allowing ? Set(layout.asking) : []
                 layouts.append(layout)
             }
         }

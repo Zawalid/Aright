@@ -55,7 +55,7 @@ private struct ShapeRow: View {
 }
 
 /// Dragging a row and dropping another on it. Left out of pictures, which cannot draw it.
-private struct Reorder: ViewModifier {
+struct Reorder: ViewModifier {
     let id: UUID
     let drop: (UUID, UUID) -> Void
 

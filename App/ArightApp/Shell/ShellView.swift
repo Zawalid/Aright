@@ -30,6 +30,7 @@ struct ShellView: View {
     let system: SystemPages
     let layouts: LayoutsModel
     let openLayout: (UUID) -> Void
+    let undoOpen: () -> Void
     let automations: AutomationsModel
     let tryAutomation: (UUID) -> Void
 
@@ -43,7 +44,9 @@ struct ShellView: View {
                     case .shapes:
                         ShapesSidebar(state: ShapesScreen(model: shapes), actions: shapesActions)
                     case .layouts:
-                        LayoutsSidebar(state: layoutsScreen, edit: layouts.edit, save: saveLayout)
+                        LayoutsSidebar(
+                            state: layoutsScreen, edit: layouts.edit, save: saveLayout,
+                            actions: layoutList, shapes: shapes.shapes)
                     case .automations:
                         AutomationsSidebar(
                             state: automations.screen, icons: icons, select: automations.select,
@@ -76,7 +79,8 @@ struct ShellView: View {
             case .layouts:
                 LayoutsHost(
                     model: layouts, settings: settings, icons: icons, open: openLayout,
-                    openPermission: system.openPermission, allowed: system.allowed)
+                    openPermission: system.openPermission, allowed: system.allowed, undoOpen: undoOpen,
+                    keepAsShape: keepAsShape, shapes: shapes.shapes)
             case .automations:
                 AutomationsHost(model: automations, icons: icons, tryIt: tryAutomation)
             case .apps:
@@ -99,6 +103,19 @@ struct ShellView: View {
     }
 
     private var layoutsScreen: LayoutsScreen { layouts.screen }
+
+    private var layoutList: LayoutsActions {
+        var actions = LayoutsActions.listing(layouts)
+        actions.keepAsShape = keepAsShape
+        return actions
+    }
+
+    /// Keeps a layout's boxes as a shape and shows it.
+    private func keepAsShape(_ id: UUID) {
+        guard let layout = layouts.screen.layouts.first(where: { $0.id == id }) else { return }
+        shell.page = .shapes
+        Task { await shapes.create(from: layout) }
+    }
 
     private func saveLayout() {
         guard system.allowed() else { return system.openPermission() }

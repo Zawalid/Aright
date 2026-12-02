@@ -386,3 +386,25 @@ struct PlaceChoice: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
+
+/// A quiet button face for a page's head: the name and a symbol, or the symbol alone when there is little room.
+struct HeadLabel: View {
+    let title: String
+    let symbol: String
+    let compact: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).font(.system(size: 12, weight: .medium))
+            if !compact { Text(title) }
+        }
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(Graphite.text)
+        .padding(.horizontal, compact ? 9 : 12)
+        .frame(height: 30)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Graphite.chosen))
+        .contentShape(Rectangle())
+        .help(title)
+        .accessibilityLabel(title)
+    }
+}

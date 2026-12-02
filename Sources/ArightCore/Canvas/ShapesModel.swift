@@ -135,6 +135,12 @@ public final class ShapesModel {
         add(recipe.shape(name: unused(name), orientation: orientation))
     }
 
+    /// Keeps the boxes of a layout as a shape, and opens it.
+    public func create(from layout: Layout) async {
+        await look(screen: nil)
+        add(layout.keptShape(name: unused(layout.name), orientation: orientation))
+    }
+
     /// Copies a shape turned on its side, for the other kind of screen, and opens the copy.
     public func turnedCopy(of id: UUID, name: String) async {
         guard let shape = library.shapes.first(where: { $0.id == id }) else { return }

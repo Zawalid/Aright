@@ -11,12 +11,14 @@ public enum SeatRule: Equatable, Sendable, Codable {
     /// That app's most recent window. `orNext` says whether another window may take the seat when there is none.
     case app(String, orNext: Bool)
     case kind(AppKind, orNext: Bool)
+    /// That app, showing this folder, file or page. Only a layout's boxes ask for it.
+    case opening(String, OpenItem)
 
     /// Whether a window must be there for the seat to be filled at all.
     var needsAWindow: Bool {
         switch self {
         case .inUse, .next: true
-        case .empty: false
+        case .empty, .opening: false
         case .app(_, let orNext), .kind(_, let orNext): orNext
         }
     }

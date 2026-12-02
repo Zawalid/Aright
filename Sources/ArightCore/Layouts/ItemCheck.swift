@@ -15,6 +15,15 @@ public enum ItemCheck {
     /// Whether giving a file to this app would do more than show it.
     public static func runs(whenOpenedBy app: String) -> Bool { runners.contains(app) }
 
+    /// Whether an app may be asked to show this in its box. Only things to look at go in a box.
+    public static func mayShow(_ item: OpenItem, in app: String) -> Bool {
+        switch item {
+        case .folder, .web: mayOpen(item)
+        case .file: mayOpen(item) && !runs(whenOpenedBy: app)
+        case .app, .command: false
+        }
+    }
+
     /// Whether a person reading the item sees all of it, in the order it will be used. A command must also be one short
     /// line with ordinary spaces; a path may have the unusual spaces macOS puts in file names.
     public static func showsAsItIs(_ item: OpenItem) -> Bool {
@@ -65,6 +74,9 @@ public enum ItemCheck {
             return found.isDirectory || !FileManager.default.isExecutableFile(atPath: found.url.path)
         }
     }
+
+    /// A path with "~" for the home folder, so that a shared file does not name the person.
+    public static func short(_ url: URL) -> String { (url.path as NSString).abbreviatingWithTildeInPath }
 
     /// The file a path leads to, with "~" and links followed. Nil when it is not there.
     public static func url(for path: String) -> URL? { place(path)?.url }

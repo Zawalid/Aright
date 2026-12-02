@@ -12,6 +12,8 @@ struct SeatPicture: View {
     var previewing = false
     var filled: ManagedWindow?
     var warns = false
+    /// Said under the name in place of what the rule says.
+    var note: String?
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: WindowTile.radius, style: .continuous)
@@ -68,7 +70,7 @@ struct SeatPicture: View {
     }
 
     private var detail: String {
-        guard previewing else { return Branding.Copy.detail(rule) }
+        guard previewing else { return note ?? Branding.Copy.detail(rule) }
         return filled?.title ?? ""
     }
 
@@ -94,7 +96,7 @@ struct SeatPicture: View {
     @ViewBuilder
     private var ruleMark: some View {
         switch rule {
-        case .app(let bundleID, _):
+        case .app(let bundleID, _), .opening(let bundleID, _):
             if let icon = icons.icon(for: bundleID) {
                 icon.resizable().interpolation(.high)
             } else {

@@ -241,3 +241,185 @@ private struct Page {
     page.model.delete()
     #expect(page.open == nil && page.model.screen.open == nil)
 }
+
+@MainActor @Test func aLayoutsBoxesCanBeCutAndTakenBack() async {
+    let page = Page([layout(seats: [claudeApp, chrome])])
+    await page.model.appear()
+    page.model.reshape { $0.split(1, sideBySide: false) }
+    #expect(page.library.layouts.first?.seats == [claudeApp, chrome, nil])
+    #expect(page.library.layouts.first?.partition.seats.count == 3)
+    page.model.reshape { editor in
+        editor.undo()
+        return nil
+    }
+    #expect(page.library.layouts.first?.seats == [claudeApp, chrome])
+    #expect(page.model.screen.editor?.canRedo == true)
+}
+
+@MainActor @Test func anEditThatCannotBeMadeSaysWhy() async {
+    let page = Page([layout(seats: [claudeApp], rects: [unit(0, 0, 1, 1)])])
+    await page.model.appear()
+    page.model.reshape { $0.remove(0) }
+    #expect(page.model.screen.refusal == .lastSeat)
+    #expect(page.changes.value == 0)
+}
+
+@MainActor @Test func choosingAnAppForABoxCanBeUndone() async {
+    let page = Page([layout(seats: [claudeApp, chrome])])
+    await page.model.appear()
+    page.model.setApp("notes", seat: 1)
+    page.model.setApp(nil, seat: 0)
+    #expect(page.library.layouts.first?.seats == [nil, "notes"])
+    page.model.reshape { editor in
+        editor.undo()
+        return nil
+    }
+    #expect(page.library.layouts.first?.seats == [claudeApp, "notes"])
+}
+
+@MainActor @Test func openingAnotherLayoutStartsAFreshHistory() async {
+    let first = layout("a", seats: [claudeApp, chrome])
+    let second = layout("b", seats: [claudeApp, chrome])
+    let page = Page([first, second])
+    await page.model.appear()
+    page.model.setApp("notes", seat: 1)
+    page.model.edit(second.id)
+    #expect(page.model.screen.editor?.canUndo == false)
+}
+
+@MainActor @Test func updatingFromTheScreenReplacesTheBoxesAndKeepsTheRest() async {
+    let saved = layout(
+        seats: ["old"], items: [.folder("~/site")], hidesOthers: true, screen: "Elsewhere", rects: [unit(0, 0, 1, 1)])
+    let page = Page([saved])
+    await page.model.appear()
+    await page.model.updateFromScreen()
+    let kept = page.library.layouts.first
+    #expect(kept?.seats == [claudeApp, chrome] && kept?.screenName == mainScreen.name)
+    #expect(kept?.items == [.folder("~/site")] && kept?.hidesOthers == true && kept?.name == saved.name)
+    page.model.reshape { editor in
+        editor.undo()
+        return nil
+    }
+    #expect(page.library.layouts.first?.seats == ["old"])
+}
+
+@MainActor @Test func updatingFromAnEmptyScreenChangesNothing() async {
+    let page = Page([layout(seats: [claudeApp, chrome])], windows: [], focused: nil)
+    await page.model.appear()
+    await page.model.updateFromScreen()
+    #expect(page.model.screen.message == .noWindows)
+    #expect(page.library.layouts.first?.seats == [claudeApp, chrome])
+}
+
+@MainActor @Test func aLayoutCanBeCopiedAndOpened() async {
+    let saved = layout("Shipping", seats: [claudeApp, chrome], items: [.command("ls")], approved: ["ls"])
+    let page = Page([saved])
+    await page.model.appear()
+    page.model.duplicate(saved.id, name: "Shipping copy")
+    #expect(page.library.layouts.map(\.name) == ["Shipping", "Shipping copy"])
+    #expect(page.open?.name == "Shipping copy" && page.open?.id != saved.id)
+    // The person's own copy of what they had already allowed.
+    #expect(page.open?.waiting.isEmpty == true)
+}
+
+@MainActor @Test func layoutsCanBeReordered() async {
+    let all = ["a", "b", "c"].map { layout($0, seats: [claudeApp, chrome]) }
+    let page = Page(all)
+    await page.model.appear()
+    page.model.move(all[0].id, onto: all[2].id)
+    #expect(page.model.screen.layouts.map(\.name) == ["b", "c", "a"])
+    page.model.move(all[0].id, by: -1)
+    #expect(page.model.screen.layouts.map(\.name) == ["b", "a", "c"])
+    #expect(page.changes.value == 2)
+}
+
+@MainActor @Test func aLayoutOfTheListCanBeDeletedWithoutOpeningItFirst() async {
+    let all = ["a", "b"].map { layout($0, seats: [claudeApp, chrome]) }
+    let page = Page(all)
+    await page.model.appear()
+    page.model.delete(all[1].id)
+    #expect(page.library.layouts.map(\.name) == ["a"])
+    #expect(page.model.screen.deleted?.name == "b")
+}
+
+@MainActor @Test func thePageKnowsWhichAppsAreOpen() async {
+    let page = Page([layout(seats: [claudeApp, "closed.app"])])
+    await page.model.appear()
+    #expect(page.model.screen.present == [claudeApp, chrome])
+}
+
+@MainActor @Test func oneLayoutCanBeWrittenOutAlone() async {
+    let all = ["a", "b"].map { layout($0, seats: [claudeApp, chrome]) }
+    let page = Page(all)
+    await page.model.appear()
+    let place = FileManager.default.temporaryDirectory.appendingPathComponent("aright-one-\(UUID().uuidString).json")
+    page.model.export([all[1].id], to: place)
+    guard case .success(let plan) = page.library.reading(place) else {
+        Issue.record("Nothing was written")
+        return
+    }
+    #expect(plan.layouts.map(\.name) == ["b"])
+}
+
+@MainActor @Test func anItemCanBeChangedWhereItIs() async {
+    let page = Page([layout(seats: [claudeApp, chrome], items: [.command("a"), .folder("~")], approved: ["a"])])
+    await page.model.appear()
+    page.model.replaceItem(at: 0, with: .command("b"))
+    #expect(page.open?.items == [.command("b"), .folder("~")])
+    #expect(page.open?.waiting.isEmpty == true)
+}
+
+@MainActor @Test func keepingAnImportedCommandAsItWasAllowsNothing() async {
+    let page = Page([layout(seats: [claudeApp, chrome], items: [.command("from a file")])])
+    await page.model.appear()
+    page.model.replaceItem(at: 0, with: .command("from a file"))
+    #expect(page.open?.waiting == [.command("from a file")])
+    #expect(page.changes.value == 0)
+}
+
+@MainActor @Test func changingAnItemIntoOneAlreadyThereLeavesOne() async {
+    let page = Page([layout(seats: [claudeApp, chrome], items: [.app("a"), .app("b")])])
+    await page.model.appear()
+    page.model.replaceItem(at: 1, with: .app("a"))
+    #expect(page.open?.items == [.app("a")])
+}
+
+@MainActor @Test func itemsCanBePutInAnotherOrder() async {
+    let page = Page([layout(seats: [claudeApp, chrome], items: [.app("a"), .app("b"), .app("c")])])
+    await page.model.appear()
+    page.model.moveItem(from: 0, to: 2)
+    #expect(page.open?.items == [.app("b"), .app("c"), .app("a")])
+    page.model.moveItem(from: 2, to: 0)
+    #expect(page.open?.items == [.app("a"), .app("b"), .app("c")])
+}
+
+@MainActor @Test func droppingThingsOnALayoutAddsThem() async throws {
+    let page = Page([layout(seats: [claudeApp, chrome])])
+    await page.model.appear()
+    let address = try #require(URL(string: "https://example.com"))
+    page.model.drop([address, FileManager.default.homeDirectoryForCurrentUser])
+    #expect(page.open?.items == [.web(address), .folder("~")])
+    page.model.drop([try #require(URL(string: "ftp://example.com"))])
+    #expect(page.model.screen.message == .refusedItem)
+}
+
+@MainActor @Test func thePageForeseesWhatOpeningWouldDo() async {
+    let page = Page([layout(seats: [claudeApp, "closed.app"], hidesOthers: true)])
+    await page.model.appear()
+    #expect(page.model.screen.forecast?.launches == ["closed.app"])
+    #expect(page.model.screen.forecast?.places == [claudeApp])
+    #expect(page.model.screen.forecast?.hides == [chrome])
+    page.model.setHidesOthers(false)
+    #expect(page.model.screen.forecast?.hides == [])
+}
+
+@MainActor @Test func whatHappenedAtTheLastOpeningIsKeptUntilTheLayoutChanges() async {
+    let saved = layout(seats: [claudeApp, chrome])
+    let page = Page([saved])
+    await page.model.appear()
+    let report = LayoutReport(map: nil, missing: [.app("closed.app")], tooLarge: [])
+    await page.model.noteOpened(saved.id, report)
+    #expect(page.model.screen.opened[saved.id] == report)
+    page.model.setApp("notes", seat: 1)
+    #expect(page.model.screen.opened[saved.id] == nil)
+}

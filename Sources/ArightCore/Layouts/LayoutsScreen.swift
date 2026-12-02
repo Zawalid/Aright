@@ -15,6 +15,20 @@ public struct LayoutsScreen: Equatable, Sendable {
     public var message: LayoutsMessage?
     /// The layout just deleted, which can be brought back.
     public var deleted: Layout?
+    /// The open layout's boxes, with what was done to them since it was opened.
+    public var editor: ShapeEditor?
+    /// Why the last change to the boxes did nothing.
+    public var refusal: EditRefusal?
+    /// The apps with a window open now.
+    public var present: Set<String> = []
+    /// The screens connected now, by name.
+    public var screens: [String] = []
+    /// What opening the open layout would do now. Nil while the screen cannot be read.
+    public var forecast: LayoutForecast?
+    /// What came of each layout the last time it was opened. Kept only while Aright runs.
+    public var opened: [UUID: LayoutReport] = [:]
+    /// The layout whose opening can still be undone.
+    public var undoable: UUID?
 
     public init(
         layouts: [Layout] = [], open: UUID? = nil, current: Layout? = nil, importing: ImportPlan? = nil,

@@ -238,7 +238,7 @@ struct ShapeSide: View {
     @ViewBuilder
     private func lead(_ rule: SeatRule) -> some View {
         switch rule {
-        case .app(let bundleID, _): AppIcon(bundleID: bundleID, icons: icons)
+        case .app(let bundleID, _), .opening(let bundleID, _): AppIcon(bundleID: bundleID, icons: icons)
         case .inUse: IconTile(symbol: "star")
         case .next: IconTile(symbol: "macwindow")
         case .kind: IconTile(symbol: "square.grid.2x2")
@@ -394,7 +394,7 @@ extension ShapeSide {
 }
 
 /// One of a box's sizes as a share of the screen: typed, or stepped a percent at a time.
-private struct ShareRow: View {
+struct ShareRow: View {
     let title: String
     let share: CGFloat
     /// False for a box that spans the whole screen that way.

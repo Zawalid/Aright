@@ -19,10 +19,12 @@ public actor Engine {
     private var history = History()
     /// What each running automation moved and hid, kept apart so that its ending undoes only that.
     private var records: [UUID: History] = [:]
+    /// The record of what the person's last opening of a layout moved and hid, so that it alone can be undone.
+    private static let ownOpening = UUID()
     /// The record the move in progress belongs to.
     private var recording: UUID?
     /// What each layout still being opened has opened, and the request that is opening it.
-    private var opening: [UUID: (ticket: Int, done: [OpenItem])] = [:]
+    private var opening: [UUID: (ticket: Int, done: [OpeningStep])] = [:]
     /// Records whose automation is to move nothing more.
     private var stopped: Set<UUID> = []
     /// The person's requests still being carried out, and the automations waiting for them.
@@ -161,6 +163,14 @@ public actor Engine {
         wake()
     }
 
+    /// Undoes what the person's last opening of a layout moved and hid. What was moved by hand since stays, and apps
+    /// it started stay open.
+    public func undoOpen() async -> Outcome {
+        begin()
+        defer { finish() }
+        return await inTurn { await self.performUndoOpen() }
+    }
+
     public func putBack() async -> Outcome {
         begin()
         defer { finish() }
@@ -175,7 +185,8 @@ public actor Engine {
         defer { if record == nil { finish() } }
         let ticket = request
         guard system.isTrusted else { return .needsPermission }
-        var present = Set(LayoutRunner.usable(await system.snapshot()).map(\.window.bundleID))
+        var windows = LayoutRunner.usable(await system.snapshot()).map(\.window)
+        var present = Set(windows.map(\.bundleID))
         var missing: [OpenItem] = []
         // The apps waited for, each with how long.
         var awaited: [String: Duration] = [:]
@@ -186,9 +197,36 @@ public actor Engine {
         let mine = (opening[layout.id]?.ticket ?? 0) &+ 1
         opening[layout.id] = (mine, done)
         defer { if opening[layout.id]?.ticket == mine { opening[layout.id] = nil } }
+        // How many windows are waited for, of an app asked for more than whatever it shows.
+        var wanted: [String: Int] = [:]
+        // Apps that start because a box asks them for something.
+        var started: Set<String> = []
+        for box in LayoutRunner.boxesToOpen(layout, windows: windows) where !layout.waiting.contains(box.item) {
+            guard !isOver(ticket, record) else { return .superseded }
+            let step = OpeningStep(item: box.item, app: box.app)
+            if done.contains(step) {
+                openedThings = true
+                started.insert(box.app)
+                continue
+            }
+            let wasRunning = await launcher.isRunning(box.app)
+            guard LayoutRunner.mayRun(box, in: layout), await launcher.open(box.item, with: box.app) else {
+                missing.append(box.item)
+                continue
+            }
+            openedThings = true
+            started.insert(box.app)
+            done.append(step)
+            opening[layout.id]?.done = done
+            wanted[box.app] = layout.seats.filter { $0 == box.app }.count
+            awaited[box.app] = wasRunning ? Self.shortPatience : Self.patience
+            if wasRunning { running.append(box.app) }
+        }
         for item in LayoutRunner.toOpen(layout, present: present) {
             guard !isOver(ticket, record) else { return .superseded }
-            if done.contains(item) {
+            if case .app(let app) = item, started.contains(app) { continue }
+            let step = OpeningStep(item: item, app: nil)
+            if done.contains(step) {
                 openedThings = true
                 continue
             }
@@ -206,19 +244,23 @@ public actor Engine {
                 if wasRunning { running.append(app) }
             } else {
                 openedThings = true
-                done.append(item)
+                done.append(step)
                 opening[layout.id]?.done = done
             }
         }
 
         var waited = Duration.zero
         while !isOver(ticket, record),
-            awaited.contains(where: { !present.contains($0.key) && waited < $0.value })
-                || (openedThings && waited < Self.moment)
+            awaited.contains(where: { app, patience in
+                let count = windows.filter { $0.bundleID == app }.count
+                // Another window of an app that has one may never come, as when a page opens in a tab.
+                return count < wanted[app, default: 1] && waited < (count == 0 ? patience : Self.shortPatience)
+            }) || (openedThings && waited < Self.moment)
         {
             await pause(Self.look)
             waited += Self.look
-            present = Set(LayoutRunner.usable(await system.snapshot()).map(\.window.bundleID))
+            windows = LayoutRunner.usable(await system.snapshot()).map(\.window)
+            present = Set(windows.map(\.bundleID))
         }
         let absent = LayoutRunner.seatApps(layout).filter { awaited[$0] != nil && !present.contains($0) }
         let elsewhere = absent.filter { running.contains($0) }
@@ -577,7 +619,8 @@ public actor Engine {
         _ layout: Layout, ticket: Int, missing: [OpenItem], elsewhere: [String], on wanted: ScreenID?, record: UUID?
     ) async -> Outcome {
         guard !isOver(ticket, record) else { return .superseded }
-        recording = record
+        if record == nil { records[Self.ownOpening] = History() }
+        recording = record ?? Self.ownOpening
         defer { recording = nil }
         clearCycle()
         let snapshot = await system.snapshot()
@@ -837,7 +880,10 @@ public actor Engine {
     private func note(hidden: [String], kept: Set<String>) {
         history.record(hidden: hidden)
         guard let recording else { return }
-        let held = records.filter { $0.key != recording }.flatMap(\.value.hiddenApps).filter { !kept.contains($0) }
+        // Undoing the person's opening shows only what that opening hid.
+        let held =
+            recording == Self.ownOpening
+            ? [] : records.filter { $0.key != recording }.flatMap(\.value.hiddenApps).filter { !kept.contains($0) }
         records[recording, default: History()].record(hidden: hidden + held)
     }
 
@@ -865,7 +911,8 @@ public actor Engine {
             clearCycle()
         }
         history.release(returned: returned, shown: shown)
-        log("automation ended: \(returned.count) windows returned, \(shown.count) apps shown")
+        let what = record == Self.ownOpening ? "layout undone" : "automation ended"
+        log("\(what): \(returned.count) windows returned, \(shown.count) apps shown")
         return returned.isEmpty && shown.isEmpty ? .nothingToPutBack : .restored
     }
 
@@ -937,9 +984,15 @@ public actor Engine {
         }
     }
 
+    private func performUndoOpen() async -> Outcome {
+        clearCycle()
+        return await performEnd(Self.ownOpening)
+    }
+
     private func performPutBack() async -> Outcome {
         guard system.isTrusted else { return .needsPermission }
         let hidden = history.takeHidden()
+        records[Self.ownOpening] = nil
         for record in records.keys { records[record]?.forgetHidden() }
         let snapshot = await show(hidden, waitingFor: history.windows)
         let alive = snapshot.windows.filter { !$0.isMinimized && !$0.isHidden && !$0.isFullScreen }
@@ -957,4 +1010,10 @@ public actor Engine {
         await system.raise(restoration.order, focus: restoration.order.first)
         return .restored
     }
+}
+
+/// One thing already opened for a layout: an item, or what a box asked its app for.
+private struct OpeningStep: Equatable {
+    let item: OpenItem
+    let app: String?
 }

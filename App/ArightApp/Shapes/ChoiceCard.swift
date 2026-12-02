@@ -18,7 +18,7 @@ struct ChoiceCard: View {
     static func height(for rule: SeatRule) -> CGFloat {
         switch rule {
         case .inUse: 150
-        case .app, .kind: 380
+        case .app, .kind, .opening: 380
         case .next, .empty: 346
         }
     }
@@ -34,7 +34,7 @@ struct ChoiceCard: View {
     private var orNext: Bool {
         switch rule {
         case .app(_, let orNext), .kind(_, let orNext): orNext
-        case .inUse, .next, .empty: true
+        case .inUse, .next, .empty, .opening: true
         }
     }
 
@@ -76,7 +76,7 @@ struct ChoiceCard: View {
     private var hasFallback: Bool {
         switch rule {
         case .app, .kind: true
-        case .inUse, .next, .empty: false
+        case .inUse, .next, .empty, .opening: false
         }
     }
 
@@ -181,7 +181,7 @@ struct ChoiceCard: View {
             switch rule {
             case .app(let bundleID, let on): choose(.app(bundleID, orNext: !on))
             case .kind(let kind, let on): choose(.kind(kind, orNext: !on))
-            case .inUse, .next, .empty: break
+            case .inUse, .next, .empty, .opening: break
             }
         } label: {
             HStack(spacing: 9) {

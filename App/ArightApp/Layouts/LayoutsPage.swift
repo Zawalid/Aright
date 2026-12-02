@@ -18,6 +18,18 @@ struct LayoutsActions {
     var add: (OpenItemKind) -> Void = { _ in }
     var addTyped: (OpenItem) -> Void = { _ in }
     var remove: (Int) -> Void = { _ in }
+    /// Chooses another app, folder or file where an item is.
+    var change: (Int, OpenItemKind) -> Void = { _, _ in }
+    var replace: (Int, OpenItem) -> Void = { _, _ in }
+    var moveItem: (Int, Int) -> Void = { _, _ in }
+    var drop: ([URL]) -> Void = { _ in }
+    /// What a box's app is asked to show.
+    var setShows: (OpenItem?, Int) -> Void = { _, _ in }
+    var chooseShows: (Int, OpenItemKind) -> Void = { _, _ in }
+    var setScreen: (String) -> Void = { _ in }
+    var undoOpen: () -> Void = {}
+    var newFrom: (UserShape) -> Void = { _ in }
+    var keepAsShape: (UUID) -> Void = { _ in }
     var allow: (OpenItem) -> Void = { _ in }
     var setHidesOthers: (Bool) -> Void = { _ in }
     var keep: (String, Bool) -> Void = { _, _ in }
@@ -27,6 +39,14 @@ struct LayoutsActions {
     var clearShortcut: () -> Void = {}
     var undoDelete: () -> Void = {}
     var dismiss: () -> Void = {}
+    var reshape: ((inout ShapeEditor) -> EditRefusal?) -> Void = { _ in }
+    var updateFromScreen: () -> Void = {}
+    /// A layout of the list, without opening it first.
+    var duplicate: (UUID) -> Void = { _ in }
+    var deleteLayout: (UUID) -> Void = { _ in }
+    var move: (UUID, UUID) -> Void = { _, _ in }
+    var shift: (UUID, Int) -> Void = { _, _ in }
+    var exportOne: (UUID) -> Void = { _ in }
 }
 
 /// The open layout's shortcut while it is being typed, or when the system refused it.
@@ -51,10 +71,19 @@ enum OpenItemKind: CaseIterable {
 
 /// What is open on the page, which the model need not know.
 struct LayoutsUI: Equatable {
+    /// What is being pointed at, drawn or dragged on the picture.
+    var board = EditorUI()
     /// The seat whose choices are open.
-    var seat: Int?
+    var seat: Int? {
+        get { board.menu }
+        set { board.menu = newValue }
+    }
     /// A web page or command being typed.
     var typing: OpenItemKind?
+    /// The item being retyped; nil while a new one is.
+    var changing: Int?
+    /// The box a web page is being typed for.
+    var box: Int?
     var text = ""
 }
 
@@ -65,13 +94,20 @@ struct LayoutsPage: View {
     var actions: LayoutsActions
     var aspect: CGFloat
     var shortcut: ShortcutEntry
+    /// The person's shapes, to start the first layout from.
+    var shapes: [UserShape] = []
 
     @State private var ui: LayoutsUI
+    @FocusState private var typing: Bool
+    /// Whether the page itself has the keys.
+    @FocusState private var editing: Bool
 
     init(
         state: LayoutsScreen, icons: any IconProviding, actions: LayoutsActions = LayoutsActions(),
-        aspect: CGFloat = 1.55, ui: LayoutsUI = LayoutsUI(), shortcut: ShortcutEntry = ShortcutEntry()
+        aspect: CGFloat = 1.55, ui: LayoutsUI = LayoutsUI(), shortcut: ShortcutEntry = ShortcutEntry(),
+        shapes: [UserShape] = []
     ) {
+        self.shapes = shapes
         self.state = state
         self.icons = icons
         self.actions = actions
@@ -91,6 +127,25 @@ struct LayoutsPage: View {
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
         .onChange(of: state.editing?.id) { ui = LayoutsUI() }
+        .onChange(of: state.editing?.partition) {
+            ui.board.preview = nil
+            ui.board.dragged = nil
+            ui.board.split = nil
+            ui.board.stroke = nil
+            if let seat = ui.seat, seat >= (state.editing?.partition.seats.count ?? 0) { ui.seat = nil }
+        }
+        .focusable()
+        .focused($editing)
+        .focusEffectDisabled()
+        .onKeyPress(characters: CharacterSet(charactersIn: "123456")) { press in
+            guard !isTyping, let number = Int(press.characters), let layout = state.editing,
+                layout.partition.seats.indices.contains(number - 1)
+            else { return .ignored }
+            ui.seat = number - 1
+            return .handled
+        }
+        .onKeyPress(.delete) { removeChosen() }
+        .onKeyPress(.deleteForward) { removeChosen() }
         .onExitCommand { ui.seat = nil }
         .overlay(alignment: .bottom) { toast }
         .overlay {
@@ -100,28 +155,49 @@ struct LayoutsPage: View {
         }
     }
 
+    private var isTyping: Bool { typing || ui.typing != nil || ui.board.typingSize }
+
+    private func takeKeys() {
+        if !editing { editing = true }
+    }
+
+    private func removeChosen() -> KeyPress.Result {
+        guard !isTyping, let box = ui.seat, (state.editing?.partition.seats.count ?? 0) > 1 else { return .ignored }
+        ui.seat = nil
+        actions.reshape { $0.remove(box) }
+        return .handled
+    }
+
     private func editor(_ layout: Layout) -> some View {
         StageFrame {
-            StageHead(note: Branding.Copy.savedOn(layout.screenName)) {
+            StageHead(note: Branding.Copy.opensOn(layout.screenName, connected: state.screens)) {
                 name(layout)
             } actions: {
-                Button(Branding.Copy.importLayouts, action: actions.importFile)
-                    .buttonStyle(QuietButtonStyle(height: 30))
-                Button(Branding.Copy.exportLayouts, action: actions.exportFile)
-                    .buttonStyle(QuietButtonStyle(height: 30))
-                Button(Branding.Copy.delete, action: actions.delete).buttonStyle(QuietButtonStyle(height: 30))
+                ViewThatFits(in: .horizontal) {
+                    headButtons(layout, compact: false)
+                    headButtons(layout, compact: true)
+                }
             }
         } stage: {
-            ScreenStage(aspect: aspect) {
-                LayoutPicture(
-                    layout: layout, icons: icons, appName: appName, named: true, chosen: ui.seat,
-                    choose: { ui.seat = ui.seat == $0 ? nil : $0 })
+            VStack(spacing: 8) {
+                ScreenStage(aspect: aspect) { board(layout) }
+                    .background(Color.clear.contentShape(Rectangle()).onTapGesture { ui.seat = nil })
+                HintLine(text: Branding.Copy.hintLayout).frame(height: 18)
             }
         } controls: {
-            HStack {
-                Label(Branding.Copy.saved, systemImage: "checkmark")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Graphite.soft)
+            HStack(spacing: 6) {
+                history("arrow.uturn.backward", Branding.Copy.undo, state.editor?.canUndo ?? false, [.command]) {
+                    $0.undo()
+                }
+                history(
+                    "arrow.uturn.forward", Branding.Copy.redo, state.editor?.canRedo ?? false, [.command, .shift]
+                ) { $0.redo() }
+                if state.message == nil {
+                    Label(Branding.Copy.saved, systemImage: "checkmark")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Graphite.soft)
+                        .padding(.leading, 8)
+                }
                 Spacer(minLength: 0)
                 Button(Branding.Copy.openLayout) { actions.open(layout.id) }.buttonStyle(KeyButtonStyle())
             }
@@ -130,8 +206,77 @@ struct LayoutsPage: View {
         } side: {
             LayoutSide(
                 layout: layout, state: state, icons: icons, appName: appName, actions: actions, shortcut: shortcut,
-                ui: $ui)
+                ui: $ui, touched: takeKeys)
         }
+    }
+
+    private func headButtons(_ layout: Layout, compact: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button(action: actions.updateFromScreen) {
+                HeadLabel(title: Branding.Copy.updateFromScreenShort, symbol: "arrow.clockwise", compact: compact)
+            }
+            .help(Branding.Copy.updateHelp)
+            Button {
+                actions.duplicate(layout.id)
+            } label: {
+                HeadLabel(title: Branding.Copy.duplicate, symbol: "plus.square.on.square", compact: compact)
+            }
+            Button(action: actions.delete) {
+                HeadLabel(title: Branding.Copy.delete, symbol: "trash", compact: compact)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// The layout on a picture of its screen, its boxes changed the way a shape's are.
+    private func board(_ layout: Layout) -> some View {
+        let frame = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        var boxes = ShapesActions()
+        boxes.edit = actions.reshape
+        return ZStack {
+            Wallpaper()
+            if let editor = state.editor {
+                SeatBoard(
+                    editor: editor, apps: state.apps, icons: icons, appName: appName, actions: boxes,
+                    ui: $ui.board, touched: takeKeys, cards: false,
+                    note: { rule in
+                        switch rule {
+                        case .opening(_, let item):
+                            return Branding.Copy.shows(Branding.Copy.itemName(item, appName: appName))
+                        case .app(let bundleID, _):
+                            return state.present.contains(bundleID)
+                                ? Branding.Copy.appIsOpen : Branding.Copy.appWillOpen
+                        case .inUse, .next, .empty, .kind:
+                            return nil
+                        }
+                    }
+                )
+                .padding(DeskScreen.inset)
+            }
+        }
+        .clipShape(frame)
+        .overlay(frame.strokeBorder(Graphite.rim))
+    }
+
+    private func history(
+        _ symbol: String, _ label: String, _ enabled: Bool, _ key: EventModifiers,
+        change: @escaping (inout ShapeEditor) -> Void
+    ) -> some View {
+        Button {
+            ui.seat = nil
+            actions.reshape { editor in
+                change(&editor)
+                return nil
+            }
+        } label: {
+            Image(systemName: symbol)
+        }
+        .buttonStyle(ToolButtonStyle())
+        // While something is being typed, Command-Z belongs to the typing.
+        .keyboardShortcut(isTyping ? nil : KeyboardShortcut("z", modifiers: key))
+        .disabled(!enabled)
+        .help(label)
+        .accessibilityLabel(label)
     }
 
     @ViewBuilder
@@ -142,6 +287,8 @@ struct LayoutsPage: View {
             TextField(Branding.Copy.layoutName, text: Binding(get: { layout.name }, set: actions.rename))
                 .textFieldStyle(.plain)
                 .frame(maxWidth: 240)
+                .focused($typing)
+                .onSubmit { typing = false }
                 .id(layout.id)
         }
     }
@@ -161,6 +308,14 @@ struct LayoutsPage: View {
             .padding(6)
             .modifier(Raised(radius: 10))
             .padding(.bottom, TrayMetrics.height + 90)
+        } else if let refusal = state.refusal {
+            Text(Branding.Copy.refusal(refusal))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .modifier(Raised(radius: 10))
+                .padding(.bottom, TrayMetrics.height + 90)
+                .allowsHitTesting(false)
         } else if let message = state.message {
             Button(action: actions.dismiss) {
                 Text(Branding.Copy.message(message))
@@ -197,6 +352,13 @@ struct LayoutsPage: View {
             HStack(spacing: 8) {
                 Button(Branding.Copy.importLayouts, action: actions.importFile)
                     .buttonStyle(QuietButtonStyle(height: 34))
+                NewFromShape(shapes: shapes, choose: actions.newFrom) {
+                    Text(Branding.Copy.newFromShape)
+                        .fontWeight(.semibold)
+                        .padding(.horizontal, 14)
+                        .frame(height: 34)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Graphite.hover))
+                }
                 Button(Branding.Copy.saveScreen, action: actions.saveScreen)
                     .buttonStyle(AccentButtonStyle(height: 34))
                     .disabled(state.current == nil)
@@ -302,6 +464,9 @@ struct ImportCard: View {
         var places: [String] = []
         for item in layout.items where !Layout.needsApproval(item) {
             if case .app(let app) = item { apps.append(app) } else { places.append(item.text) }
+        }
+        for (box, item) in layout.shows.sorted(by: { $0.key < $1.key }) {
+            if let app = layout.seats[box] { places.append(Branding.Copy.shownInBox(item.text, appName(app))) }
         }
         return Branding.Copy.alsoImports(apps.map(appName), places)
     }

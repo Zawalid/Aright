@@ -20,6 +20,8 @@ struct SeatBoard: View {
     var fills: [Int: ManagedWindow]?
     /// Boxes with something to look at.
     var warned: Set<Int> = []
+    /// A second line for a box, in place of what its rule says.
+    var note: (SeatRule) -> String? = { _ in nil }
 
     private static let inset: CGFloat = 4
     private static let space = "board"
@@ -65,7 +67,7 @@ struct SeatBoard: View {
         let hovered = ui.hovered == index
         return SeatPicture(
             rule: rule, icons: icons, appName: appName, selected: ui.menu == index, hovered: hovered,
-            previewing: fills != nil, filled: fills?[index], warns: warned.contains(index)
+            previewing: fills != nil, filled: fills?[index], warns: warned.contains(index), note: note(rule)
         )
         .onTapGesture { open(index) }
         .overlay(alignment: .bottom) {

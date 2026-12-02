@@ -151,38 +151,22 @@ struct ShapesPage: View {
                     }
                 }
             } label: {
-                headLabel(Branding.Copy.flip, symbol: "arrow.left.arrow.right", compact: compact)
+                HeadLabel(title: Branding.Copy.flip, symbol: "arrow.left.arrow.right", compact: compact)
             }
             Button(action: actions.duplicate) {
-                headLabel(Branding.Copy.duplicate, symbol: "plus.square.on.square", compact: compact)
+                HeadLabel(title: Branding.Copy.duplicate, symbol: "plus.square.on.square", compact: compact)
             }
             .buttonStyle(.plain)
             Button(action: actions.drawOnScreen) {
-                headLabel(Branding.Copy.drawOne, symbol: "scribble", compact: compact)
+                HeadLabel(title: Branding.Copy.drawOne, symbol: "scribble", compact: compact)
             }
             .buttonStyle(.plain)
             .help(Branding.Copy.drawOnScreen)
             Button(action: actions.delete) {
-                headLabel(Branding.Copy.delete, symbol: "trash", compact: compact)
+                HeadLabel(title: Branding.Copy.delete, symbol: "trash", compact: compact)
             }
             .buttonStyle(.plain)
         }
-    }
-
-    /// A quiet button face: the name and a symbol, or the symbol alone when there is little room.
-    private func headLabel(_ title: String, symbol: String, compact: Bool) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .medium))
-            if !compact { Text(title) }
-        }
-        .font(.system(size: 13, weight: .semibold))
-        .foregroundStyle(Graphite.text)
-        .padding(.horizontal, compact ? 9 : 12)
-        .frame(height: 30)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Graphite.chosen))
-        .contentShape(Rectangle())
-        .help(title)
-        .accessibilityLabel(title)
     }
 
     @ViewBuilder

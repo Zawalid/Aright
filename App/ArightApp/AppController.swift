@@ -114,7 +114,8 @@ final class AppController {
             await afterShapes.run()
         }
         appsModel = AppsModel(
-            system: system, store: store, name: { AppController.appName($0) },
+            system: system, store: store, name: { AppController.appName($0) }, layouts: layoutLibrary,
+            shapes: library, automations: automationLibrary,
             changed: {
                 await model.shapesChanged()
                 await menuModel.shapesChanged()

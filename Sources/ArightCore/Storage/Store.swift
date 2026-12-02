@@ -19,6 +19,11 @@ public protocol ChoiceStore: AnyObject, Sendable {
     func setKind(_ kind: AppKind??, for bundleID: String)
     /// What the person chose, nil meaning no kind.
     var savedKinds: [String: AppKind?] { get }
+    /// The name of the screen the app's windows are always arranged on.
+    func homeScreen(for bundleID: String) -> String?
+    /// Nil leaves them wherever they are.
+    func setHomeScreen(_ name: String?, for bundleID: String)
+    var savedHomes: [String: String] { get }
     func preferredShape(count: Int, orientation: Orientation) -> ShapeRef?
     func setPreferredShape(_ shape: ShapeRef, count: Int, orientation: Orientation)
     /// Goes back to the usual first shape for that many windows.
@@ -31,9 +36,11 @@ public protocol ChoiceStore: AnyObject, Sendable {
     func minimumSize(for bundleID: String) -> CGSize?
     /// Keeps the larger of each dimension.
     func learnMinimum(_ size: CGSize, for bundleID: String)
-    /// Points between windows, 0 to 24.
     /// Lowers a learned size that a window has since been seen to go under.
     func relaxMinimum(to size: CGSize, for bundleID: String)
+    /// Forgets the learned size, to be learned again.
+    func forgetMinimum(for bundleID: String)
+    /// Points between windows, 0 to 24.
     var gap: CGFloat { get set }
     var animates: Bool { get set }
     /// How many windows a press seats on one screen, 3 to 6.
@@ -58,6 +65,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         static let preferences = "preferences"
         static let shapes = "shapes"
         static let kinds = "kinds"
+        static let homes = "homes"
         static let minimums = "minimums"
         static let gap = "gap"
         static let animates = "animates"
@@ -116,6 +124,22 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         lock.withLock { kinds.mapValues { AppKind(rawValue: $0) } }
     }
 
+    public func homeScreen(for bundleID: String) -> String? {
+        savedHomes[bundleID]
+    }
+
+    public func setHomeScreen(_ name: String?, for bundleID: String) {
+        lock.withLock {
+            var all = savedHomes
+            all[bundleID] = name
+            write(all, Key.homes)
+        }
+    }
+
+    public var savedHomes: [String: String] {
+        lock.withLock { read(Key.homes) ?? [:] }
+    }
+
     public func preferredShape(count: Int, orientation: Orientation) -> ShapeRef? {
         lock.withLock { shapes[shapeKey(count, orientation)] }
     }
@@ -171,6 +195,14 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
             var all = minimums
             let known = all[bundleID] ?? .zero
             all[bundleID] = CGSize(width: max(known.width, size.width), height: max(known.height, size.height))
+            write(all, Key.minimums)
+        }
+    }
+
+    public func forgetMinimum(for bundleID: String) {
+        lock.withLock {
+            var all = minimums
+            all[bundleID] = nil
             write(all, Key.minimums)
         }
     }

@@ -3,7 +3,8 @@ import SwiftUI
 
 /// How an app likes to sit, one picture each.
 struct PreferencePictures: View {
-    let selection: AppPreference
+    /// Nil when what is chosen differs.
+    let selection: AppPreference?
     var options: [AppPreference] = [.tall, .small, .either]
     let choose: (AppPreference) -> Void
 

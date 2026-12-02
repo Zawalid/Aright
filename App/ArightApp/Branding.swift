@@ -71,9 +71,70 @@ enum Branding {
         static let statusReady = "Ready"
         static let statusNeedsPermission = "Needs permission"
         static let statusKeysTaken = "Keys in use"
-        static let appsHint = "How each app likes to sit when it is not the window you are in."
-        static let appsOpen = "Open now"
-        static let appsRemembered = "Remembered"
+        static let appsEmptyTitle = "No apps yet"
+        static let appsEmptyBody = "Open a window and its app appears here, or add one that is not open."
+        static let addAnApp = "Add an app"
+        static let notOpen = "Not open"
+        static let findAnApp = "Find an app"
+        static let noAppFound = "No app by that name."
+        static let clearSearch = "Clear the search"
+        static let chooseSeveral = "Command click to set several apps at once."
+        static let chooseToo = "Choose this one too"
+        static let leaveOut = "Leave this one out"
+        static func apps(_ count: Int) -> String { "\(count) apps" }
+        static let severalNote = "What you choose here is set for all of them"
+        static let severalHint = "Click an app here to leave it out."
+        static func andMore(_ count: Int) -> String { "and \(count) more" }
+        static func takeOut(_ name: String) -> String { "Leave \(name) out" }
+        static let theyDiffer = "They are not set the same. Choose to set them all."
+        static let different = "Different"
+        static let picturedIn = "Pictured in"
+        static let anExample = "An example"
+        static let itsBox = "Its box, with others open"
+        static let noBoxForIt = "No box for it here"
+        static let itsScreen = "Its screen"
+        static let whereverItIs = "Wherever it is"
+        static let screenFree = "Its windows are arranged on whichever screen they are on."
+        static let screenOnlyOne = "With a second screen connected, you can keep an app on one of them."
+        static func screenKept(_ name: String) -> String {
+            "Arranging \(name) brings it there. Arranging another screen leaves it alone."
+        }
+        static func screenAway(_ name: String) -> String {
+            "\(name) is not connected, so for now it is arranged wherever it is."
+        }
+        static let screenIgnored = "Arrange never moves it, so it has no screen of its own."
+        static func appState(open: Bool, windows: Int) -> String {
+            guard open else { return "Not open" }
+            return windows == 1 ? "Open now, 1 window" : "Open now, \(windows) windows"
+        }
+        static let anotherInUse = "Beside your window"
+        static let youAreInIt = "When you are in it"
+        static let windowYouAreIn = "The window you are in"
+        static let anotherWindow = "Another window"
+        static let leftWhereItIs = "Left where it is"
+        static let fullHeight = "A tall box, when there is one"
+        static let smallBox = "A small box, when there is one"
+        static let anyBox = "Whichever box is next"
+        static let howItSits = "How it sits"
+        static func preferenceMeans(_ preference: AppPreference) -> String {
+            switch preference {
+            case .tall: "Beside the window you are in, it takes a full height box when the shape has one free."
+            case .small: "Beside the window you are in, it takes a small box when the shape has one free."
+            case .either: "It takes whichever box comes next. When you are in it, it usually gets the big one."
+            case .ignore: "Arrange never moves it. Its windows stay where you put them."
+            }
+        }
+        static let kindNote = "A box in a shape can ask for any app of a kind."
+        static let smallestWindow = "Smallest window"
+        static func size(_ size: CGSize) -> String { "\(Int(size.width)) by \(Int(size.height)) points" }
+        static let smallestLearned = "It would not go smaller."
+        static let smallestUnknown = "Not known yet. Aright learns it when a window refuses to go smaller."
+        static let forget = "Forget"
+        static let namedBy = "Used in"
+        static let namedByNothing = "No shape, layout or automation names it."
+        static let useShape = "Shape"
+        static let useLayout = "Layout"
+        static let useAutomation = "Automation"
         static let noKind = "No kind"
         static let kind = "Kind"
         static let backToUsual = "Back to the usual"

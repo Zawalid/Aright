@@ -225,3 +225,18 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 - [ ] A wait step holds back the steps after it; pressing Arrange during it stops the rest.
 - [ ] After Try it, Put back returns windows, hidden apps and sound.
 - [ ] A time can be set to any minute.
+
+## Apps
+
+- [ ] The sidebar lists open apps, then the others, and a click shows that one.
+- [ ] Each of Tall, Small, Either and Ignore changes the picture, and the next Arrange follows it.
+- [ ] Add an app lists one that is not open; Back to the usual keeps it on the page.
+- [ ] Forget clears the smallest size.
+- [ ] A row under Used in opens that shape, layout or automation.
+- [ ] Right click on an app in the sidebar changes how it sits.
+- [ ] Pictured in shows the app in one of your shapes, and the box matches the next Arrange.
+- [ ] With more than eight apps a search field appears; typing narrows the list, Escape clears it.
+- [ ] Command click chooses several apps; the tiles, kind and screen then set all of them; click one to leave it out.
+- [ ] With two screens, give an app a screen: pressing in it, or arranging that screen, brings it there; arranging the
+      other screen leaves it alone; Put back returns it.
+- [ ] With that screen unplugged the app is arranged where it is.

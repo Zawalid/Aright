@@ -56,7 +56,12 @@ struct ShellView: View {
                                 automations.change(next)
                             }, create: { automations.create($0, name: Branding.Copy.automationName) },
                             actions: automationList)
-                    case .now, .apps, .settings:
+                    case .apps:
+                        AppsSidebar(
+                            rows: apps.listed, shown: apps.editing?.bundleID, icons: icons,
+                            actions: AppsActions.following(apps), picked: apps.several.map(\.bundleID),
+                            query: apps.query, total: apps.rows.count)
+                    case .now, .settings:
                         EmptyView()
                     }
                 }
@@ -80,6 +85,21 @@ struct ShellView: View {
         return actions
     }
 
+    /// Goes to what names an app.
+    private func show(_ use: AppUse) {
+        switch use {
+        case .shape(let id, _):
+            shell.page = .shapes
+            shapesActions.open(id)
+        case .layout(let id, _):
+            shell.page = .layouts
+            layouts.edit(id)
+        case .automation(let id, _):
+            shell.page = .automations
+            automations.select(id)
+        }
+    }
+
     private var page: some View {
         Group {
             switch shell.page {
@@ -97,8 +117,7 @@ struct ShellView: View {
             case .automations:
                 AutomationsHost(model: automations, settings: settings, icons: icons, tryIt: tryAutomation)
             case .apps:
-                AppsPage(rows: apps.rows, icons: icons, actions: AppsActions.following(apps))
-                    .task { await apps.refresh() }
+                AppsHost(model: apps, icons: icons, show: show)
             case .settings:
                 SettingsHost(
                     model: settings, allowed: system.allowed, openPermission: system.openPermission,

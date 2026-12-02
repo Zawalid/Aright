@@ -435,7 +435,9 @@ public final class ShapesModel {
         guard system.isTrusted else { return }
         let snapshot = await system.snapshot()
         let preference = self.preference
-        let candidates = CandidateSelector.select(snapshot, preference: preference, screenOverride: id)
+        let choices = self.choices
+        let candidates = CandidateSelector.select(
+            snapshot, preference: preference, home: { choices?.homeScreen(for: $0) }, screenOverride: id)
         let wanted = id ?? candidates?.screen.id ?? snapshot.pointerScreen
         screen = snapshot.screens.first { $0.id == wanted } ?? snapshot.screens.first
         let windows = candidates?.screen.id == screen?.id ? candidates?.ordered ?? [] : []

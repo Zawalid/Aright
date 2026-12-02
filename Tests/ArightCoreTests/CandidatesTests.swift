@@ -62,3 +62,33 @@ private func ids(_ c: Candidates?) -> [UInt32] { c?.ordered.map(\.id.raw) ?? [] 
     let s = snapshot([raw(1), raw(2, screen: sideScreen), raw(3, screen: sideScreen)], previous: 3)
     #expect(ids(select(s)) == [3, 2])
 }
+
+private func select(_ s: SystemSnapshot, homes: [String: String], override: ScreenInfo? = nil) -> Candidates? {
+    CandidateSelector.select(s, preference: { _ in .either }, home: { homes[$0] }, screenOverride: override?.id)
+}
+
+@Test func anAppWithAScreenOfItsOwnIsGatheredThere() {
+    let s = snapshot([raw(1), raw(2, "chat", screen: mainScreen), raw(3, screen: sideScreen)], focused: 3)
+    #expect(ids(select(s, homes: ["chat": "Side"])) == [3, 2])
+}
+
+@Test func itIsLeftAloneWhenAnotherScreenIsArranged() {
+    let s = snapshot([raw(1), raw(2, "chat")], focused: 1)
+    #expect(ids(select(s, homes: ["chat": "Side"])) == [1])
+}
+
+@Test func pressingInItArrangesItsOwnScreen() {
+    let s = snapshot([raw(1), raw(2, "chat"), raw(3, screen: sideScreen)], focused: 2)
+    let found = select(s, homes: ["chat": "Side"])
+    #expect(found?.screen == sideScreen && ids(found) == [2, 3])
+}
+
+@Test func anAskedForScreenWinsOverTheAppInUse() {
+    let s = snapshot([raw(1), raw(2, "chat")], focused: 2)
+    #expect(ids(select(s, homes: ["chat": "Side"], override: mainScreen)) == [1])
+}
+
+@Test func aScreenThatIsNotThereIsForgottenForNow() {
+    let s = snapshot([raw(1), raw(2, "chat")], focused: 2)
+    #expect(ids(select(s, homes: ["chat": "Unplugged"])) == [2, 1])
+}

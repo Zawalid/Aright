@@ -274,3 +274,13 @@ private let bottom = CGRect(x: 692, y: 302, width: 304, height: 694)
     _ = await desk.engine.putBack()
     #expect(desk.system.frame(1) == start)
 }
+
+@Test func arrangingSendsAnAppToItsScreenAndPutBackReturnsIt() async {
+    let desk = Desk(extra: [raw(4, "chat", screen: sideScreen)])
+    desk.store.setHomeScreen("Built-in", for: "chat")
+    _ = await desk.engine.arrange()
+    let moved = await desk.system.frames(of: [id(4)])[id(4)]
+    #expect(moved.map { mainScreen.frame.contains($0) } == true)
+    #expect(await desk.engine.putBack() == .restored)
+    #expect(await desk.system.frames(of: [id(4)])[id(4)] == start)
+}

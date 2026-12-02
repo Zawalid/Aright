@@ -373,7 +373,8 @@ public actor Engine {
         let store = self.store
         guard
             var candidates = CandidateSelector.select(
-                snapshot, preference: { store.preference(for: $0) }, screenOverride: screen)
+                snapshot, preference: { store.preference(for: $0) }, home: { store.homeScreen(for: $0) },
+                screenOverride: screen)
         else { return nil }
         // A window picked while aiming leads in place of the one in use.
         if let chosen, let index = candidates.ordered.firstIndex(where: { $0.id == chosen }) {

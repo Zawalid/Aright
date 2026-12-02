@@ -31,7 +31,7 @@ public protocol LoginItem: AnyObject {
 /// One line of the shortcuts list.
 public struct ShortcutLine: Equatable, Sendable {
     public let action: ShortcutAction
-    /// The name of a person's shape or layout; nil for Aright's own actions.
+    /// The name of a person's shape, layout or automation; nil for Aright's own actions.
     public let name: String?
     public let shortcut: Shortcut?
     /// The system refused it, so it does nothing until changed.
@@ -59,6 +59,7 @@ public final class SettingsModel {
     private let store: any ChoiceStore
     private let shapes: any ShapeProviding
     private let layouts: any LayoutProviding
+    private let automations: any AutomationProviding
     /// Keys of shapes and layouts deleted while the app has run, for when one is brought back.
     private var parked: [ShortcutAction: Shortcut] = [:]
     private let keys: any ShortcutRegistrar
@@ -71,7 +72,7 @@ public final class SettingsModel {
 
     public init(
         store: any ChoiceStore, shapes: any ShapeProviding, layouts: any LayoutProviding = NoLayouts(),
-        keys: any ShortcutRegistrar, login: any LoginItem,
+        automations: any AutomationProviding = NoAutomations(), keys: any ShortcutRegistrar, login: any LoginItem,
         dockChanged: @escaping (Bool) -> Void = { _ in },
         appearanceChanged: @escaping (AppearanceChoice) -> Void = { _ in },
         changed: @escaping @Sendable () async -> Void = {}
@@ -80,6 +81,7 @@ public final class SettingsModel {
         self.store = store
         self.shapes = shapes
         self.layouts = layouts
+        self.automations = automations
         self.keys = keys
         loginItem = login
         self.dockChanged = dockChanged
@@ -130,8 +132,13 @@ public final class SettingsModel {
         case .shape(let id): shapes.shapes.contains { $0.id == id }
         case .layout(let id):
             layouts.layouts.contains { $0.id == id } || (!layouts.isComplete && !layouts.removed.contains(id))
+        case .automation(let id):
+            keyed.contains { $0.id == id } || (!automations.isComplete && !automations.removed.contains(id))
         }
     }
+
+    /// The automations that keys start. One started by something else has no use for them.
+    private var keyed: [Automation] { automations.automations.filter { $0.trigger == .shortcut } }
 
     public func record(_ action: ShortcutAction) {
         if listening == nil { keys.suspend() }
@@ -255,5 +262,6 @@ public final class SettingsModel {
         rows =
             fixed + shapes.shapes.map { line(.shape($0.id), $0.name) }
             + layouts.layouts.map { line(.layout($0.id), $0.name) }
+            + keyed.map { line(.automation($0.id), $0.name) }
     }
 }

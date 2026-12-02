@@ -111,6 +111,13 @@ public final class AutomationsModel {
 
     public func add(_ step: AutomationStep, to id: UUID) {
         guard var automation = screen.automations.first(where: { $0.id == id }) else { return }
+        guard accepts(step) else { return }
+        automation.steps.append(step)
+        change(automation)
+    }
+
+    /// Whether opening it would only show something, or run what the person typed here.
+    private func accepts(_ step: AutomationStep) -> Bool {
         switch step {
         case .open(let item) where !ItemCheck.mayOpen(item):
             screen.message = .refusedItem
@@ -118,9 +125,63 @@ public final class AutomationsModel {
         where [nil, "file"].contains(address.scheme?.lowercased()) || !ItemCheck.showsAsItIs(.web(address)):
             screen.message = .refusedLink
         default:
-            automation.steps.append(step)
-            change(automation)
+            return true
         }
+        return false
+    }
+
+    /// Puts another step where one is.
+    public func replaceStep(at index: Int, with step: AutomationStep, of id: UUID) {
+        guard var automation = screen.automations.first(where: { $0.id == id }),
+            automation.steps.indices.contains(index), accepts(step)
+        else { return }
+        automation.steps[index] = step
+        change(automation)
+    }
+
+    /// Moves a step to another one's place. They are done in this order.
+    public func moveStep(from: Int, to: Int, of id: UUID) {
+        guard var automation = screen.automations.first(where: { $0.id == id }),
+            automation.steps.indices.contains(from), automation.steps.indices.contains(to)
+        else { return }
+        automation.steps.insert(automation.steps.remove(at: from), at: to)
+        change(automation)
+    }
+
+    /// A copy after the original, switched off so that the two do not both run, and shown.
+    public func duplicate(_ id: UUID, name: String) {
+        guard let place = library.automations.firstIndex(where: { $0.id == id }) else { return }
+        var copy = library.automations[place]
+        copy.id = UUID()
+        copy.name = unused(name)
+        copy.isOn = false
+        guard library.insert(copy, at: place + 1) else { return fail() }
+        screen.message = nil
+        screen.deleted = nil
+        screen.selected = copy.id
+        list()
+        changed()
+    }
+
+    /// Puts an automation where another one is in the list. They run in that order.
+    public func move(_ id: UUID, onto target: UUID) {
+        guard id != target, let place = library.automations.firstIndex(where: { $0.id == target }) else { return }
+        put(id, at: place)
+    }
+
+    /// Moves an automation earlier (negative) or later in the list.
+    public func move(_ id: UUID, by offset: Int) {
+        guard let from = library.automations.firstIndex(where: { $0.id == id }) else { return }
+        let target = min(max(from + offset, 0), library.automations.count - 1)
+        if target != from { put(id, at: target) }
+    }
+
+    private func put(_ id: UUID, at index: Int) {
+        // The one on show stays on show, wherever it goes.
+        screen.selected = screen.editing?.id
+        guard library.move(id, to: index) else { return fail() }
+        list()
+        changed()
     }
 
     public func delete(_ id: UUID) {
@@ -137,6 +198,13 @@ public final class AutomationsModel {
         }
         list()
         end(id)
+        if screen.tried == id { screen.tried = nil }
+        let runner = self.runner
+        let before = ending
+        ending = Task {
+            await before?.value
+            await runner.dropTry(id)
+        }
         changed()
     }
 
@@ -155,11 +223,34 @@ public final class AutomationsModel {
     }
 
     public func tryIt(_ id: UUID) async -> RunReport? {
-        await runner.tryNow(id)
+        screen.tried = nil
+        return await runner.tryNow(id)
+    }
+
+    /// Undoes what the last try did.
+    public func putBackTry(_ id: UUID) async {
+        screen.tried = nil
+        if let report = await runner.putBackTry(id) {
+            // Without the permission it waits to be asked again.
+            if report.outcome == .needsPermission { screen.tried = id }
+            ended(report)
+        }
+    }
+
+    /// The person put everything back, a try with it.
+    public func noteUndone() {
+        screen.tried = nil
+        let runner = self.runner
+        let before = ending
+        ending = Task {
+            await before?.value
+            await runner.dropTry()
+        }
     }
 
     /// Keeps what a run could not do, to say it beside the step.
     public func note(_ report: RunReport, at date: Date = Date()) {
+        if report.undoable { screen.tried = report.automation }
         screen.skipped[report.automation] = report.skipped.isEmpty ? nil : report.skipped
         history.add(RunRecord(date: date, result: Self.result(report)), for: report.automation)
         screen.history[report.automation] = history.records(for: report.automation)
@@ -215,7 +306,7 @@ public final class AutomationsModel {
         var apps: [String] = []
         switch automation.trigger {
         case .appOpens(let app), .appQuits(let app): apps.append(app)
-        case .display, .time, .wake: break
+        case .display, .time, .wake, .displayGone, .shortcut: break
         }
         for step in automation.steps {
             switch step {

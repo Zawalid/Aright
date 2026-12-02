@@ -31,6 +31,13 @@ private final class Saved: LayoutProviding, ShapeProviding, @unchecked Sendable 
     var shapes: [UserShape] { [] }
 }
 
+private final class Moments: @unchecked Sendable {
+    private let lock = NSLock()
+    private var kept: [Duration] = []
+    var all: [Duration] { lock.withLock { kept } }
+    func add(_ moment: Duration) { lock.withLock { kept.append(moment) } }
+}
+
 private final class Collected: @unchecked Sendable {
     private let lock = NSLock()
     private var kept: [[RunReport]] = []
@@ -44,6 +51,7 @@ private struct Rig {
     let system: FakeWindowSystem
     let launcher: FakeLauncher
     let clock = FakeClock()
+    let waits = FakeClock()
     let sound = Speakers()
     let saved = Saved()
     let library: AutomationLibrary
@@ -61,9 +69,10 @@ private struct Rig {
         engine = Engine(
             system: system, store: suite.store(), shapes: saved, launcher: launcher,
             pause: { await clock.pause($0) })
+        let waits = self.waits
         runner = AutomationRunner(
             engine: engine, library: library, layouts: saved, shapes: saved, system: system, launcher: launcher,
-            sound: sound)
+            sound: sound, pause: { await waits.pause($0) })
     }
 
     func start(_ automation: Automation) async -> [RunReport] {
@@ -276,4 +285,65 @@ private func page(_ path: String) -> OpenItem {
     #expect(await rig.runner.forget(one.id)?.outcome == .restored)
     #expect(rig.system.frame(2) == start)
     #expect(await rig.runner.forget(one.id) == nil)
+}
+
+@Test func aWaitHoldsBackTheStepsAfterIt() async {
+    let one = automation(steps: [.wait(seconds: 5), .open(page("a"))])
+    let rig = Rig([one])
+    let waits = rig.waits
+    let waited = Moments()
+    rig.launcher.whileOpening { _ in waited.add(waits.elapsed) }
+    let report = await rig.start(one).first
+    #expect(report?.skipped == [] && waited.all == [.seconds(5)])
+}
+
+@Test func anEndingDuringAWaitStopsTheRest() async {
+    let one = automation(trigger: .appOpens(chrome), steps: [.wait(seconds: 30), .open(page("a"))], putsBack: true)
+    let rig = Rig([one])
+    let runner = rig.runner
+    let ending = Collected()
+    rig.waits.at(2) {
+        Task { ending.add(await runner.handle(Firing(starts: [], ends: [one.id]))) }
+        for _ in 0..<200 { await Task.yield() }
+    }
+    let report = await rig.start(one).first
+    #expect(report?.stopped == true && rig.launcher.opened == [])
+    #expect(rig.waits.elapsed < .seconds(2))
+}
+
+@Test func aRequestDuringAWaitStopsTheRest() async {
+    let one = automation(steps: [.wait(seconds: 30), .open(page("a"))])
+    let rig = Rig([one])
+    let engine = rig.engine
+    rig.waits.at(2) { _ = await engine.arrange() }
+    let report = await rig.start(one).first
+    #expect(report?.stopped == true && rig.launcher.opened == [])
+}
+
+@Test func whatATryDidCanBePutBack() async {
+    let rig = Rig([])
+    let one = automation(
+        on: false, steps: [.layout(rig.saved.layout.id), .sound(uid: "studio", name: "Studio")])
+    _ = rig.library.save(one)
+    let report = await rig.runner.tryNow(one.id)
+    #expect(report?.undoable == true && rig.system.frame(2) == left)
+    let back = await rig.runner.putBackTry(one.id)
+    #expect(back?.outcome == .restored && back?.ending == true)
+    #expect(rig.system.frame(2) == start && rig.sound.current() == "built-in")
+    #expect(await rig.runner.putBackTry(one.id) == nil)
+}
+
+@Test func aTryThatMovedNothingHasNothingToPutBack() async {
+    let one = automation(steps: [.open(page("a"))])
+    let rig = Rig([one])
+    #expect(await rig.runner.tryNow(one.id)?.undoable == false)
+    #expect(await rig.runner.putBackTry(one.id) == nil)
+}
+
+@Test func aRunOfItsOwnOffersNoPuttingBackOfATry() async {
+    let rig = Rig([])
+    let one = automation(trigger: .wake, steps: [.layout(rig.saved.layout.id)])
+    _ = rig.library.save(one)
+    #expect(await rig.start(one).first?.undoable == false)
+    #expect(await rig.runner.putBackTry(one.id) == nil)
 }

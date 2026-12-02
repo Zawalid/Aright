@@ -25,6 +25,10 @@ public struct AutomationsScreen: Equatable, Sendable {
     public var selected: UUID?
     /// The last runs of each, newest first.
     public var history: [Automation.ID: [RunRecord]]
+    /// The one just tried, while what that did can be put back.
+    public var tried: UUID?
+    /// The keys of those started by keys. The page fills this in.
+    public var shortcuts: [Automation.ID: Shortcut] = [:]
 
     public init(
         automations: [Automation] = [], layouts: [Layout] = [], shapes: [UserShape] = [], apps: [SeatApp] = [],
@@ -54,7 +58,7 @@ public struct AutomationsScreen: Equatable, Sendable {
         case .layout(let id): !layouts.contains { $0.id == id }
         case .shape(let id): !shapes.contains { $0.id == id }
         case .sound(let uid, _): !outputs.contains { $0.uid == uid }
-        case .open, .hideOthers, .link: false
+        case .open, .hideOthers, .link, .wait: false
         }
     }
 }

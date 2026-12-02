@@ -45,6 +45,35 @@ private func combo(_ key: UInt32, _ modifiers: Modifiers = [.control, .option]) 
     Shortcut(keyCode: key, modifiers: modifiers)
 }
 
+private final class Waiting: AutomationProviding, @unchecked Sendable {
+    var automations: [Automation] = []
+    var isComplete: Bool { true }
+    var removed: Set<UUID> { [] }
+}
+
+@MainActor @Test func anAutomationStartedByKeysHasThemOnlyWhileItIs() {
+    var one = Automation(id: UUID(), name: "Calls", isOn: true, trigger: .shortcut, steps: [], putsBack: false)
+    let list = Waiting()
+    list.automations = [one]
+    let keys = Keys()
+    let suite = Suite()
+    let model = SettingsModel(
+        store: suite.store(), shapes: NoShapes(), automations: list, keys: keys, login: Login())
+    let action = ShortcutAction.automation(one.id)
+    #expect(model.rows.last?.action == action && model.rows.last?.name == "Calls")
+    model.record(action)
+    model.capture(combo(40))
+    #expect(keys.bound[action] == combo(40))
+    one.trigger = .wake
+    list.automations = [one]
+    model.refresh()
+    #expect(keys.bound[action] == nil && !model.rows.contains { $0.action == action })
+    one.trigger = .shortcut
+    list.automations = [one]
+    model.refresh()
+    #expect(keys.bound[action] == combo(40))
+}
+
 @MainActor
 private struct Panel {
     let suite = Suite()

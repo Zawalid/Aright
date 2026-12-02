@@ -9,6 +9,8 @@ public enum MacEvent: Equatable, Sendable {
     case woke
     /// The time of this automation has come.
     case time(UUID)
+    /// The keys of this automation were pressed.
+    case shortcut(UUID)
 }
 
 /// The automations to start and those whose trigger is over, in list order.
@@ -42,7 +44,13 @@ public struct Triggers: Sendable {
             let next = Set(names)
             let (came, went) = (next.subtracting(displays), displays.subtracting(next))
             displays = next
-            wanted = { if case .display(let name) = $0.trigger { came.contains(name) } else { false } }
+            wanted = {
+                switch $0.trigger {
+                case .display(let name): came.contains(name)
+                case .displayGone(let name): went.contains(name)
+                default: false
+                }
+            }
             over = { if case .display(let name) = $0.trigger { went.contains(name) } else { false } }
         case .appOpened(let app):
             wanted = { $0.trigger == .appOpens(app) }
@@ -56,10 +64,18 @@ public struct Triggers: Sendable {
         case .time(let id):
             wanted = { if case .time = $0.trigger { $0.id == id } else { false } }
             over = { _ in false }
+        case .shortcut(let id):
+            wanted = { $0.trigger == .shortcut && $0.id == id }
+            over = { _ in false }
         }
         var starts: [UUID] = []
         for automation in automations where automation.isOn && wanted(automation) {
-            if let last = started[automation.id], now.timeIntervalSince(last) < Self.rest { continue }
+            // Keys are pressed on purpose; everything else could set itself off again.
+            if automation.trigger != .shortcut, let last = started[automation.id],
+                now.timeIntervalSince(last) < Self.rest
+            {
+                continue
+            }
             started[automation.id] = now
             starts.append(automation.id)
         }

@@ -28,7 +28,13 @@ extension PreviewCatalog {
         calling.automations = [samples.morning, samples.call]
         calling.selected = samples.call.id
         var typing = AutomationsUI()
-        typing.typing = AutomationsUI.Typing(automation: samples.screen.automations[0].id, kind: .command)
+        typing.typing = AutomationsUI.Typing(automation: samples.screen.automations[0].id, entry: .command)
+        var again = AutomationsUI()
+        again.typing = AutomationsUI.Typing(
+            automation: samples.morning.id, entry: .page, index: 0, text: "https://github.com/pulls")
+        var mornings = samples.screen
+        mornings.automations = [samples.call, samples.morning]
+        mornings.selected = samples.morning.id
         var crowded = samples.screen
         var busy = samples.call
         busy.steps[1] = .hideOthers(
@@ -44,8 +50,32 @@ extension PreviewCatalog {
                 }
             }
         }
+        var keyed = samples.screen
+        keyed.automations = [samples.keys, samples.morning]
+        keyed.shortcuts = [samples.keys.id: Shortcut(keyCode: 40, modifiers: [.control, .option])]
+        keyed.tried = samples.keys.id
+        var unkeyed = keyed
+        unkeyed.shortcuts = [:]
+        unkeyed.tried = nil
+        var unplugged = samples.screen
+        unplugged.automations = [samples.unplugged]
         return [
             page("automations-empty", empty, AutomationsUI()),
+            page("automations-keys", keyed, AutomationsUI()),
+            page("automations-unkeyed", unkeyed, AutomationsUI()),
+            page("automations-unplugged", unplugged, AutomationsUI()),
+            PreviewScene.page(
+                "automations-empty-minimum", .automations, size: MainWindowShell.minimum,
+                children: AnyView(
+                    AutomationsSidebar(state: empty, icons: icons, select: { _ in }, toggle: { _ in }, create: { _ in })
+                )
+            ) { AutomationsPage(state: empty, icons: icons) },
+            PreviewScene.page(
+                "automations-keys-minimum", .automations, size: MainWindowShell.minimum,
+                children: AnyView(
+                    AutomationsSidebar(state: keyed, icons: icons, select: { _ in }, toggle: { _ in }, create: { _ in })
+                )
+            ) { AutomationsPage(state: keyed, icons: icons) },
             PreviewScene.page(
                 "automations-crowded", .automations, size: MainWindowShell.minimum,
                 children: AnyView(
@@ -59,6 +89,7 @@ extension PreviewCatalog {
             page("automations-gone", gone, AutomationsUI()),
             page("automations-call", calling, AutomationsUI()),
             page("automations-typing", samples.screen, typing),
+            page("automations-retyping", mornings, again),
             PreviewScene.page(
                 "automations-minimum", .automations, size: MainWindowShell.minimum,
                 children: AnyView(
@@ -81,6 +112,8 @@ private struct AutomationSamples {
     let morning: Automation
     let call: Automation
     let fresh: Automation
+    let keys: Automation
+    let unplugged: Automation
 
     init() {
         let boxes = [
@@ -107,6 +140,12 @@ private struct AutomationSamples {
         morning = make(
             "Morning", false, .time(DayTime(hour: 9, minute: 0, weekdays: [2, 3, 4, 5, 6])), site, false)
         fresh = make("Automation", false, .appOpens("com.google.Chrome"), [], false)
+        keys = make(
+            "Focus", true, .shortcut,
+            [.open(.app("com.apple.Notes")), .wait(seconds: 3), .layout(layout.id)], false)
+        unplugged = make(
+            "On the move", true, .displayGone("Studio Display"),
+            [.layout(layout.id), .sound(uid: "built-in", name: "MacBook Speakers")], false)
         var screen = AutomationsScreen(
             automations: [desk, morning], layouts: [layout],
             displays: ["Built-in Retina Display", "Studio Display"],

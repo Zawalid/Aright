@@ -121,6 +121,7 @@ enum Branding {
             case .draw: "Draw a shape"
             case .shape: "a shape"
             case .layout: "a layout"
+            case .automation: "an automation"
             }
         }
         static func seconds(_ value: CGFloat) -> String { String(format: "%.2f s", Double(value)) }
@@ -235,6 +236,52 @@ enum Branding {
         static let chooseOne = "Choose"
         static let deleteAutomation = "Delete"
 
+        static let notRunWhileOff = "It will not run until you switch it on."
+        static let switchOn = "Switch on"
+        static let switchOff = "Switch off"
+        static let chooseScreen = "Choose a screen to wait for."
+        static let chooseTriggerApp = "Choose an app to wait for."
+        static let runsOnWake = "Runs the next time the Mac wakes."
+        static func runsNext(_ date: Date) -> String { "Next run: \(runDate(date))" }
+        static func screenIsHere(_ name: String) -> String { "\(name) is here. Runs the next time you connect it." }
+        static func waitingFor(_ name: String) -> String { "Waiting for \(name) to be connected." }
+        static func runsWhenOpens(_ app: String) -> String { "Runs the next time \(app) opens." }
+        static func runsWhenQuits(_ app: String) -> String { "Runs the next time \(app) quits." }
+        static let howToArrange = "Add Open a layout or Arrange a shape to move them."
+        static let disconnects = "is disconnected"
+        static let youPress = "You press"
+        static let isPressed = "is pressed"
+        static let noKeysHead = "It has no shortcut yet."
+        static let noKeysTitle = "Shortcut"
+        static let noKeysYet = "not set yet"
+        static let giveKeys = "Give it a shortcut under Starts when."
+        static func runsOnKeys(_ keys: String) -> String { "Runs when you press \(keys)." }
+        static func runsWhenGone(_ name: String) -> String { "Runs the next time you disconnect \(name)." }
+        static func connectFirst(_ name: String) -> String { "\(name) is not connected. It runs when it leaves." }
+        static let everyMinute = "Every minute"
+        static let waitStep = "Wait"
+        static let waitNote = "Time for what was opened to appear"
+        static func waitLength(_ seconds: Int) -> String {
+            if seconds >= 60, seconds % 60 == 0 { return seconds == 60 ? "1 minute" : "\(seconds / 60) minutes" }
+            return seconds == 1 ? "1 second" : "\(seconds) seconds"
+        }
+        static let putBackTry = "Put back"
+        static let putBackTryHelp = "Puts windows, hidden apps and sound back. What was opened stays open."
+        static let arrangingGone = "What it arranged no longer exists. Choose another in its step."
+        static let changeStep = "Change"
+        static let webPageStep = "Open a web page"
+        static let webPageExample = "github.com/pulls"
+        static let saveStep = "Save"
+        static let openAppStep = "Open an app"
+        static let openFolderStep = "Open a folder"
+        static let openFileStep = "Open a file"
+        static let runCommandStep = "Run a command"
+        static let linkStepNote = "A shortcut, or a link into another app"
+        static let commandStepNote = "In Terminal"
+        static let noLayoutsYet = "Save a layout first"
+        static let noShapesYet = "Draw a shape first"
+        static let noOutputs = "No sound output found"
+
         static let refusedLink = "That is not a link Aright will open. Files cannot be opened this way."
 
         static func message(_ message: AutomationsMessage) -> String {
@@ -280,6 +327,8 @@ enum Branding {
             case .appQuits: ("An app quits", "Tidy up after a call or a game.")
             case .time: ("At a time", "Start the work day without touching anything.")
             case .wake: ("The Mac wakes", "Come back to windows where you want them.")
+            case .displayGone: ("A screen is disconnected", "Settle onto what is left when you unplug.")
+            case .shortcut: ("You press a shortcut", "Run it whenever you like, from any app.")
             }
         }
 
@@ -291,6 +340,7 @@ enum Branding {
             case .hideOthers: hideStep
             case .link: "Open a link"
             case .sound: "Change the sound output"
+            case .wait: waitStep
             }
         }
 

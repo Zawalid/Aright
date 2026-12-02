@@ -290,6 +290,7 @@ extension ShortcutAction {
         case .draw: "scribble"
         case .shape: "rectangle.split.2x1"
         case .layout: "square.stack"
+        case .automation: "bolt"
         }
     }
 }

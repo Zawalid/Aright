@@ -11,25 +11,30 @@ struct AutomationWords {
     }
 
     /// What starts it, in two parts: the thing and what happens to it.
-    func parts(_ trigger: Trigger) -> (String, String) {
-        switch trigger {
+    func parts(_ automation: Automation) -> (String, String) {
+        switch automation.trigger {
         case .display(let name): (name.isEmpty ? Branding.Copy.chooseOne : name, Branding.Copy.connects)
         case .appOpens(let app): (appName(app), Branding.Copy.opens)
         case .appQuits(let app): (appName(app), Branding.Copy.quits)
         case .time(let time): (String(format: "%02d:%02d", time.hour, time.minute), days(time.weekdays))
         case .wake: (Branding.Copy.onWake, "")
+        case .displayGone(let name): (name.isEmpty ? Branding.Copy.chooseOne : name, Branding.Copy.disconnects)
+        case .shortcut:
+            if let keys = keys(automation) {
+                (keys, Branding.Copy.isPressed)
+            } else {
+                (Branding.Copy.noKeysTitle, Branding.Copy.noKeysYet)
+            }
         }
     }
 
-    func when(_ trigger: Trigger) -> String {
-        let (thing, happens) = parts(trigger)
-        return happens.isEmpty ? thing : "\(thing) \(happens)"
+    private func keys(_ automation: Automation) -> String? {
+        state.shortcuts[automation.id]?.display.joined()
     }
 
-    /// Short enough for a row in the list.
-    func short(_ trigger: Trigger) -> String {
-        if case .display = trigger { return Branding.Copy.screenConnected }
-        return when(trigger)
+    func when(_ automation: Automation) -> String {
+        let (thing, happens) = parts(automation)
+        return happens.isEmpty ? thing : "\(thing) \(happens)"
     }
 
     private func days(_ days: Set<Int>) -> String {
@@ -57,6 +62,34 @@ struct AutomationWords {
         case .link(let address): (Branding.Copy.linkStep, address.absoluteString)
         case .sound(let uid, let name):
             (Branding.Copy.soundStep, state.outputs.first { $0.uid == uid }?.name ?? name)
+        case .wait(let seconds): (Branding.Copy.waitStep, Branding.Copy.waitLength(seconds))
+        }
+    }
+
+    /// What it is waiting for, or why it will not run.
+    func status(_ automation: Automation, now: Date) -> String {
+        switch automation.status(screens: state.displays, now: now) {
+        case .needsStep: Branding.Copy.chooseStep
+        case .off: Branding.Copy.notRunWhileOff
+        case .at(let date): Branding.Copy.runsNext(date)
+        case .screen(let name, let connected):
+            if name.isEmpty {
+                Branding.Copy.chooseScreen
+            } else {
+                connected ? Branding.Copy.screenIsHere(name) : Branding.Copy.waitingFor(name)
+            }
+        case .appOpens(let app):
+            app.isEmpty ? Branding.Copy.chooseTriggerApp : Branding.Copy.runsWhenOpens(appName(app))
+        case .appQuits(let app):
+            app.isEmpty ? Branding.Copy.chooseTriggerApp : Branding.Copy.runsWhenQuits(appName(app))
+        case .wake: Branding.Copy.runsOnWake
+        case .screenGone(let name, let connected):
+            if name.isEmpty {
+                Branding.Copy.chooseScreen
+            } else {
+                connected ? Branding.Copy.runsWhenGone(name) : Branding.Copy.connectFirst(name)
+            }
+        case .shortcut: keys(automation).map(Branding.Copy.runsOnKeys) ?? Branding.Copy.giveKeys
         }
     }
 
@@ -87,7 +120,7 @@ struct TriggerLead: View {
             } else {
                 AppIcon(bundleID: app, icons: icons, side: side)
             }
-        case .display, .time, .wake:
+        case .display, .time, .wake, .displayGone, .shortcut:
             IconTile(symbol: trigger.symbol, side: side)
         }
     }
@@ -111,11 +144,17 @@ struct AutomationStage: View {
                 let frame = RoundedRectangle(cornerRadius: 12, style: .continuous)
                 ZStack {
                     Wallpaper().clipShape(frame)
-                    Text(Branding.Copy.nothingMoves)
-                        .font(.system(size: 14, weight: .semibold))
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 12)
-                        .modifier(Raised(radius: 12))
+                    VStack(spacing: 4) {
+                        Text(Branding.Copy.nothingMoves).font(.system(size: 14, weight: .semibold))
+                        Text(arranging == nil ? Branding.Copy.howToArrange : Branding.Copy.arrangingGone).font(
+                            .system(size: 12)
+                        ).foregroundStyle(Graphite.soft)
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .modifier(Raised(radius: 12))
+                    .padding(16)
                 }
             }
         }
@@ -136,7 +175,7 @@ struct AutomationStage: View {
         automation.steps.last { step in
             switch step {
             case .layout, .shape: true
-            case .open, .hideOthers, .link, .sound: false
+            case .open, .hideOthers, .link, .sound, .wait: false
             }
         }
     }
@@ -169,9 +208,11 @@ struct AutomationTray: View {
 
     private static let card: CGFloat = 148
 
+    @State private var targeted = false
+
     var body: some View {
         let words = AutomationWords(state: state)
-        let (thing, happens) = words.parts(automation.trigger)
+        let (thing, happens) = words.parts(automation)
         HStack(spacing: 6) {
             TrayRow(count: automation.steps.count + 1, card: Self.card, least: 118, gap: 22, spacing: 6) {
                 width in
@@ -188,6 +229,12 @@ struct AutomationTray: View {
                     ) {
                         IconTile(symbol: step.symbol, side: 28)
                     }
+                    .modifier(
+                        MovableItem(
+                            index: index, move: { actions.moveStep($0, $1, automation.id) },
+                            drop: { actions.drop($0, automation.id) })
+                    )
+                    .contextMenu { menu(step, at: index) }
                 }
             }
             add
@@ -195,6 +242,22 @@ struct AutomationTray: View {
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(targeted ? Graphite.hover : .clear))
+        .modifier(DropsOn(targeted: $targeted) { actions.drop($0, automation.id) })
+    }
+
+    @ViewBuilder
+    private func menu(_ step: AutomationStep, at index: Int) -> some View {
+        if step.canBeTypedOrChosen {
+            Button(Branding.Copy.changeStep) { actions.editStep(index, automation.id) }
+            SwiftUI.Divider()
+        }
+        Button(Branding.Copy.moveEarlier) { actions.moveStep(index, index - 1, automation.id) }
+            .disabled(index == 0)
+        Button(Branding.Copy.moveLater) { actions.moveStep(index, index + 1, automation.id) }
+            .disabled(index == automation.steps.count - 1)
+        SwiftUI.Divider()
+        Button(Branding.Copy.remove) { actions.removeStep(index, automation.id) }
     }
 
     private var arrow: some View {
@@ -241,6 +304,16 @@ struct AutomationTray: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Branding.Copy.addStep)
+    }
+}
+
+extension AutomationStep {
+    /// Whether what it opens was picked or typed, and so can be again. The others have their own lists.
+    var canBeTypedOrChosen: Bool {
+        switch self {
+        case .open, .link: true
+        case .layout, .shape, .hideOthers, .sound, .wait: false
+        }
     }
 }
 

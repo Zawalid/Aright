@@ -6,7 +6,7 @@ struct AutomationsActions {
     var create: (Trigger) -> Void = { _ in }
     var change: (Automation) -> Void = { _ in }
     var add: (AutomationStep, Automation.ID) -> Void = { _, _ in }
-    /// Opens the field where a link or a command is typed, or closes it.
+    /// Opens the field where a page, a command or a link is typed, or closes it.
     var type: (AutomationsUI.Typing?) -> Void = { _ in }
     var delete: (Automation.ID) -> Void = { _ in }
     var undoDelete: () -> Void = {}
@@ -20,14 +20,32 @@ struct AutomationsActions {
     var chooseApp: (@escaping (String) -> Void) -> Void = { _ in }
     /// Opens the step menu of one, or closes it.
     var openSteps: (Automation.ID?) -> Void = { _ in }
+    var duplicate: (Automation.ID) -> Void = { _ in }
+    /// Chooses or types again what a step opens.
+    var editStep: (Int, Automation.ID) -> Void = { _, _ in }
+    var replaceStep: (Int, AutomationStep, Automation.ID) -> Void = { _, _, _ in }
+    var moveStep: (_ from: Int, _ to: Int, Automation.ID) -> Void = { _, _, _ in }
+    var removeStep: (Int, Automation.ID) -> Void = { _, _ in }
+    /// Takes files, folders and links dropped on the tray.
+    var drop: ([URL], Automation.ID) -> Void = { _, _ in }
+    /// Waits for the keys that are to start one.
+    var recordKeys: (Automation.ID) -> Void = { _ in }
+    var clearKeys: (Automation.ID) -> Void = { _ in }
+    var putBackTry: (Automation.ID) -> Void = { _ in }
 }
 
 /// What is open on the page, which the model need not know.
 struct AutomationsUI: Equatable {
+    enum Entry: Equatable {
+        case page, command, link
+    }
+
     struct Typing: Equatable {
         let automation: Automation.ID
-        /// A web page or a command.
-        let kind: OpenItemKind
+        let entry: Entry
+        /// The step being typed again. Nil adds a new one.
+        var index: Int?
+        var text = ""
     }
 
     /// The automation whose step menu is open.
@@ -39,9 +57,11 @@ struct AutomationsUI: Equatable {
 extension AutomationsScreen {
     /// One of each kind of trigger, filled in with what this Mac has.
     var starters: [Trigger] {
-        [
-            .display(displays.last ?? ""), .appOpens(apps.first?.bundleID ?? ""),
-            .time(DayTime(hour: 9, minute: 0, weekdays: [2, 3, 4, 5, 6])), .wake,
+        let screen = displays.last ?? ""
+        let app = apps.first?.bundleID ?? ""
+        return [
+            .shortcut, .appOpens(app), .appQuits(app), .time(DayTime(hour: 9, minute: 0, weekdays: [2, 3, 4, 5, 6])),
+            .display(screen), .displayGone(screen), .wake,
         ]
     }
 }
@@ -52,6 +72,8 @@ struct AutomationsPage: View {
     var actions = AutomationsActions()
     var ui = AutomationsUI()
     var aspect: CGFloat = 1.55
+    /// The recording of the shown one's shortcut.
+    var shortcut = ShortcutEntry()
 
     var body: some View {
         Group {
@@ -71,21 +93,36 @@ struct AutomationsPage: View {
         let idle = automation.steps.isEmpty
         return StageFrame {
             StageHead(
-                note: idle ? Branding.Copy.chooseStep : Branding.Copy.screenAfter(words.when(automation.trigger))
+                note: idle ? Branding.Copy.chooseStep : headNote(automation, words)
             ) {
                 name(automation)
             } actions: {
-                Button(Branding.Copy.deleteAutomation) { actions.delete(automation.id) }
-                    .buttonStyle(QuietButtonStyle(height: 30))
+                HStack(spacing: 8) {
+                    Button {
+                        actions.duplicate(automation.id)
+                    } label: {
+                        HeadLabel(title: Branding.Copy.duplicate, symbol: "plus.square.on.square", compact: false)
+                    }
+                    Button {
+                        actions.delete(automation.id)
+                    } label: {
+                        HeadLabel(title: Branding.Copy.deleteAutomation, symbol: "trash", compact: false)
+                    }
+                }
+                .buttonStyle(.plain)
             }
         } stage: {
             AutomationStage(automation: automation, state: state, icons: icons, aspect: aspect)
         } controls: {
-            HStack {
-                Text(automation.isOn ? Branding.Copy.runsByItself : Branding.Copy.switchedOff)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Graphite.soft)
+            HStack(spacing: 12) {
+                power(automation)
                 Spacer(minLength: 0)
+                if state.tried == automation.id {
+                    Button(Branding.Copy.putBackTry) { actions.putBackTry(automation.id) }
+                        .buttonStyle(QuietButtonStyle(height: 34))
+                        .help(Branding.Copy.putBackTryHelp)
+                        .fixedSize()
+                }
                 Button(Branding.Copy.tryAutomation) { actions.tryIt(automation.id) }
                     .buttonStyle(KeyButtonStyle())
                     .disabled(idle)
@@ -98,9 +135,45 @@ struct AutomationsPage: View {
             AutomationSide(
                 automation: automation, state: state, icons: icons, actions: actions,
                 adding: ui.adding == automation.id,
-                typing: ui.typing?.automation == automation.id ? ui.typing?.kind : nil
+                typing: ui.typing?.automation == automation.id ? ui.typing : nil, shortcut: shortcut
             )
             .id(automation.id)
+        }
+    }
+
+    private func headNote(_ automation: Automation, _ words: AutomationWords) -> String {
+        if automation.trigger == .shortcut, state.shortcuts[automation.id] == nil { return Branding.Copy.noKeysHead }
+        return Branding.Copy.screenAfter(words.when(automation))
+    }
+
+    /// The switch, with what the automation is waiting for.
+    private func power(_ automation: Automation) -> some View {
+        let idle = automation.steps.isEmpty
+        return HStack(spacing: 10) {
+            Button {
+                var next = automation
+                next.isOn.toggle()
+                actions.change(next)
+            } label: {
+                OnOff(on: automation.isOn)
+            }
+            .buttonStyle(.plain)
+            .disabled(idle)
+            .opacity(idle ? 0.4 : 1)
+            .help(automation.isOn ? Branding.Copy.switchOff : Branding.Copy.switchOn)
+            .accessibilityLabel(Branding.Copy.runsByItself)
+            .accessibilityAddTraits(automation.isOn ? .isSelected : [])
+            VStack(alignment: .leading, spacing: 1) {
+                Text(automation.isOn ? Branding.Copy.runsByItself : Branding.Copy.switchedOff)
+                    .font(.system(size: 12.5, weight: .semibold))
+                // The next time moves on while the page is open.
+                TimelineView(.everyMinute) { moment in
+                    Text(AutomationWords(state: state).status(automation, now: max(moment.date, Date())))
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Graphite.soft)
+                }
+            }
+            .lineLimit(1)
         }
     }
 
@@ -130,16 +203,23 @@ struct AutomationsPage: View {
             Spacer(minLength: 0)
             Text(Branding.Copy.automationsEmptyTitle).font(.system(size: 22, weight: .semibold))
             Text(Branding.Copy.automationsEmptyBody).foregroundStyle(Graphite.soft).padding(.bottom, 18)
-            HStack(alignment: .top, spacing: 16) {
-                ForEach(Array(state.starters.enumerated()), id: \.offset) { _, trigger in
-                    StarterCard(trigger: trigger) { actions.create(trigger) }
-                }
+            VStack(spacing: 14) {
+                starterRow(state.starters.prefix(4))
+                starterRow(state.starters.dropFirst(4))
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.top, Graphite.titleBand)
+    }
+
+    private func starterRow(_ triggers: ArraySlice<Trigger>) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            ForEach(Array(triggers.enumerated()), id: \.offset) { _, trigger in
+                StarterCard(trigger: trigger) { actions.create(trigger) }
+            }
+        }
     }
 
     @ViewBuilder
@@ -194,8 +274,8 @@ private struct StarterCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 14)
-            .frame(height: 178)
-            .frame(maxWidth: 200)
+            .frame(height: 164)
+            .frame(maxWidth: 184)
             .background(shape.fill(Graphite.shell))
             .overlay(shape.strokeBorder(hovered ? Graphite.markLine : Graphite.line, lineWidth: 1.5))
             .contentShape(shape)
@@ -213,6 +293,8 @@ extension Trigger {
         case .appQuits: "xmark.rectangle"
         case .time: "clock"
         case .wake: "sunrise"
+        case .displayGone: "powerplug"
+        case .shortcut: "keyboard"
         }
     }
 }
@@ -226,6 +308,7 @@ extension AutomationStep {
         case .hideOthers: "eye.slash"
         case .link: "link"
         case .sound: "speaker.wave.2"
+        case .wait: "hourglass"
         }
     }
 }

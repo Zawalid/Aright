@@ -28,10 +28,14 @@ public struct RunReport: Equatable, Sendable {
     public let outcome: Outcome?
     /// Whether this is the undoing after a trigger was over.
     public let ending: Bool
+    /// Whether this was a try whose doing can be put back.
+    public let undoable: Bool
 
     public init(
-        automation: UUID, skipped: [AutomationStep], stopped: Bool, outcome: Outcome?, ending: Bool = false
+        automation: UUID, skipped: [AutomationStep], stopped: Bool, outcome: Outcome?, ending: Bool = false,
+        undoable: Bool = false
     ) {
+        self.undoable = undoable
         self.ending = ending
         self.automation = automation
         self.skipped = skipped
@@ -48,6 +52,15 @@ public actor AutomationRunner {
         var chosen: String
     }
 
+    private struct Tried {
+        let automation: UUID
+        let record: UUID
+        let sound: Sounded?
+    }
+
+    /// How often a wait looks whether it is still wanted.
+    private static let look = Duration.milliseconds(250)
+
     private let engine: Engine
     private let library: AutomationLibrary
     private let layouts: any LayoutProviding
@@ -55,6 +68,9 @@ public actor AutomationRunner {
     private let system: any WindowSystem
     private let launcher: any Launching
     private let sound: any SoundSwitching
+    private let pause: @Sendable (Duration) async -> Void
+    /// The last try, while what it did can still be put back.
+    private var tried: Tried?
     private var tail: Task<Void, Never>?
     /// Waiting their turn or running; none of these starts a second time.
     private var coming: Set<UUID> = []
@@ -66,8 +82,10 @@ public actor AutomationRunner {
 
     public init(
         engine: Engine, library: AutomationLibrary, layouts: any LayoutProviding, shapes: any ShapeProviding,
-        system: any WindowSystem, launcher: any Launching, sound: any SoundSwitching
+        system: any WindowSystem, launcher: any Launching, sound: any SoundSwitching,
+        pause: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     ) {
+        self.pause = pause
         self.engine = engine
         self.library = library
         self.layouts = layouts
@@ -104,6 +122,36 @@ public actor AutomationRunner {
         return await inTurn { await self.work(ends: [], starts: [id], trying: true) }.first
     }
 
+    /// Undoes what the last try of this one did. Nil when there is nothing to undo.
+    public func putBackTry(_ id: UUID) async -> RunReport? {
+        await inTurn { await self.undoTry(id) }.first
+    }
+
+    /// Forgets the last try of this one, or of any, leaving things as they are.
+    public func dropTry(_ id: UUID? = nil) async {
+        guard let last = tried, id == nil || last.automation == id else { return }
+        tried = nil
+        await engine.discard(last.record)
+    }
+
+    private func undoTry(_ id: UUID) async -> [RunReport] {
+        guard let last = tried, last.automation == id else { return [] }
+        guard system.isTrusted else {
+            return [RunReport(automation: id, skipped: [], stopped: false, outcome: .needsPermission, ending: true)]
+        }
+        tried = nil
+        let soundBack = restore(last.sound)
+        let outcome = await engine.end(last.record)
+        guard outcome == .restored || soundBack else { return [] }
+        return [RunReport(automation: id, skipped: [], stopped: false, outcome: .restored, ending: true)]
+    }
+
+    /// Goes back to the output there was, unless the person has chosen another since.
+    private func restore(_ heard: Sounded?) -> Bool {
+        guard let heard, sound.current() == heard.chosen else { return false }
+        return sound.choose(heard.before)
+    }
+
     private func inTurn(_ work: @escaping @Sendable () async -> [RunReport]) async -> [RunReport] {
         let previous = tail
         let task = Task {
@@ -138,7 +186,7 @@ public actor AutomationRunner {
         return reports
     }
 
-    /// A try has no trigger that could be over, so it leaves nothing to undo later; put back still undoes it.
+    /// A try has no trigger that could be over, so nothing of it is undone later unless the person asks.
     private func run(_ automation: Automation, trying: Bool) async -> (RunReport, byPerson: Bool) {
         let id = automation.id
         var skipped: [AutomationStep] = []
@@ -149,22 +197,29 @@ public actor AutomationRunner {
         let ends = automation.trigger.canEnd && !trying
         // A try keeps its moves apart from those of a real run still waiting for its ending.
         let record = trying ? UUID() : id
-        let report = { (stopped: Bool) in
-            RunReport(automation: id, skipped: skipped, stopped: stopped, outcome: outcome)
-        }
         guard system.isTrusted else {
-            outcome = .needsPermission
-            return (report(true), false)
+            return (RunReport(automation: id, skipped: [], stopped: true, outcome: .needsPermission), false)
         }
+        if trying { await dropTry() }
         await engine.waitForPerson()
         await engine.resume(record)
         let requests = await engine.requests
         // What a screen starts goes to that screen.
         let screen = await connected(automation.trigger)
         if ends { active[id] = automation.putsBack }
+        // What a try did to the sound.
+        var heard: Sounded?
+        // Set when it stops part way: true when the person took over.
+        var halted: Bool?
         for step in automation.steps {
-            if cancelled.contains(id) { return (report(true), false) }
-            if await engine.requests != requests { return (report(true), true) }
+            if cancelled.contains(id) {
+                halted = false
+                break
+            }
+            if await engine.requests != requests {
+                halted = true
+                break
+            }
             switch step {
             case .layout(let wanted):
                 guard let layout = layouts.layouts.first(where: { $0.id == wanted }) else {
@@ -203,15 +258,43 @@ public actor AutomationRunner {
                 }
                 skipped.append(step)
             case .sound(let uid, _):
-                if !choose(uid, for: automation, ends: ends) { skipped.append(step) }
+                let before = sound.current()
+                if !choose(uid, for: automation, ends: ends) {
+                    skipped.append(step)
+                } else if trying, let before = heard?.before ?? before {
+                    heard = Sounded(before: before, chosen: uid)
+                }
+            case .wait(let seconds):
+                await wait(.seconds(seconds), in: id, since: requests)
             }
             if outcome == .superseded {
-                return (report(true), !cancelled.contains(id))
+                halted = !cancelled.contains(id)
+                break
             }
         }
-        let overtaken = await engine.requests != requests
-        if !ends { await engine.discard(record) }
-        return (report(cancelled.contains(id)), overtaken)
+        var overtaken = halted ?? false
+        if halted == nil { overtaken = await engine.requests != requests }
+        var undoable = false
+        if trying {
+            let moved = await engine.holds(record)
+            undoable = moved || heard.map { $0.before != $0.chosen } ?? false
+            if undoable { tried = Tried(automation: id, record: record, sound: heard) }
+        }
+        if !ends, !undoable { await engine.discard(record) }
+        let report = RunReport(
+            automation: id, skipped: skipped, stopped: halted != nil || cancelled.contains(id), outcome: outcome,
+            undoable: undoable)
+        return (report, overtaken)
+    }
+
+    /// Waits, giving up as soon as the person takes over or the trigger is over.
+    private func wait(_ time: Duration, in id: UUID, since requests: Int) async {
+        var left = time
+        while left > .zero, !cancelled.contains(id) {
+            if await engine.requests != requests { return }
+            await pause(Self.look)
+            left -= Self.look
+        }
     }
 
     private func connected(_ trigger: Trigger) async -> ScreenID? {
@@ -247,8 +330,7 @@ public actor AutomationRunner {
             await engine.discard(id)
             return nil
         }
-        var soundBack = false
-        if let heard, sound.current() == heard.chosen { soundBack = sound.choose(heard.before) }
+        let soundBack = restore(heard)
         let outcome = await engine.end(id)
         guard outcome == .restored || soundBack else { return nil }
         return RunReport(automation: id, skipped: [], stopped: false, outcome: .restored, ending: true)

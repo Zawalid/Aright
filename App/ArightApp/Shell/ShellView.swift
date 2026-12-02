@@ -54,7 +54,8 @@ struct ShellView: View {
                                 var next = automation
                                 next.isOn.toggle()
                                 automations.change(next)
-                            }, create: { automations.create($0, name: Branding.Copy.automationName) })
+                            }, create: { automations.create($0, name: Branding.Copy.automationName) },
+                            actions: automationList)
                     case .now, .apps, .settings:
                         EmptyView()
                     }
@@ -65,6 +66,18 @@ struct ShellView: View {
         }
         .ignoresSafeArea()
         .background(Graphite.shell)
+    }
+
+    private var automationList: AutomationListActions {
+        var actions = AutomationListActions()
+        actions.duplicate = { id in
+            guard let name = automations.screen.automations.first(where: { $0.id == id })?.name else { return }
+            automations.duplicate(id, name: name)
+        }
+        actions.move = automations.move(_:onto:)
+        actions.shift = automations.move(_:by:)
+        actions.delete = automations.delete
+        return actions
     }
 
     private var page: some View {
@@ -82,7 +95,7 @@ struct ShellView: View {
                     openPermission: system.openPermission, allowed: system.allowed, undoOpen: undoOpen,
                     keepAsShape: keepAsShape, shapes: shapes.shapes)
             case .automations:
-                AutomationsHost(model: automations, icons: icons, tryIt: tryAutomation)
+                AutomationsHost(model: automations, settings: settings, icons: icons, tryIt: tryAutomation)
             case .apps:
                 AppsPage(rows: apps.rows, icons: icons, actions: AppsActions.following(apps))
                     .task { await apps.refresh() }

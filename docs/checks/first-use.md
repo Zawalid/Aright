@@ -209,3 +209,19 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 - [ ] "Opens on": a second screen, and "The screen you are on"
 - [ ] Open a layout, come back to its page, "Undo open": windows return and hidden apps show; opened apps stay open
 - [ ] "New from a shape" in the sidebar and on the empty page; "Save as a shape" lands on the Shapes page
+
+## Automations
+
+- [ ] The switch under the picture switches on and off, and the line beside it says what is awaited.
+- [ ] Duplicate makes a copy below, switched off; Delete offers Undo.
+- [ ] A row in the sidebar can be dragged to another's place, and right click offers switch, duplicate, move and delete.
+- [ ] Each kind in Add a step adds its step; web page, command and link are typed in the field.
+- [ ] Change on an app, folder or file step opens the chooser; on a page, command or link it reopens the field.
+- [ ] The arrows, dragging a card and right click on a card change the order of the steps.
+- [ ] A folder, file, app or link dropped on the cards is added as a step.
+- [ ] Try it does the steps in the order shown.
+- [ ] A shortcut automation records keys, refuses ones already used, runs on each press and shows in General.
+- [ ] A screen being disconnected starts the automation that waits for that.
+- [ ] A wait step holds back the steps after it; pressing Arrange during it stops the rest.
+- [ ] After Try it, Put back returns windows, hidden apps and sound.
+- [ ] A time can be set to any minute.

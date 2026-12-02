@@ -5,6 +5,7 @@ public enum ShortcutAction: Hashable, Sendable, Codable {
     case arrange, putBack, draw
     case shape(UUID)
     case layout(UUID)
+    case automation(UUID)
 }
 
 public enum ShortcutRefusal: Equatable, Sendable {

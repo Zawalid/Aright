@@ -27,12 +27,16 @@ public enum Trigger: Equatable, Sendable, Codable {
     case appQuits(String)
     case time(DayTime)
     case wake
+    /// A screen with this name is disconnected.
+    case displayGone(String)
+    /// The person presses the keys they gave it.
+    case shortcut
 
     /// Whether there is a moment when it is over: the screen goes, or the app quits.
     public var canEnd: Bool {
         switch self {
         case .display, .appOpens: true
-        case .appQuits, .time, .wake: false
+        case .appQuits, .time, .wake, .displayGone, .shortcut: false
         }
     }
 }
@@ -46,6 +50,10 @@ public enum AutomationStep: Equatable, Sendable, Codable {
     case link(URL)
     /// The output by its lasting identifier, with the name to show while it is not connected.
     case sound(uid: String, name: String)
+    /// Nothing for a while, so that what was opened before has time to be there.
+    case wait(seconds: Int)
+
+    public static let longestWait = 600
 }
 
 public struct Automation: Equatable, Sendable, Codable, Identifiable {
@@ -67,7 +75,10 @@ public struct Automation: Equatable, Sendable, Codable, Identifiable {
     }
 
     public var isValid: Bool {
-        if case .time(let time) = trigger { return time.isValid }
-        return true
+        let waits = steps.allSatisfy { step in
+            if case .wait(let seconds) = step { (1...AutomationStep.longestWait).contains(seconds) } else { true }
+        }
+        if case .time(let time) = trigger { return waits && time.isValid }
+        return waits
     }
 }

@@ -122,6 +122,11 @@ public actor Engine {
         stopped.remove(record)
     }
 
+    /// Whether ending the record would put anything back.
+    public func holds(_ record: UUID) -> Bool {
+        records[record].map { !$0.isEmpty } ?? false
+    }
+
     /// Forgets a record that will never be ended.
     public func discard(_ record: UUID) async {
         await inTurn { await self.forget(record) }

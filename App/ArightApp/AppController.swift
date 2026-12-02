@@ -31,7 +31,8 @@ final class AppController {
     private let afterShapes: Later
     private lazy var shortcuts = ShortcutCenter(hotKeys: hotKeys, aim: { [unowned self] in aim })
     private lazy var settings = SettingsModel(
-        store: store, shapes: library, layouts: layoutLibrary, keys: shortcuts, login: SystemLoginItem(),
+        store: store, shapes: library, layouts: layoutLibrary, automations: automationLibrary, keys: shortcuts,
+        login: SystemLoginItem(),
         dockChanged: { stays in NSApp.setActivationPolicy(stays ? .regular : NSApp.activationPolicy()) },
         appearanceChanged: { $0.apply() },
         changed: { [model, menuModel] in
@@ -57,6 +58,8 @@ final class AppController {
         changed: { [weak self] in
             guard let self else { return }
             watch.start(times: automations.times)
+            // Which of them keys can start may have changed.
+            settings.refresh()
         },
         ended: { [weak self] in self?.ran($0) },
         history: RunHistory(file: URL.applicationSupportDirectory.appendingPathComponent("Aright/history.json")))
@@ -168,7 +171,10 @@ final class AppController {
         Task {
             let outcome = route == .arrange ? await engine.arrange() : await engine.putBack()
             // Everything put back takes the last opening with it.
-            if route != .arrange { await layouts.noteUndone() }
+            if route != .arrange {
+                await layouts.noteUndone()
+                automations.noteUndone()
+            }
             report(outcome)
         }
     }
@@ -182,6 +188,9 @@ final class AppController {
             aim.interrupt()
             Task { report(await engine.arrange(shape: id)) }
         case .layout(let id): Task { report(await apply(id)) }
+        case .automation(let id):
+            aim.interrupt()
+            happened(.shortcut(id))
         case .arrange: break
         }
     }

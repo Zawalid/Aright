@@ -8,7 +8,8 @@ struct AutomationSide: View {
     let icons: any IconProviding
     let actions: AutomationsActions
     let adding: Bool
-    var typing: OpenItemKind?
+    var typing: AutomationsUI.Typing?
+    var shortcut = ShortcutEntry()
 
     @State private var text = ""
 
@@ -18,6 +19,7 @@ struct AutomationSide: View {
     var body: some View {
         ScrollViewReader { reader in
             column
+                .onChange(of: typing, initial: true) { text = typing?.text ?? "" }
                 // What was just opened is at the top, wherever the column had been scrolled to.
                 .onChange(of: adding) { if adding { reader.scrollTo(Self.top, anchor: .top) } }
                 .onChange(of: typing) { if typing != nil { reader.scrollTo(Self.top, anchor: .top) } }
@@ -33,9 +35,7 @@ struct AutomationSide: View {
                 SideSection(title: Branding.Copy.addStep, first: true) { menu }
             }
             if let typing {
-                SideSection(
-                    title: typing == .command ? Branding.Copy.addCommand : Branding.Copy.linkStep, first: !adding
-                ) { entry(typing) }
+                SideSection(title: title(typing.entry), first: !adding) { entry(typing) }
             }
             SideSection(title: Branding.Copy.startsWhen, first: !adding && typing == nil) {
                 VStack(alignment: .leading, spacing: 8) { trigger }
@@ -63,6 +63,7 @@ struct AutomationSide: View {
                     VStack(alignment: .leading, spacing: 6) {
                         content(step, at: index)
                         note(for: step)
+                        tools(step, at: index)
                     }
                     .padding(.top, 5)
                     Spacer(minLength: 0)
@@ -73,6 +74,45 @@ struct AutomationSide: View {
                 .padding(.vertical, 6)
             }
         }
+    }
+
+    /// What can be done to a step besides its own choices.
+    @ViewBuilder
+    private func tools(_ step: AutomationStep, at index: Int) -> some View {
+        let several = automation.steps.count > 1
+        if step.canBeTypedOrChosen || several {
+            HStack(spacing: 4) {
+                if step.canBeTypedOrChosen {
+                    Button(Branding.Copy.changeStep) { actions.editStep(index, automation.id) }
+                        .buttonStyle(QuietButtonStyle(height: 24))
+                }
+                if several {
+                    HStack(spacing: 0) {
+                        arrow("arrow.up", Branding.Copy.moveEarlier, from: index, to: index - 1)
+                        Rectangle().fill(Graphite.line).frame(width: 1, height: 12)
+                        arrow("arrow.down", Branding.Copy.moveLater, from: index, to: index + 1)
+                    }
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Graphite.hover))
+                }
+            }
+        }
+    }
+
+    private func arrow(_ symbol: String, _ title: String, from: Int, to: Int) -> some View {
+        let possible = automation.steps.indices.contains(to)
+        return Button {
+            actions.moveStep(from, to, automation.id)
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(possible ? Graphite.text : Graphite.soft.opacity(0.45))
+                .frame(width: 28, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!possible)
+        .help(title)
+        .accessibilityLabel(title)
     }
 
     private var runs: some View {
@@ -122,6 +162,43 @@ struct AutomationSide: View {
             weekdays(time)
         case .wake:
             Text(Branding.Copy.onWake)
+        case .displayGone(let name):
+            choice(name.isEmpty ? Branding.Copy.chooseOne : name, width: Self.field) {
+                ForEach(state.displays, id: \.self) { display in
+                    Button(display) { change { $0.trigger = .displayGone(display) } }
+                }
+            }
+            Text(Branding.Copy.disconnects)
+        case .shortcut:
+            keys
+        }
+    }
+
+    @ViewBuilder
+    private var keys: some View {
+        let current = state.shortcuts[automation.id]
+        HStack(spacing: 8) {
+            Text(Branding.Copy.youPress)
+            Spacer(minLength: 0)
+            if current != nil, !shortcut.listening {
+                Button {
+                    actions.clearKeys(automation.id)
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Graphite.soft)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Branding.Copy.clearShortcut(automation.name))
+            }
+            ShortcutButton(keys: current?.display, listening: shortcut.listening) {
+                actions.recordKeys(automation.id)
+            }
+            .accessibilityLabel(Branding.Copy.shortcutFor(automation.name))
+        }
+        if let note = shortcut.note {
+            Text(note)
+                .font(.system(size: 12))
+                .foregroundStyle(Graphite.danger)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -148,11 +225,17 @@ struct AutomationSide: View {
         }
         Text(":")
         choice(String(format: "%02d", time.minute), width: 62) {
-            ForEach(Array(stride(from: 0, to: 60, by: 5)), id: \.self) { minute in
-                Button(String(format: "%02d", minute)) {
-                    change { $0.trigger = .time(DayTime(hour: time.hour, minute: minute, weekdays: time.weekdays)) }
-                }
+            ForEach(Array(stride(from: 0, to: 60, by: 5)), id: \.self) { minuteButton($0, time) }
+            Divider()
+            Menu(Branding.Copy.everyMinute) {
+                ForEach(0..<60, id: \.self) { minuteButton($0, time) }
             }
+        }
+    }
+
+    private func minuteButton(_ minute: Int, _ time: DayTime) -> some View {
+        Button(String(format: "%02d", minute)) {
+            change { $0.trigger = .time(DayTime(hour: time.hour, minute: minute, weekdays: time.weekdays)) }
         }
     }
 
@@ -242,6 +325,13 @@ struct AutomationSide: View {
         case .link(let address):
             Text(Branding.Copy.linkStep)
             Text(address.absoluteString).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
+        case .wait(let seconds):
+            Text(Branding.Copy.waitStep)
+            choice(Branding.Copy.waitLength(seconds), width: 180) {
+                ForEach([1, 2, 3, 5, 10, 15, 30, 60, 120, 300], id: \.self) { length in
+                    Button(Branding.Copy.waitLength(length)) { replace(index, .wait(seconds: length)) }
+                }
+            }
         case .sound(let uid, let name):
             Text(Branding.Copy.soundStep)
             choice(state.outputs.first { $0.uid == uid }?.name ?? name, width: 180) {
@@ -262,60 +352,73 @@ struct AutomationSide: View {
         }
     }
 
-    /// The kinds of step, each added with a first choice that can then be changed.
+    /// The kinds of step. Those with a list of their own are added with a first choice that can then be changed.
     private var menu: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let layout = state.layouts.first { kind(.layout(layout.id)) }
-            if let shape = state.shapes.first { kind(.shape(shape.id)) }
-            openRow
-            kind(.hideOthers(kept: []))
-            row("link", Branding.Copy.stepKind(.link(URL(fileURLWithPath: "/")))) { start(.web) }
-            if let output = state.outputs.first { kind(.sound(uid: output.uid, name: output.name)) }
+            kind(
+                state.layouts.first.map { .layout($0.id) }, Branding.Copy.stepKind(.layout(automation.id)),
+                symbol: "square.stack", missing: Branding.Copy.noLayoutsYet)
+            kind(
+                state.shapes.first.map { .shape($0.id) }, Branding.Copy.stepKind(.shape(automation.id)),
+                symbol: "rectangle.split.2x1", missing: Branding.Copy.noShapesYet)
+            opening(.app, Branding.Copy.openAppStep)
+            opening(.folder, Branding.Copy.openFolderStep)
+            opening(.file, Branding.Copy.openFileStep)
+            row("globe", Branding.Copy.webPageStep) { start(.page) }
+            row("terminal", Branding.Copy.runCommandStep, note: Branding.Copy.commandStepNote) { start(.command) }
+            row("link", Branding.Copy.stepKind(.link(URL(fileURLWithPath: "/"))), note: Branding.Copy.linkStepNote) {
+                start(.link)
+            }
+            kind(.hideOthers(kept: []), Branding.Copy.hideStep, symbol: "eye.slash", missing: "")
+            kind(
+                state.outputs.first.map { .sound(uid: $0.uid, name: $0.name) },
+                Branding.Copy.stepKind(.sound(uid: "", name: "")), symbol: "speaker.wave.2",
+                missing: Branding.Copy.noOutputs)
+            row("hourglass", Branding.Copy.waitStep, note: Branding.Copy.waitNote) {
+                actions.add(.wait(seconds: 3), automation.id)
+                actions.openSteps(nil)
+            }
             row("xmark", Branding.Copy.cancel) { actions.openSteps(nil) }
         }
         .padding(.horizontal, 6)
     }
 
-    private var openRow: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "arrow.up.forward.app").foregroundStyle(Graphite.soft).frame(width: 18)
-            Text(Branding.Copy.stepKind(.open(.app("")))).lineLimit(1).fixedSize()
-            Spacer(minLength: 4)
-            ForEach([OpenItemKind.app, .folder, .file, .command], id: \.self) { kind in
-                Button {
-                    if kind == .command {
-                        start(kind)
-                    } else {
-                        actions.openSteps(nil)
-                        actions.chooseToOpen(automation.id, kind)
-                    }
-                } label: {
-                    Image(systemName: kind.symbol).frame(width: 24, height: 24)
-                }
-                .buttonStyle(.plain)
-                .help(kind.title)
-                .accessibilityLabel(kind.title)
-            }
+    private func opening(_ kind: OpenItemKind, _ title: String) -> some View {
+        row(kind.symbol, title) {
+            actions.openSteps(nil)
+            actions.chooseToOpen(automation.id, kind)
         }
-        .padding(.horizontal, 8)
-        .frame(height: 30)
     }
 
-    private func start(_ kind: OpenItemKind) {
-        text = ""
+    private func start(_ entry: AutomationsUI.Entry) {
         actions.openSteps(nil)
-        actions.type(AutomationsUI.Typing(automation: automation.id, kind: kind))
+        actions.type(AutomationsUI.Typing(automation: automation.id, entry: entry))
     }
 
-    private func entry(_ kind: OpenItemKind) -> some View {
-        let command = kind == .command
-        let example = command ? Branding.Copy.commandExample : Branding.Copy.linkExample
+    private func title(_ entry: AutomationsUI.Entry) -> String {
+        switch entry {
+        case .page: Branding.Copy.webPageStep
+        case .command: Branding.Copy.runCommandStep
+        case .link: Branding.Copy.linkStep
+        }
+    }
+
+    private func entry(_ typing: AutomationsUI.Typing) -> some View {
+        let command = typing.entry == .command
+        let example =
+            switch typing.entry {
+            case .page: Branding.Copy.webPageExample
+            case .command: Branding.Copy.commandExample
+            case .link: Branding.Copy.linkExample
+            }
         return VStack(alignment: .trailing, spacing: 8) {
             Group {
                 if Graphite.offscreen {
-                    Text(example).foregroundStyle(Graphite.soft).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(typing.text.isEmpty ? example : typing.text)
+                        .foregroundStyle(typing.text.isEmpty ? Graphite.soft : Graphite.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    TextField(example, text: $text).textFieldStyle(.plain).onSubmit { submit(kind) }
+                    TextField(example, text: $text).textFieldStyle(.plain).onSubmit { submit(typing) }
                 }
             }
             .font(.system(size: 12, design: command ? .monospaced : .default))
@@ -325,43 +428,63 @@ struct AutomationSide: View {
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Graphite.desk))
             HStack(spacing: 8) {
                 Button(Branding.Copy.cancel) { actions.type(nil) }.buttonStyle(QuietButtonStyle(height: 26))
-                Button(Branding.Copy.addLabel) { submit(kind) }.buttonStyle(AccentButtonStyle(height: 26))
+                Button(typing.index == nil ? Branding.Copy.addLabel : Branding.Copy.saveStep) { submit(typing) }
+                    .buttonStyle(AccentButtonStyle(height: 26))
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
     }
 
-    private func submit(_ kind: OpenItemKind) {
+    private func submit(_ typing: AutomationsUI.Typing) {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
-        if kind == .command {
-            actions.add(.open(.command(words)), automation.id)
-        } else if let address = LinkText.url(from: words) {
-            actions.add(.link(address), automation.id)
+        let step: AutomationStep
+        if typing.entry == .command {
+            step = .open(.command(words))
+        } else {
+            // What is not an address stays in the field, to be put right.
+            guard let address = LinkText.url(from: words) else { return }
+            step = typing.entry == .page ? .open(.web(address)) : .link(address)
+        }
+        if let index = typing.index {
+            actions.replaceStep(index, step, automation.id)
+        } else {
+            actions.add(step, automation.id)
         }
         actions.type(nil)
     }
 
-    private func kind(_ step: AutomationStep) -> some View {
-        row(step.symbol, Branding.Copy.stepKind(step)) {
-            change { $0.steps.append(step) }
+    /// A step added as it is. With nothing to put in it, the row says what is missing.
+    private func kind(_ step: AutomationStep?, _ title: String, symbol: String, missing: String) -> some View {
+        row(symbol, title, note: step == nil ? missing : nil, enabled: step != nil) {
+            guard let step else { return }
+            actions.add(step, automation.id)
             actions.openSteps(nil)
         }
     }
 
-    private func row(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+    private func row(
+        _ symbol: String, _ title: String, note: String? = nil, enabled: Bool = true, action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: symbol).foregroundStyle(Graphite.soft).frame(width: 18)
-                Text(title)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                    if let note {
+                        Text(note).font(.system(size: 11)).foregroundStyle(Graphite.soft)
+                    }
+                }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8)
-            .frame(height: 30)
+            .frame(minHeight: note == nil ? 30 : 40)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.45)
     }
 
     private var ending: some View {
@@ -389,11 +512,7 @@ struct AutomationSide: View {
 
     private func remove(_ index: Int) -> some View {
         Button {
-            change { automation in
-                automation.steps.remove(at: index)
-                // With nothing to do it cannot be on.
-                if automation.steps.isEmpty { automation.isOn = false }
-            }
+            actions.removeStep(index, automation.id)
         } label: {
             Image(systemName: "xmark")
         }

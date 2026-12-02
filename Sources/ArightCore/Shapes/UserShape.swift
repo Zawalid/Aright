@@ -33,9 +33,12 @@ public struct UserShape: Equatable, Sendable, Codable, Identifiable {
     public var inCycle: Bool
     /// The kind of screen it was drawn for.
     public var orientation: Orientation
+    /// The one screen it comes up on, by name. Nil is any screen of its kind.
+    public var screenName: String?
 
     public init(
-        id: UUID, name: String, partition: Partition, rules: [SeatRule], inCycle: Bool, orientation: Orientation
+        id: UUID, name: String, partition: Partition, rules: [SeatRule], inCycle: Bool, orientation: Orientation,
+        screenName: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -43,15 +46,24 @@ public struct UserShape: Equatable, Sendable, Codable, Identifiable {
         self.rules = rules
         self.inCycle = inCycle
         self.orientation = orientation
+        self.screenName = screenName
     }
 
     public var isValid: Bool {
         rules.count == partition.seats.count && rules.filter { $0 == .inUse }.count == 1
     }
 
+    /// The same shape turned on its side, for the other kind of screen.
+    public func turned(id: UUID, name: String) -> UserShape {
+        UserShape(
+            id: id, name: name, partition: partition.transposed, rules: rules, inCycle: inCycle,
+            orientation: orientation == .landscape ? .portrait : .landscape)
+    }
+
     /// Whether there are enough windows to show it on such a screen.
-    public func isOffered(windows: Int, orientation: Orientation) -> Bool {
-        isValid && orientation == self.orientation && windows >= rules.filter(\.needsAWindow).count
+    public func isOffered(windows: Int, orientation: Orientation, screen: String? = nil) -> Bool {
+        isValid && orientation == self.orientation && (screenName == nil || screenName == screen)
+            && windows >= rules.filter(\.needsAWindow).count
     }
 }
 

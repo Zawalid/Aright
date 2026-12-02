@@ -60,6 +60,82 @@ public struct ShapeEditor: Equatable, Sendable {
         return nearest
     }
 
+    /// Whether a value sits on a snap line or beside one of the others, so that a guide can be drawn there.
+    public static func isSnapped(_ value: CGFloat, to others: [CGFloat]) -> Bool {
+        (others + lines).contains { abs($0 - value) < 0.0005 }
+    }
+
+    // MARK: Exact sizes
+
+    /// Whether a box has a line beside it that sets its width (`horizontal`) or height.
+    public func canSize(_ seat: Int, axis: LayoutNode.Axis) -> Bool {
+        line(beside: seat, axis: axis) != nil
+    }
+
+    /// Gives a box this share of the screen across or down, by moving the line beside it. Nothing happens to a box
+    /// that spans the whole screen that way.
+    public mutating func size(_ seat: Int, axis: LayoutNode.Axis, to share: CGFloat) -> EditRefusal? {
+        guard shape.partition.seats.indices.contains(seat), let found = line(beside: seat, axis: axis) else {
+            return nil
+        }
+        let frame = shape.partition.seats[seat]
+        let across = axis == .horizontal
+        let position =
+            found.isBefore
+            ? (across ? frame.minX : frame.minY) + share : (across ? frame.maxX : frame.maxY) - share
+        return move(found.line, to: position, snapping: false)
+    }
+
+    /// The line after the box if there is one, else the line before it.
+    private func line(beside seat: Int, axis: LayoutNode.Axis) -> (line: Divider, isBefore: Bool)? {
+        let along = dividers.filter { $0.axis == axis }
+        if let after = along.first(where: { $0.before.contains(seat) }) { return (after, true) }
+        if let ahead = along.first(where: { $0.after.contains(seat) }) { return (ahead, false) }
+        return nil
+    }
+
+    /// Gives the parts of every split the same share.
+    public mutating func equalize() -> EditRefusal? {
+        let side: CGFloat = 1_000_000
+        let frames = Self.even(shape.partition.tree()).frames(
+            in: CGRect(x: 0, y: 0, width: side, height: side), gap: 0)
+        let seats = shape.partition.seats.indices.compactMap { index in
+            frames[index].map {
+                CGRect(x: $0.minX / side, y: $0.minY / side, width: $0.width / side, height: $0.height / side)
+            }
+        }
+        guard seats.count == shape.partition.seats.count else { return nil }
+        return commit(seats, shape.rules)
+    }
+
+    private static func even(_ node: LayoutNode) -> LayoutNode {
+        guard case .split(let axis, let parts) = node else { return node }
+        return .split(axis, parts.map { LayoutNode.Part(1 / CGFloat(parts.count), even($0.node)) })
+    }
+
+    // MARK: Order
+
+    /// Two boxes trade what goes in them. The boxes stay where they are.
+    public mutating func swapContents(_ first: Int, _ second: Int) {
+        guard shape.rules.indices.contains(first), shape.rules.indices.contains(second), first != second else {
+            return
+        }
+        var rules = shape.rules
+        rules.swapAt(first, second)
+        _ = commit(shape.partition.seats, rules)
+    }
+
+    /// Moves a box to another place in the numbering, which is the order windows fill the boxes in.
+    public mutating func reorder(_ seat: Int, to place: Int) {
+        let count = shape.rules.count
+        guard (0..<count).contains(seat), (0..<count).contains(place), seat != place else { return }
+        var order = Array(0..<count)
+        order.insert(order.remove(at: seat), at: place)
+        let chosen = selected
+        _ = commit(order.map { shape.partition.seats[$0] }, order.map { shape.rules[$0] })
+        selected = chosen.flatMap { order.firstIndex(of: $0) }
+    }
+
     public func canSplit(_ seat: Int, sideBySide: Bool) -> Bool {
         let seats = shape.partition.seats
         guard seats.indices.contains(seat), seats.count < Partition.maximumSeats else { return false }
@@ -225,6 +301,16 @@ public struct ShapeEditor: Equatable, Sendable {
                 across
                 ? CGRect(x: value, y: seat.minY, width: seat.maxX - value, height: seat.height)
                 : CGRect(x: seat.minX, y: value, width: seat.width, height: seat.maxY - value)
+        }
+        return commit(seats, shape.rules)
+    }
+
+    /// Turns the shape over: left becomes right, or top becomes bottom. Each box keeps its rule.
+    public mutating func flip(sideToSide: Bool) -> EditRefusal? {
+        let seats = shape.partition.seats.map { seat in
+            sideToSide
+                ? CGRect(x: 1 - seat.maxX, y: seat.minY, width: seat.width, height: seat.height)
+                : CGRect(x: seat.minX, y: 1 - seat.maxY, width: seat.width, height: seat.height)
         }
         return commit(seats, shape.rules)
     }

@@ -18,6 +18,9 @@ public struct SeatApp: Equatable, Sendable, Identifiable {
 public enum ShapesMessage: Equatable, Sendable {
     case cannotCapture(Capture.Failure)
     case library(LibraryProblem)
+    case imported(Int, leftOut: Int)
+    case cannotImport(ShapeImportRefusal)
+    case cannotExport
 }
 
 /// The state behind the Shapes page and the drawing overlay. On the page every change is saved as it is made; a drawing
@@ -35,17 +38,24 @@ public final class ShapesModel {
     public private(set) var screen: ScreenInfo?
     /// The apps with a window open on that screen.
     public private(set) var apps: [SeatApp] = []
+    /// The windows a press would work with on that screen, the one in use first.
+    public private(set) var windows: [ManagedWindow] = []
     /// The windows on that screen as a shape, when they can be one.
     public private(set) var captured: UserShape?
     public private(set) var captureProblem: Capture.Failure?
     /// The shape just deleted, which can be brought back.
     public private(set) var deleted: UserShape?
+    /// The numbers of windows the open shape comes first for.
+    public private(set) var startsFirst: Set<Int> = []
 
     private static let quiet = Duration.milliseconds(200)
 
     private let library: ShapeLibrary
     private let system: any WindowSystem
     private let preference: @Sendable (String) -> AppPreference
+    private let kind: @Sendable (String) -> AppKind?
+    private let minimum: @Sendable (String) -> CGSize?
+    private let choices: (any ChoiceStore)?
     private let autosaves: Bool
     private let changed: @Sendable () async -> Void
     private var telling: Task<Void, Never>?
@@ -55,12 +65,18 @@ public final class ShapesModel {
 
     public init(
         library: ShapeLibrary, system: any WindowSystem,
-        preference: @escaping @Sendable (String) -> AppPreference, autosaves: Bool = true,
+        preference: @escaping @Sendable (String) -> AppPreference,
+        kind: @escaping @Sendable (String) -> AppKind? = { _ in nil },
+        minimum: @escaping @Sendable (String) -> CGSize? = { _ in nil }, choices: (any ChoiceStore)? = nil,
+        autosaves: Bool = true,
         changed: @escaping @Sendable () async -> Void = {}
     ) {
         self.library = library
         self.system = system
         self.preference = preference
+        self.kind = kind
+        self.minimum = minimum
+        self.choices = choices
         self.autosaves = autosaves
         self.changed = changed
         shapes = library.shapes
@@ -76,6 +92,8 @@ public final class ShapesModel {
         message = library.problem.map { .library($0) }
         if editor == nil, !isChoosing, let first = shapes.first { show(ShapeEditor(shape: first)) }
         if editor == nil { isChoosing = true }
+        // They may have been chosen from the desk since.
+        findStarts()
     }
 
     /// Lists the shapes again, after they were saved from somewhere else.
@@ -101,6 +119,56 @@ public final class ShapesModel {
         add(template.shape(name: unused(name), orientation: orientation))
     }
 
+    /// Equal boxes, the first for the window in use.
+    public func createGrid(columns: Int, rows: Int, name: String) async {
+        await look(screen: nil)
+        guard let partition = Partition.grid(columns: columns, rows: rows) else { return }
+        let rules = partition.seats.indices.map { $0 == 0 ? SeatRule.inUse : .next }
+        add(
+            UserShape(
+                id: UUID(), name: unused(name), partition: partition, rules: rules, inCycle: true,
+                orientation: orientation))
+    }
+
+    public func create(_ recipe: ShapeRecipe, name: String) async {
+        await look(screen: nil)
+        add(recipe.shape(name: unused(name), orientation: orientation))
+    }
+
+    /// Copies a shape turned on its side, for the other kind of screen, and opens the copy.
+    public func turnedCopy(of id: UUID, name: String) async {
+        guard let shape = library.shapes.first(where: { $0.id == id }) else { return }
+        add(shape.turned(id: UUID(), name: unused(name)))
+    }
+
+    /// Puts a shape where another one is in the list.
+    public func move(_ id: UUID, onto target: UUID) async {
+        guard id != target, let place = library.shapes.firstIndex(where: { $0.id == target }),
+            library.move(id, to: place)
+        else { return }
+        shapes = library.shapes
+        await changed()
+    }
+
+    /// Writes these shapes, or all of them, to a file.
+    public func export(_ ids: [UUID]? = nil, to place: URL) {
+        message = library.export(ids, to: place) ? nil : .cannotExport
+    }
+
+    /// Adds the shapes of a file and opens the first of them.
+    public func importShapes(from place: URL) async {
+        await look(screen: nil)
+        switch library.importing(place) {
+        case .failure(let refusal):
+            message = .cannotImport(refusal)
+        case .success(let added):
+            shapes = library.shapes
+            if let first = added.shapes.first { show(ShapeEditor(shape: first)) }
+            message = .imported(added.shapes.count, leftOut: added.leftOut)
+            await changed()
+        }
+    }
+
     /// A shape from where the windows are: each seat asks for that window's app, the focused one is "in use".
     public func createFromWindows(name: String) async {
         await look(screen: nil)
@@ -109,6 +177,18 @@ public final class ShapesModel {
             return
         }
         add(copy(captured, name: unused(name)))
+    }
+
+    /// Copies a shape of the list, and opens the copy.
+    public func duplicate(id: UUID) async {
+        guard let shape = library.shapes.first(where: { $0.id == id }) else { return }
+        add(copy(shape, name: unused("\(shape.name) copy")))
+    }
+
+    /// Deletes a shape of the list; it can be brought back.
+    public func delete(id: UUID) async {
+        await open(id)
+        await delete()
     }
 
     public func duplicate() async {
@@ -156,6 +236,49 @@ public final class ShapesModel {
 
     public func setInCycle(_ inCycle: Bool) {
         update { $0.inCycle = inCycle }
+    }
+
+    /// How many windows a press seats on one screen.
+    public var windowsPerScreen: Int { choices?.windowsPerScreen ?? 4 }
+
+    /// Makes a press with that many windows begin at the open shape, or stop doing so.
+    public func setStartsFirst(_ first: Bool, windows count: Int) async {
+        guard let choices, let shape = editor?.shape else { return }
+        if first {
+            choices.setPreferredShape(.user(shape.id), count: count, orientation: shape.orientation)
+            setInCycle(true)
+        } else if startsFirst.contains(count) {
+            choices.clearPreferredShape(count: count, orientation: shape.orientation)
+        }
+        findStarts()
+        await changed()
+    }
+
+    /// Keeps the open shape to the screen being worked on, or lets it come up on any of its kind.
+    public func setOnlyThisScreen(_ only: Bool) {
+        let name = screen?.name
+        update { $0.screenName = only ? name : nil }
+    }
+
+    private func findStarts() {
+        guard let choices, let shape = editor?.shape else {
+            startsFirst = []
+            return
+        }
+        startsFirst = Set(
+            (1...Partition.maximumSeats).filter {
+                choices.preferredShape(count: $0, orientation: shape.orientation) == .user(shape.id)
+            })
+    }
+
+    /// Who a press would put in each box of the shape, with the windows on the screen now.
+    public func filled(_ shape: UserShape) -> Filled {
+        Filling.fill(shape, windows: windows, preference: preference, kind: kind)
+    }
+
+    /// The smallest size an app has been seen to insist on.
+    public func minimumSize(for bundleID: String) -> CGSize? {
+        minimum(bundleID)
     }
 
     /// Takes a shape out of the cycle without opening it. It stays in the list, to be put back.
@@ -244,6 +367,7 @@ public final class ShapesModel {
         refusal = nil
         message = nil
         deleted = nil
+        findStarts()
     }
 
     private func update(_ change: (inout UserShape) -> Void) {
@@ -282,7 +406,7 @@ public final class ShapesModel {
     private func copy(_ shape: UserShape, name: String) -> UserShape {
         UserShape(
             id: UUID(), name: name, partition: shape.partition, rules: shape.rules, inCycle: shape.inCycle,
-            orientation: shape.orientation)
+            orientation: shape.orientation, screenName: shape.screenName)
     }
 
     /// The name, numbered if another shape has it.
@@ -309,6 +433,7 @@ public final class ShapesModel {
         let wanted = id ?? candidates?.screen.id ?? snapshot.pointerScreen
         screen = snapshot.screens.first { $0.id == wanted } ?? snapshot.screens.first
         let windows = candidates?.screen.id == screen?.id ? candidates?.ordered ?? [] : []
+        self.windows = windows
         var seen: Set<String> = []
         apps = windows.filter { seen.insert($0.bundleID).inserted }
             .map { SeatApp(bundleID: $0.bundleID, name: $0.appName) }

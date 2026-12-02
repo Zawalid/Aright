@@ -35,6 +35,8 @@ enum Graphite {
     static let ink = pair(0x241800, 0x1C1402)
     static let fine = pair(0x137A43, 0x5BD58F)
     static let danger = pair(0xB4372A, 0xFF7A6B)
+    /// A thing worth a look, short of a problem.
+    static let warn = pair(0xA96A00, 0xF2A33A)
     static let shadow = dynamic(color(0x000000, 0.14), color(0x000000, 0.42))
     /// How strongly a window picture takes its app's colour.
     static let wash = 0.0

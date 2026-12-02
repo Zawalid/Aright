@@ -15,6 +15,11 @@ public struct Filled: Equatable, Sendable {
     public let seats: [SeatFill]
     /// Everyone else, by recency.
     public let waiting: [WindowID]
+
+    public init(seats: [SeatFill], waiting: [WindowID]) {
+        self.seats = seats
+        self.waiting = waiting
+    }
 }
 
 /// Who sits where in a person's shape. The same windows always give the same answer.

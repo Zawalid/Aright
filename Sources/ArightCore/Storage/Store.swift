@@ -21,6 +21,8 @@ public protocol ChoiceStore: AnyObject, Sendable {
     var savedKinds: [String: AppKind?] { get }
     func preferredShape(count: Int, orientation: Orientation) -> ShapeRef?
     func setPreferredShape(_ shape: ShapeRef, count: Int, orientation: Orientation)
+    /// Goes back to the usual first shape for that many windows.
+    func clearPreferredShape(count: Int, orientation: Orientation)
     func resetShapes()
     /// The shares the person gave the splits of a built in shape, by `LayoutNode.key`.
     func shapeSizes(for shape: ShapeID) -> [String: [CGFloat]]
@@ -122,6 +124,14 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         lock.withLock {
             var all = shapes
             all[shapeKey(count, orientation)] = shape
+            write(all, Key.shapes)
+        }
+    }
+
+    public func clearPreferredShape(count: Int, orientation: Orientation) {
+        lock.withLock {
+            var all = shapes
+            all[shapeKey(count, orientation)] = nil
             write(all, Key.shapes)
         }
     }

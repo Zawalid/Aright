@@ -26,6 +26,24 @@ public struct Partition: Equatable, Sendable, Codable {
         self.seats = seats
     }
 
+    /// Equal boxes, read along each row from the top. Nil when there would be none, or more than a shape holds.
+    public static func grid(columns: Int, rows: Int) -> Partition? {
+        guard columns > 0, rows > 0, columns * rows <= maximumSeats else { return nil }
+        let width = 1 / CGFloat(columns)
+        let height = 1 / CGFloat(rows)
+        return Partition(
+            seats: (0..<columns * rows).map { index in
+                CGRect(
+                    x: CGFloat(index % columns) * width, y: CGFloat(index / columns) * height, width: width,
+                    height: height)
+            })
+    }
+
+    /// Across and down swapped. Straight cuts stay straight cuts, so it is still a shape.
+    var transposed: Partition {
+        Partition(unchecked: seats.map { CGRect(x: $0.minY, y: $0.minX, width: $0.height, height: $0.width) })
+    }
+
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let seats = try container.decode([CGRect].self, forKey: .seats)

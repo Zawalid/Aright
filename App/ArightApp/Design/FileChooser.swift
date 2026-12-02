@@ -15,6 +15,14 @@ enum FileChooser {
         return panel.runModal() == .OK ? panel.url : nil
     }
 
+    /// Where to write a file of this kind. Nil when the person gave up.
+    static func place(named name: String, type: UTType) -> URL? {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name
+        panel.allowedContentTypes = [type]
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
     /// Something to be opened later. Nil when nothing was chosen, or the kind is typed.
     static func item(_ kind: OpenItemKind) -> OpenItem? {
         switch kind {

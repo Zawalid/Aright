@@ -175,3 +175,17 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 - [ ] Arrows change the shape, Return arranges, 1 to 6 make that window main, double-click makes a window main
 - [ ] "Ignore this app" moves a window to Ignored, and Include brings it back
 - [ ] Your own shapes in the strip have a badge and a menu (edit, move, leave out)
+
+## Shapes page, to check by hand (not verified)
+
+- [ ] Dragging a line resizes; a dashed guide shows when it catches, and Command drags freely
+- [ ] A box's width and height can be stepped or typed; digits and Delete stay in the field
+- [ ] "Swap with box", the arrows in Boxes and "Make all boxes even" do what they say; Command-Z takes them back
+- [ ] "My windows" shows what a press would do; a box too small for its app has a warning
+- [ ] The grid card builds equal boxes, and the starting points for code, AI chat and writing ask for those apps
+- [ ] An upright copy is drawn tall, with "Try it" off on a wide screen
+- [ ] Export one shape and all shapes, import them back, and import a file that is not shapes
+- [ ] Dragging a shape onto another in the sidebar moves it; so do "Move up" and "Move down"
+- [ ] "Start with this one" for a window count makes the next press with that many windows begin there
+- [ ] A shape kept to one screen is offered there and not on another
+- [ ] A shape's shortcut can be recorded and cleared, and arranges with it

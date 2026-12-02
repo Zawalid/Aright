@@ -217,3 +217,12 @@ private func apart(_ frames: [CGRect]) -> Bool {
     #expect(map.windows.allSatisfy { asked[$0] != nil })
     #expect(apart(map.windows.compactMap { room.system.frame($0.raw) }))
 }
+
+@Test func aShapeKeptToOneScreenIsOfferedOnlyThere() async throws {
+    var here = userShape([.inUse, .next], seats: halves)
+    here.screenName = mainScreen.name
+    var elsewhere = userShape([.inUse, .next], seats: wideAndNarrow)
+    elsewhere.screenName = "Studio Display"
+    let preview = try #require(await Room([here, elsewhere]).engine.preview())
+    #expect(preview.map.entries.compactMap(\.shape.userID) == [here.id])
+}

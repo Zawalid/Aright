@@ -16,6 +16,10 @@ struct SeatBoard: View {
     var touched: () -> Void = {}
     /// False where the choices for a box are shown beside the picture instead of on it.
     var cards = true
+    /// With windows, each box is drawn with the window it would get now.
+    var fills: [Int: ManagedWindow]?
+    /// Boxes with something to look at.
+    var warned: Set<Int> = []
 
     private static let inset: CGFloat = 4
     private static let space = "board"
@@ -35,7 +39,10 @@ struct SeatBoard: View {
                 ForEach(Array(editor.dividers.enumerated()), id: \.offset) { _, divider in
                     handle(divider, in: size)
                 }
-                if let drag = ui.dragged { measure(drag.share, at: drag.at, in: size) }
+                if let drag = ui.dragged {
+                    guide(drag, in: size)
+                    measure(drag.share, at: drag.at, in: size)
+                }
                 if cards, let menu = ui.menu, shown.shape.rules.indices.contains(menu) { card(menu, in: size) }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -57,7 +64,8 @@ struct SeatBoard: View {
         let rule = shown.shape.rules[index]
         let hovered = ui.hovered == index
         return SeatPicture(
-            rule: rule, icons: icons, appName: appName, selected: ui.menu == index, hovered: hovered
+            rule: rule, icons: icons, appName: appName, selected: ui.menu == index, hovered: hovered,
+            previewing: fills != nil, filled: fills?[index], warns: warned.contains(index)
         )
         .onTapGesture { open(index) }
         .overlay(alignment: .bottom) {
@@ -267,6 +275,25 @@ struct SeatBoard: View {
                 let step: CGFloat = direction == .increment ? 0.01 : -0.01
                 actions.edit { $0.move(divider, to: divider.position + step, snapping: false) }
             }
+    }
+
+    /// Drawn right across the picture, so that what a line has caught on can be seen.
+    @ViewBuilder
+    private func guide(_ drag: EditorUI.Drag, in size: CGSize) -> some View {
+        let others = editor.dividers.filter { $0.axis == drag.line.axis && $0 != drag.line }.map(\.position)
+        if ShapeEditor.isSnapped(drag.share, to: others) {
+            let across = drag.line.axis == .horizontal
+            Path { path in
+                path.move(
+                    to: CGPoint(x: across ? drag.share * size.width : 0, y: across ? 0 : drag.share * size.height))
+                path.addLine(
+                    to: CGPoint(
+                        x: across ? drag.share * size.width : size.width,
+                        y: across ? size.height : drag.share * size.height))
+            }
+            .stroke(Graphite.markLine, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            .allowsHitTesting(false)
+        }
     }
 
     private func measure(_ share: CGFloat, at point: CGPoint, in size: CGSize) -> some View {

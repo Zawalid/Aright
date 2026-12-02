@@ -344,7 +344,8 @@ public actor Engine {
 
         let own = shapes.shapes
         let custom = own.filter {
-            ($0.inCycle || $0.id == forcing) && $0.isOffered(windows: ids.count, orientation: orientation)
+            ($0.inCycle || $0.id == forcing)
+                && $0.isOffered(windows: ids.count, orientation: orientation, screen: candidates.screen.name)
         }.map(\.id)
 
         if let edit = pending, edit.screen == candidates.screen.id, edit.candidates == Set(ids), edit.focused == leader,

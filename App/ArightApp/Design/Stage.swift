@@ -75,8 +75,9 @@ struct StageHead<Title: View, Actions: View>: View {
                 title().font(.system(size: 20, weight: .semibold)).lineLimit(1)
                 Text(note).font(.system(size: 12.5)).foregroundStyle(Graphite.soft).lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            actions()
+            .frame(minWidth: 150, maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(-1)
+            actions().layoutPriority(1)
         }
         .padding(.horizontal, 2)
     }

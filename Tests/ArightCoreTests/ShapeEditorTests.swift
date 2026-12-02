@@ -186,3 +186,100 @@ private func stroke(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) 
     #expect(full.cut(from: level.0, to: level.1, size: screen, snapping: false) == .tooMany)
     #expect(!short.canUndo && !edge.canUndo && !full.canUndo)
 }
+
+@Test func flippingSwapsLeftAndRightKeepingEachBoxItsRule() {
+    var e = editor([unit(0, 0, 0.62, 1), unit(0.62, 0, 0.38, 1)], [.inUse, .next])
+    #expect(e.flip(sideToSide: true) == nil)
+    #expect(near(e.shape.partition.seats, [unit(0.38, 0, 0.62, 1), unit(0, 0, 0.38, 1)]))
+    #expect(e.shape.rules == [.inUse, .next])
+    e.undo()
+    #expect(near(e.shape.partition.seats, [unit(0, 0, 0.62, 1), unit(0.62, 0, 0.38, 1)]))
+}
+
+@Test func flippingTopToBottomTurnsAStackOver() {
+    var e = editor(
+        [unit(0, 0, 1, 0.65), unit(0, 0.65, 0.5, 0.35), unit(0.5, 0.65, 0.5, 0.35)], [.inUse, .next, .next])
+    #expect(e.flip(sideToSide: false) == nil)
+    #expect(near(e.shape.partition.seats, [unit(0, 0.35, 1, 0.65), unit(0, 0, 0.5, 0.35), unit(0.5, 0, 0.5, 0.35)]))
+}
+
+@Test func flippingAShapeThatIsAlreadySymmetricChangesNothing() {
+    var e = editor(columns, [.inUse, .next])
+    #expect(e.flip(sideToSide: true) == nil)
+    #expect(e.canUndo == (e.shape.partition.seats != columns))
+    var whole = ShapeEditor.new(orientation: .landscape)
+    #expect(whole.flip(sideToSide: true) == nil && !whole.canUndo)
+}
+
+private let mainAndTwo = [unit(0, 0, 0.62, 1), unit(0.62, 0, 0.38, 0.55), unit(0.62, 0.55, 0.38, 0.45)]
+private let three: [SeatRule] = [.inUse, .next, .next]
+
+@Test func aBoxCanBeGivenAnExactWidthByMovingTheLineBesideIt() {
+    var left = editor(mainAndTwo, three)
+    #expect(left.canSize(0, axis: .horizontal))
+    #expect(left.size(0, axis: .horizontal, to: 0.5) == nil)
+    #expect(
+        near(left.shape.partition.seats, [unit(0, 0, 0.5, 1), unit(0.5, 0, 0.5, 0.55), unit(0.5, 0.55, 0.5, 0.45)]))
+    // A box on the right grows leftwards.
+    var right = editor(mainAndTwo, three)
+    #expect(right.size(1, axis: .horizontal, to: 0.5) == nil)
+    #expect(right.shape.partition.seats[0].width == 0.5)
+}
+
+@Test func aBoxCanBeGivenAnExactHeight() {
+    var e = editor(mainAndTwo, three)
+    #expect(!e.canSize(0, axis: .vertical))
+    #expect(e.size(2, axis: .vertical, to: 0.25) == nil)
+    #expect(abs(e.shape.partition.seats[1].height - 0.75) < 0.001)
+    #expect(abs(e.shape.partition.seats[2].height - 0.25) < 0.001)
+}
+
+@Test func aSizeThatWouldCrushANeighbourIsRefused() {
+    var e = editor(mainAndTwo, three)
+    #expect(e.size(0, axis: .horizontal, to: 0.99) == .tooSmall)
+    #expect(near(e.shape.partition.seats, mainAndTwo) && !e.canUndo)
+    // A box across the whole height has no line to give it one.
+    #expect(e.size(0, axis: .vertical, to: 0.5) == nil && !e.canUndo)
+}
+
+@Test func makingEqualEvensEverySplitAndCanBeUndone() {
+    var e = editor(mainAndTwo, three)
+    #expect(e.equalize() == nil)
+    #expect(near(e.shape.partition.seats, [unit(0, 0, 0.5, 1), unit(0.5, 0, 0.5, 0.5), unit(0.5, 0.5, 0.5, 0.5)]))
+    e.undo()
+    #expect(near(e.shape.partition.seats, mainAndTwo))
+    var thirds = editor(
+        [unit(0, 0, 0.2, 1), unit(0.2, 0, 0.7, 1), unit(0.9, 0, 0.1, 1)], three)
+    #expect(thirds.equalize() == nil)
+    #expect(thirds.shape.partition.seats.allSatisfy { abs($0.width - 1.0 / 3) < 0.001 })
+}
+
+@Test func twoBoxesCanSwapWhatGoesInThem() {
+    var e = editor(mainAndTwo, [.inUse, .app("a", orNext: true), .empty])
+    e.swapContents(0, 2)
+    #expect(e.shape.rules == [.empty, .app("a", orNext: true), .inUse])
+    #expect(near(e.shape.partition.seats, mainAndTwo))
+    e.undo()
+    #expect(e.shape.rules == [.inUse, .app("a", orNext: true), .empty])
+    e.swapContents(0, 9)
+    #expect(!e.canUndo)
+}
+
+@Test func aBoxCanBeMovedInTheFillingOrderWithItsRule() {
+    var e = editor(mainAndTwo, [.inUse, .app("a", orNext: true), .empty])
+    e.selected = 2
+    e.reorder(2, to: 1)
+    #expect(e.shape.rules == [.inUse, .empty, .app("a", orNext: true)])
+    #expect(near(e.shape.partition.seats, [mainAndTwo[0], mainAndTwo[2], mainAndTwo[1]]))
+    #expect(e.selected == 1)
+    e.reorder(0, to: -1)
+    e.reorder(2, to: 3)
+    #expect(e.shape.rules == [.inUse, .empty, .app("a", orNext: true)])
+}
+
+@Test func aShareOnASnapLineOrBesideAnotherLineIsNamed() {
+    #expect(ShapeEditor.isSnapped(0.5, to: []))
+    #expect(ShapeEditor.isSnapped(1.0 / 3, to: []))
+    #expect(ShapeEditor.isSnapped(0.42, to: [0.42]))
+    #expect(!ShapeEditor.isSnapped(0.42, to: [0.8]))
+}

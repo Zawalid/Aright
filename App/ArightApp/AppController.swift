@@ -115,7 +115,11 @@ final class AppController {
                 await menuModel.shapesChanged()
             })
         let preference = { @Sendable (bundleID: String) in store.preference(for: bundleID) }
-        shapes = ShapesModel(library: library, system: system, preference: preference, changed: changed)
+        let kind = { @Sendable (bundleID: String) in store.kind(for: bundleID) }
+        let minimum = { @Sendable (bundleID: String) in store.minimumSize(for: bundleID) }
+        shapes = ShapesModel(
+            library: library, system: system, preference: preference, kind: kind, minimum: minimum, choices: store,
+            changed: changed)
         drawing = ShapesModel(
             library: library, system: system, preference: preference, autosaves: false, changed: changed)
     }

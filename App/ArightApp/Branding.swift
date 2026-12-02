@@ -453,6 +453,90 @@ enum Branding {
         static let whatGoesHere = "What goes here?"
         static func whatGoesInBox(_ number: Int) -> String { "What goes in box \(number)" }
         static let yourShapes = "Your shapes"
+        static let duplicate = "Duplicate"
+        static let showRules = "Rules"
+        static let size = "Size"
+        static let width = "Width"
+        static let height = "Height"
+        static let makeEqual = "Make all boxes even"
+        static let makeEqualNote = "Every split in equal parts"
+        static let swapWith = "Swap with box"
+        static let orderNote = "Windows fill them in this order"
+        static func smaller(_ what: String) -> String { "\(what) smaller" }
+        static func larger(_ what: String) -> String { "\(what) larger" }
+        static func fillEarlier(_ number: Int) -> String { "Fill box \(number) earlier" }
+        static func fillLater(_ number: Int) -> String { "Fill box \(number) later" }
+        static let showWindows = "My windows"
+        static let headsUp = "Heads up"
+        static let howItWorks = "How it works"
+        static let hintShape = "Click a box to say what goes in it. Drag across a box to cut it. Drag a line to resize."
+        static let hintPreview = "What a press would do with your windows now."
+        static let leftEmpty = "Left empty"
+        static func warning(_ warning: ShapeWarning, appName: (String) -> String) -> String {
+            switch warning {
+            case .tooNarrow(let seat, let app, let needs, let has):
+                "Box \(seat + 1): \(appName(app)) needs \(Int(needs)) pt across. The box is \(Int(has))."
+            case .tooShort(let seat, let app, let needs, let has):
+                "Box \(seat + 1): \(appName(app)) needs \(Int(needs)) pt of height. The box is \(Int(has))."
+            case .sameApp(let seats, let app):
+                "Boxes \(seats.map { String($0 + 1) }.joined(separator: " and ")) both ask for \(appName(app)). "
+                    + "They take its latest windows."
+            }
+        }
+        static func offered(_ needed: Int) -> String {
+            needed <= 1 ? "Comes up with any window open." : "Comes up when \(needed) or more windows are open."
+        }
+        static let extraWait = "With more windows than boxes, the rest wait for the next press."
+        static let shapeKeysNote = "Arranges with this shape at once"
+        static let flip = "Flip"
+        static let flipSideToSide = "Left to right"
+        static let flipTopToBottom = "Top to bottom"
+        static func shapeSummaryNote(_ count: Int) -> String { count == 1 ? "1 box" : "\(count) boxes" }
+        static let startWith = "Start with this one"
+        static let startWithNote = "When this many windows are open"
+        static let startOff = "Needs Use when I press Arrange"
+        static func windowCount(_ count: Int, orMore: Bool) -> String { orMore ? "\(count)+" : "\(count)" }
+        static func startWhen(_ count: Int, orMore: Bool) -> String {
+            let windows = count == 1 ? "1 window" : "\(count) windows"
+            return "Start with this one with \(windows)\(orMore ? " or more" : "")"
+        }
+        static let onlyScreen = "Only on this screen"
+        static func onlyOn(_ screen: String) -> String { "Only on \(screen)" }
+        static let anyScreen = "Comes up on any screen like it"
+        static func boxesOnlyOn(_ note: String, _ screen: String) -> String { "\(note), only on \(screen)" }
+        static func hintElsewhere(_ screen: String) -> String {
+            "This one comes up only on \(screen). Edit it here as usual."
+        }
+        static let grid = "Grid"
+        static let gridAcross = "across"
+        static let gridDown = "down"
+        static func gridTitle(_ columns: Int, _ rows: Int) -> String { "Grid, \(columns) by \(rows)" }
+        static func fewer(_ what: String) -> String { "One fewer \(what)" }
+        static func extra(_ what: String) -> String { "One more \(what)" }
+        static let importShapes = "Import shapes"
+        static let exportAll = "Export all"
+        static let export = "Export"
+        static let exportShape = "Export to a file"
+        static let shareShape = "Share"
+        static let shareShapeNote = "Save it to a file"
+        static let shapesFileName = "Aright shapes"
+        static let moveUp = "Move up"
+        static let moveDown = "Move down"
+        static func turnedCopy(to orientation: Orientation) -> String {
+            orientation == .portrait ? "Make an upright copy" : "Make a wide copy"
+        }
+        static func turnedName(_ name: String, to orientation: Orientation) -> String {
+            orientation == .portrait ? "\(name) upright" : "\(name) wide"
+        }
+        static func screenKind(_ orientation: Orientation) -> String {
+            orientation == .portrait ? "an upright screen" : "a wide screen"
+        }
+        static func forScreen(_ note: String, _ orientation: Orientation) -> String {
+            "\(note), for \(screenKind(orientation))"
+        }
+        static func hintOtherScreen(_ orientation: Orientation) -> String {
+            "This one comes up on \(screenKind(orientation)). Edit it here as usual."
+        }
         static let newShapeNote = "Cut it or draw it"
         static let shapeNote = "Click a box to fill it. Drag across it to cut."
         static let thisShape = "This shape"
@@ -508,7 +592,15 @@ enum Branding {
             case .library(.unreadable(let kept)):
                 "Some saved shapes could not be read. The old file is kept as \(kept.lastPathComponent)."
             case .library(.newerVersion): "These shapes were saved by a newer Aright, so they are left as they are."
-            case .library(.cannotSave): "The shapes could not be saved."
+            case .library(.cannotSave), .cannotImport(.cannotSave): "The shapes could not be saved."
+            case .imported(let count, let leftOut):
+                (count == 1 ? "Added 1 shape." : "Added \(count) shapes.")
+                    + (leftOut == 0 ? "" : " \(leftOut) in the file could not be read.")
+            case .cannotImport(.unreadable): "That file could not be read as shapes."
+            case .cannotImport(.newerVersion): "That file was written by a newer Aright."
+            case .cannotImport(.tooLarge): "That file is too large to be a file of shapes."
+            case .cannotImport(.empty): "That file holds no shapes."
+            case .cannotExport: "The file could not be written."
             }
         }
         static func who(_ rule: SeatRule, appName: (String) -> String) -> String {
@@ -615,6 +707,9 @@ extension ShapeTemplate {
         case .mainOnTop: "Main on top"
         case .corners: "Four corners"
         case .blank: "Start empty"
+        case .rail: "Narrow rail"
+        case .mainAndThree: "Main and three"
+        case .thirds: "Thirds"
         }
     }
 
@@ -627,6 +722,27 @@ extension ShapeTemplate {
         case .mainOnTop: "Two underneath"
         case .corners: "All the same size"
         case .blank: "One box, split it yourself"
+        case .rail: "A thin strip at the side"
+        case .mainAndThree: "One big, three stacked"
+        case .thirds: "Three equal parts"
+        }
+    }
+}
+
+extension ShapeRecipe {
+    var title: String {
+        switch self {
+        case .coding: "For code"
+        case .assistant: "With an AI chat"
+        case .writing: "For writing"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .coding: "A browser and a terminal"
+        case .assistant: "The chat at the side"
+        case .writing: "Browser and notes beside"
         }
     }
 }

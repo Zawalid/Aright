@@ -29,8 +29,8 @@ private struct Studio {
         system = FakeWindowSystem(windows, focused: focused)
         let changes = self.changes
         model = ShapesModel(
-            library: library, system: system, preference: { _ in .either }, autosaves: autosaves,
-            changed: { changes.add() })
+            library: library, system: system, preference: { _ in .either }, choices: suite.store(),
+            autosaves: autosaves, changed: { changes.add() })
     }
 }
 
@@ -297,4 +297,112 @@ private func placed(_ number: UInt32, _ app: String, _ frame: CGRect) -> RawWind
     await studio.model.move(c.id, by: -1)
     #expect(studio.library.shapes.map(\.id) == [c.id, a.id, b.id])
     #expect(studio.changes.value == 2)
+}
+
+@MainActor @Test func aShapeCanBeDuplicatedFromTheListWithoutOpeningItFirst() async {
+    let first = userShape([.inUse, .next], seats: halves)
+    let second = userShape([.inUse], seats: [unit(0, 0, 1, 1)])
+    let studio = Studio([first, second], windows: [raw(1, chrome)])
+    await studio.model.appear()
+    await studio.model.duplicate(id: second.id)
+    #expect(studio.library.shapes.count == 3)
+    #expect(studio.model.editor?.shape.partition == second.partition)
+    #expect(studio.model.editor?.shape.id != second.id)
+    #expect(studio.model.editor?.shape.name.hasSuffix("copy") == true)
+}
+
+@MainActor @Test func aShapeCanBeDeletedFromTheListAndBroughtBack() async {
+    let first = userShape([.inUse, .next], seats: halves)
+    let second = userShape([.inUse], seats: [unit(0, 0, 1, 1)])
+    let studio = Studio([first, second], windows: [raw(1, chrome)])
+    await studio.model.appear()
+    await studio.model.delete(id: second.id)
+    #expect(studio.library.shapes.map(\.id) == [first.id])
+    #expect(studio.model.deleted?.id == second.id)
+    await studio.model.undoDelete()
+    #expect(studio.library.shapes.map(\.id) == [first.id, second.id])
+}
+
+@MainActor @Test func aGridOrARecipeStartsAShape() async {
+    let studio = Studio()
+    await studio.model.appear()
+    await studio.model.createGrid(columns: 3, rows: 2, name: "Grid")
+    await studio.model.create(.coding, name: "Coding")
+    #expect(studio.library.shapes.map(\.partition.seats.count) == [6, 3])
+    #expect(studio.model.editor?.shape.name == "Coding")
+}
+
+@MainActor @Test func anUprightCopyIsMadeAndOpened() async {
+    let shape = userShape([.inUse, .next], seats: halves)
+    let studio = Studio([shape])
+    await studio.model.appear()
+    await studio.model.turnedCopy(of: shape.id, name: "Desk upright")
+    #expect(studio.library.shapes.map(\.orientation) == [.landscape, .portrait])
+    #expect(studio.model.editor?.shape.name == "Desk upright")
+}
+
+@MainActor @Test func aShapeDroppedOnAnotherTakesItsPlace() async {
+    let shapes = ["a", "b", "c"].map { name -> UserShape in
+        var shape = userShape([.inUse], seats: [unit(0, 0, 1, 1)])
+        shape.name = name
+        return shape
+    }
+    let studio = Studio(shapes)
+    await studio.model.appear()
+    await studio.model.move(shapes[0].id, onto: shapes[2].id)
+    #expect(studio.model.shapes.map(\.name) == ["b", "c", "a"])
+    await studio.model.move(shapes[0].id, onto: shapes[1].id)
+    #expect(studio.model.shapes.map(\.name) == ["a", "b", "c"])
+    #expect(studio.changes.value == 2)
+}
+
+@MainActor @Test func importingOpensWhatCameAndSaysSo() async {
+    let shape = userShape([.inUse, .next], seats: halves)
+    let studio = Studio([shape])
+    await studio.model.appear()
+    let place = FileManager.default.temporaryDirectory.appendingPathComponent("aright-in-\(UUID().uuidString).json")
+    studio.model.export([shape.id], to: place)
+    #expect(studio.model.message == nil)
+    await studio.model.importShapes(from: place)
+    #expect(studio.model.shapes.count == 2)
+    #expect(studio.model.editor?.shape == studio.model.shapes.last)
+    #expect(studio.model.message == .imported(1, leftOut: 0))
+    await studio.model.importShapes(from: place.appendingPathExtension("gone"))
+    #expect(studio.model.message == .cannotImport(.unreadable))
+}
+
+@MainActor @Test func aShapeCanBeTheFirstOneForANumberOfWindows() async {
+    let shape = userShape([.inUse, .next], seats: halves, inCycle: false)
+    let studio = Studio([shape])
+    await studio.model.appear()
+    #expect(studio.model.startsFirst.isEmpty)
+    await studio.model.setStartsFirst(true, windows: 3)
+    #expect(studio.model.startsFirst == [3])
+    #expect(studio.suite.store().preferredShape(count: 3, orientation: .landscape) == .user(shape.id))
+    // Choosing it first is no use if a press never offers it.
+    #expect(studio.library.shapes.first?.inCycle == true)
+    await studio.model.setStartsFirst(false, windows: 3)
+    #expect(studio.model.startsFirst.isEmpty)
+    #expect(studio.suite.store().preferredShape(count: 3, orientation: .landscape) == nil)
+    #expect(studio.changes.value >= 2)
+}
+
+@MainActor @Test func aShapeCanBeKeptToTheScreenBeingWorkedOn() async {
+    let studio = Studio([userShape([.inUse, .next], seats: halves)])
+    await studio.model.appear()
+    studio.model.setOnlyThisScreen(true)
+    #expect(studio.library.shapes.first?.screenName == mainScreen.name)
+    studio.model.edit { $0.split(1, sideBySide: false) }
+    #expect(studio.library.shapes.first?.screenName == mainScreen.name)
+    studio.model.setOnlyThisScreen(false)
+    #expect(studio.library.shapes.first?.screenName == nil)
+}
+
+@MainActor @Test func aCopyStaysOnTheSameScreen() async {
+    var shape = userShape([.inUse], seats: [unit(0, 0, 1, 1)])
+    shape.screenName = "Side"
+    let studio = Studio([shape])
+    await studio.model.appear()
+    await studio.model.duplicate()
+    #expect(studio.library.shapes.map(\.screenName) == ["Side", "Side"])
 }

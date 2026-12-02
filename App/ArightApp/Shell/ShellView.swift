@@ -72,8 +72,7 @@ struct ShellView: View {
                     state: now.state, icons: icons, actions: nowActions,
                     keys: settings.shortcut(for: .arrange)?.display ?? [])
             case .shapes:
-                ShapesPage(state: ShapesScreen(model: shapes), icons: icons, actions: shapesActions)
-                    .task { await shapes.appear() }
+                ShapesHost(model: shapes, settings: settings, icons: icons, actions: shapesActions)
             case .layouts:
                 LayoutsHost(
                     model: layouts, settings: settings, icons: icons, open: openLayout,

@@ -1,18 +1,26 @@
+import AppKit
 import ArightCore
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// The Settings page, following its model and running the recorder while a shortcut waits for keys.
+/// General, following its model and running the recorder while a shortcut waits for keys.
 struct SettingsHost: View {
     let model: SettingsModel
+    let backup: BackupModel
     let allowed: () -> Bool
     let openPermission: () -> Void
     let showLog: () -> Void
+    let showFiles: () -> Void
     let showWelcome: () -> Void
+    let section: GeneralSection
+    let show: (GeneralSection) -> Void
+    /// How many of each thing the person made.
+    let made: (shapes: Int, layouts: Int, automations: Int)
 
     @State private var recorder = ShortcutRecorder()
 
     var body: some View {
-        SettingsPage(state: screen, actions: actions)
+        SettingsPage(state: screen, section: section, actions: actions)
             .onChange(of: model.listening) { _, listening in
                 if listening == nil {
                     recorder.stop()
@@ -21,6 +29,12 @@ struct SettingsHost: View {
                 }
             }
             .onAppear { model.refresh() }
+            // Keys are not waited for out of sight.
+            .onChange(of: section) {
+                model.cancelRecording()
+                // A question left unanswered is not asked again out of nowhere.
+                backup.cancel()
+            }
             .onDisappear {
                 model.cancelRecording()
                 recorder.stop()
@@ -50,7 +64,36 @@ struct SettingsHost: View {
         screen.showsDockIcon = model.showsDockIcon
         screen.allowed = allowed()
         screen.appearance = model.appearance
+        let area = usableArea
+        screen.sample = model.sample(in: area).map { frame in
+            CGRect(
+                x: frame.minX / area.width, y: frame.minY / area.height, width: frame.width / area.width,
+                height: frame.height / area.height)
+        }
+        screen.aspect = area.width / area.height
+        screen.isUsualArranging = model.isUsualArranging
+        screen.hasUsualKeys = model.hasUsualKeys
+        screen.version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        screen.shapes = made.shapes
+        screen.layouts = made.layouts
+        screen.automations = made.automations
+        screen.pendingBackup = backup.pending.map(Branding.Copy.holds)
+        screen.pendingCommands = backup.asking
+        screen.backupMessage = backup.message.map(Branding.Copy.backupSays)
+        screen.backupFailed =
+            switch backup.message {
+            case .cannotSave, .cannotRestore, .refused: true
+            case .saved, .restored, .undone, nil: false
+            }
+        screen.canUndoRestore = backup.canUndo
         return screen
+    }
+
+    /// The part of the window's screen that windows are arranged in, at its own origin.
+    private var usableArea: CGRect {
+        let size = (NSApp.keyWindow?.screen ?? NSScreen.main)?.visibleFrame.size ?? .zero
+        guard size.width > 0, size.height > 0 else { return CGRect(x: 0, y: 0, width: 1512, height: 945) }
+        return CGRect(origin: .zero, size: size)
     }
 
     private var actions: SettingsActions {
@@ -67,6 +110,20 @@ struct SettingsHost: View {
         actions.openPermission = openPermission
         actions.showLog = showLog
         actions.showWelcome = showWelcome
+        actions.showFiles = showFiles
+        actions.saveBackup = {
+            let name = Branding.Copy.backupFileName(Date())
+            if let place = FileChooser.place(named: name, type: .json) { backup.save(to: place) }
+        }
+        actions.chooseBackup = {
+            if let place = FileChooser.choose(directories: false, files: true, types: [.json]) { backup.choose(place) }
+        }
+        actions.confirmRestore = { backup.confirm(allowing: $0) }
+        actions.cancelRestore = backup.cancel
+        actions.undoRestore = backup.undo
+        actions.show = show
+        actions.resetKeys = model.resetKeys
+        actions.resetArranging = model.resetArranging
         actions.setAppearance = model.setAppearance
         return actions
     }

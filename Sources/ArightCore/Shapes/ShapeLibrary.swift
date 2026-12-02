@@ -131,6 +131,11 @@ public final class ShapeLibrary: ShapeProviding, @unchecked Sendable {
         return "\(name) \(number)"
     }
 
+    /// Puts these in place of every one kept, as a restored backup does.
+    public func replace(_ items: [UserShape]) -> Bool {
+        change { list in list = items.filter(\.isValid) }
+    }
+
     private func change(_ edit: (inout [UserShape]) -> Void) -> Bool {
         lock.withLock {
             guard !locked else { return false }

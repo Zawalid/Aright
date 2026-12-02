@@ -75,6 +75,14 @@ public final class AutomationLibrary: AutomationProviding, @unchecked Sendable {
         return insert(automation, at: index)
     }
 
+    /// Puts these in place of every one kept, as a restored backup does.
+    public func replace(_ items: [Automation]) -> Bool {
+        let before = Set(automations.map(\.id))
+        guard change({ list in list = items.filter(\.isValid) }) else { return false }
+        lock.withLock { deleted.formUnion(before) }
+        return true
+    }
+
     private func change(_ edit: (inout [Automation]) -> Void) -> Bool {
         lock.withLock {
             guard !locked else { return false }

@@ -38,6 +38,15 @@ public struct ShortcutLine: Equatable, Sendable {
     public let isTaken: Bool
 }
 
+/// The arranging choices as they are to begin with.
+private enum Usual {
+    static let windowsPerScreen = 4
+    static let gap: CGFloat = 4
+    static let holdTime: TimeInterval = 0.25
+    static let animates = true
+    static let showsMap = true
+}
+
 /// The state behind the Settings page.
 @MainActor
 @Observable
@@ -104,6 +113,15 @@ public final class SettingsModel {
         taken = Set(refused)
         read()
         return refused
+    }
+
+    /// Takes the keys and choices up afresh, after everything saved was replaced.
+    public func reload() {
+        cancelRecording()
+        for row in rows { keys.unbind(row.action) }
+        parked = [:]
+        taken = []
+        _ = bindAll()
     }
 
     /// Reads everything again, dropping the shortcuts of shapes and layouts that are gone, and giving them back to
@@ -236,6 +254,69 @@ public final class SettingsModel {
         login = loginItem.state
     }
 
+    /// Where a first press would put as many windows as a screen takes, on a screen with this usable area.
+    public func sample(in area: CGRect) -> [CGRect] {
+        let count = windowsPerScreen
+        let windows = (1...count).map { number in
+            ManagedWindow(id: WindowID(raw: UInt32(number)), bundleID: "", appName: "", title: "", frame: .zero)
+        }
+        let orientation = Orientation(area: area)
+        let preferred = store.preferredShape(count: count, orientation: orientation)?.builtInID
+        guard let shape = ShapeCatalog.shapes(count: count, orientation: orientation, preferred: preferred).first
+        else { return [] }
+        let arrangement = Planner.arrange(
+            PlanRequest(
+                seated: windows, preferences: [:], area: area, shape: shape, gap: gap,
+                mainShare: store.mainShare(count: count), sizes: store.shapeSizes(for: shape)))
+        return arrangement.placements.sorted { $0.seat < $1.seat }.map(\.frame)
+    }
+
+    /// Whether how a press arranges is as it was to begin with.
+    public var isUsualArranging: Bool {
+        windowsPerScreen == Usual.windowsPerScreen && gap == Usual.gap && holdTime == Usual.holdTime
+            && animates == Usual.animates && showsMap == Usual.showsMap
+    }
+
+    public func resetArranging() {
+        store.windowsPerScreen = Usual.windowsPerScreen
+        store.gap = Usual.gap
+        store.holdTime = Usual.holdTime
+        store.animates = Usual.animates
+        store.showsMap = Usual.showsMap
+        apply()
+    }
+
+    private static let own: [ShortcutAction] = [.arrange, .putBack, .draw]
+
+    /// Whether Aright's own shortcuts are the ones it came with.
+    public var hasUsualKeys: Bool {
+        Self.own.allSatisfy { shortcut(for: $0) == ShortcutBook.standard[$0] }
+    }
+
+    /// Gives Aright's own actions the keys they came with. Keys since given to something of the person's stay there.
+    public func resetKeys() {
+        cancelRecording()
+        let before = store.shortcuts
+        var book = before
+        // Cleared first, so that keys swapped among the three do not stand in each other's way.
+        _ = book.set(nil, for: .putBack)
+        _ = book.set(nil, for: .draw)
+        for action in Self.own {
+            if let usual = ShortcutBook.standard[action] { _ = book.set(usual, for: action) }
+        }
+        for action in Self.own where book[action] == nil {
+            if let old = before[action] { _ = book.set(old, for: action) }
+        }
+        let moved = Self.own.filter { book[$0] != before[$0] }
+        for action in moved { keys.unbind(action) }
+        for action in moved {
+            guard let shortcut = book[action] else { continue }
+            if keys.bind(shortcut, to: action) { taken.remove(action) } else { taken.insert(action) }
+        }
+        store.shortcuts = book
+        read()
+    }
+
     /// A change that alters what the next press does.
     private func apply() {
         read()
@@ -253,7 +334,7 @@ public final class SettingsModel {
         appearance = store.appearance
         login = loginItem.state
         let book = store.shortcuts
-        let fixed = [ShortcutAction.arrange, .putBack, .draw].map {
+        let fixed = Self.own.map {
             ShortcutLine(action: $0, name: nil, shortcut: book[$0], isTaken: taken.contains($0))
         }
         let line = { (action: ShortcutAction, name: String) in

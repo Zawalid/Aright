@@ -139,7 +139,78 @@ enum Branding {
         static let kind = "Kind"
         static let backToUsual = "Back to the usual"
         static let shortcuts = "Shortcuts"
-        static let shortcutsHint = "Click a shortcut, then press the new keys. Escape leaves it as it was."
+        static let keys = "Keys"
+        static let aboutPage = "About"
+        static let needsALook = "Needs a look"
+        static let playAPress = "Play a press"
+        static let gapNote = "The space left around each window."
+        static let holdNote = "Hold the key this long to choose first."
+        static let whenYouPress = "When you press"
+        static let glideNote = "Off, they jump there at once."
+        static let shapeMap = "Show the shape map"
+        static let shapeMapNote = "The shapes you can press through."
+        static let moreWindows = "With more windows open"
+        static let moreWindowsNote = "The rest wait behind. Press again to bring them in."
+        static let usualKeys = "The usual keys"
+        static let goodKeys = "What works"
+        static let goodKeysNote =
+            "Keys need Control, or Command with Option, so that they never get in the way of typing."
+        static let holdingArrange = "While the arrange key is held"
+        static let holdingArrangeNote =
+            "Arrows, the numbers 1 to 6 and Escape choose, so no other shortcut can use them with the same modifiers."
+        static let inUseElsewhere = "In use by another app"
+        static let noneInUse = "None. Every shortcut is yours."
+        static let thisMacHint = "How Aright lives here"
+        static let openAtLoginNote = "Ready as soon as you are."
+        static let showInDockNote = "Otherwise only while its window is open."
+        static let notYetAllowed = "Not allowed yet"
+        static let onlyPermission = "It lets Aright move windows. It is the only permission Aright asks for."
+        static func version(_ number: String) -> String { number.isEmpty ? "On this Mac" : "Version \(number)" }
+        static let keptHere = "Kept on this Mac"
+        static let keptHereNote = "Saved as plain files in your Library."
+        static let showFiles = "Show the files"
+        static let backup = "Backup"
+        static let backupNote =
+            "One file with your shapes, layouts, automations, app choices, keys and settings, to keep or take to another Mac."
+        static let saveBackup = "Save a backup"
+        static let restore = "Restore"
+        static let replaceAll = "Replace everything"
+        static let replaceWithout = "Replace, without these"
+        static let replaceWith = "Replace, with these"
+        static let runsCommands =
+            "Its automations would run these, which none here does. Bring them only if you know them."
+        static let restoreWarning =
+            "It takes the place of what is here now, and you can undo it. Automations not already on here arrive switched off."
+        static let undoRestore = "Undo the restore"
+        static func backupFileName(_ date: Date) -> String {
+            "Aright backup \(date.formatted(.iso8601.year().month().day())).json"
+        }
+        static func holds(_ backup: Backup) -> String {
+            let counted = { (count: Int, one: String) in count == 1 ? "1 \(one)" : "\(count) \(one)s" }
+            let day = backup.made.formatted(date: .abbreviated, time: .shortened)
+            var words =
+                "Made \(day): \(counted(backup.shapes.count, "shape")), \(counted(backup.layouts.count, "layout")) and "
+                + "\(counted(backup.automations.count, "automation"))."
+            if backup.leftOut > 0 { words += " \(backup.leftOut) more could not be read and would be left out." }
+            return words
+        }
+        static func backupSays(_ message: BackupMessage) -> String {
+            switch message {
+            case .saved: "Backup saved."
+            case .restored: "Restored."
+            case .undone: "Back as it was before."
+            case .cannotSave: "It could not be saved there."
+            case .cannotRestore: "It could not be restored. Nothing was changed."
+            case .refused(.unreadable): "That is not an Aright backup."
+            case .refused(.newerVersion): "A newer Aright made that backup."
+            case .refused(.tooLarge): "That file is too large to be a backup."
+            case .refused(.hidden): "That file holds text that would not show for what it is."
+            }
+        }
+        static let neverDoes = "What it never does"
+        static let neverDoesNote = "No account, no network, no analytics, and no Screen Recording."
+        static let showLog = "Show the log"
+        static let shortcutsHint = "Click one, then press the new keys. Escape cancels."
         static let pressKeys = "Press keys"
         static let takenNote = "Another app is using these keys."
         static let setShortcut = "Set"
@@ -147,14 +218,11 @@ enum Branding {
         static let thisMac = "This Mac"
         static let holdBeforeAiming = "Hold before aiming"
         static let glide = "Windows glide into place"
-        static let showMap = "Show the small shape map"
         static let appearance = "Appearance"
         static let about = "One key puts your open windows in order. No account, and nothing leaves your Mac."
         static let arrangeKey = "Arrange key"
         static let arrangeKeyReady = "Ready. Hold it to choose first."
-        static let openSettingsShort = "Open Settings"
         static let arrangingHint = "What a press does"
-        static let windowsPerScreenNote = "The rest wait behind"
         static let matchMac = "Match Mac"
         static let light = "Light"
         static let dark = "Dark"
@@ -165,7 +233,6 @@ enum Branding {
         static let allowed = "Allowed"
         static let pressLog = "Press log"
         static let pressLogNote = "App names and positions, never window titles"
-        static let show = "Show"
         static let loginNeedsApplications = "Move Aright to the Applications folder to use this."
         static func loginNote(_ state: LoginState, failed: Bool) -> String? {
             if failed { return "macOS would not change this." }
@@ -372,9 +439,6 @@ enum Branding {
             }
             return parts.isEmpty ? name : "\(name): \(parts.joined(separator: ". "))"
         }
-
-        static let showWelcome = "Welcome screen"
-        static let showWelcomeNote = "The permission and the first press, again."
 
         static func putsBack(_ trigger: Trigger) -> String {
             if case .display = trigger { return "Put things back when the screen is disconnected" }

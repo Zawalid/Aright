@@ -408,3 +408,42 @@ struct HeadLabel: View {
         .accessibilityLabel(title)
     }
 }
+
+/// Words in the right column.
+struct SideNote: View {
+    let words: String
+
+    var body: some View {
+        Text(words)
+            .font(.system(size: 12))
+            .foregroundStyle(Graphite.soft)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 5)
+    }
+}
+
+/// A choice that is on or off, said in a line with a note under it.
+struct SwitchRow: View {
+    let symbol: String
+    let title: String
+    var note: String?
+    let on: Bool
+    let set: (Bool) -> Void
+
+    var body: some View {
+        InfoRow(title: title, note: note) {
+            IconTile(symbol: symbol, side: 28)
+        } tail: {
+            Button {
+                set(!on)
+            } label: {
+                OnOff(on: on)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityAddTraits(on ? .isSelected : [])
+        }
+    }
+}

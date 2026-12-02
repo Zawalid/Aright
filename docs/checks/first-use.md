@@ -240,3 +240,21 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 - [ ] With two screens, give an app a screen: pressing in it, or arranging that screen, brings it there; arranging the
       other screen leaves it alone; Put back returns it.
 - [ ] With that screen unplugged the app is arranged where it is.
+
+## General
+
+- [ ] The sidebar lists Arranging, Keys, This Mac and About under General.
+- [ ] Windows per screen and the gap change the picture, and the next Arrange matches it.
+- [ ] Play a press scatters the windows and puts them back, gliding only when glide is on.
+- [ ] Back to the usual restores the arranging choices.
+- [ ] Recording a shortcut works from Keys; leaving the part stops waiting for keys.
+- [ ] The usual keys restores Arrange, Put back and Draw.
+- [ ] The red status at the bottom of the sidebar opens Keys when keys are taken.
+- [ ] Each appearance, open at login and the Dock switch take effect.
+- [ ] Show the files opens the folder with shapes.json, layouts.json and automations.json.
+- [ ] Save a backup writes one file; Restore shows what it holds before anything changes.
+- [ ] Replace everything brings back shapes, layouts, automations, apps, keys and settings at once, and the new keys work.
+- [ ] Undo the restore returns to what was there, also after quitting and reopening.
+- [ ] A backup from this Mac restores its own command steps without asking.
+- [ ] A command no automation here runs is shown before restoring, and comes only with "Replace, with these".
+- [ ] An automation deleted before restoring comes back switched off.

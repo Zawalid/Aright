@@ -371,21 +371,6 @@ private struct SeveralApps: View {
     }
 }
 
-/// Words in the right column.
-private struct SideNote: View {
-    let words: String
-
-    var body: some View {
-        Text(words)
-            .font(.system(size: 12))
-            .foregroundStyle(Graphite.soft)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 5)
-    }
-}
-
 private struct SideMenu<Items: View>: View {
     let label: String
     @ViewBuilder let items: () -> Items

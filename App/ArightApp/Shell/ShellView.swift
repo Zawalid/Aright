@@ -7,6 +7,8 @@ import SwiftUI
 @Observable
 final class ShellModel {
     var page = Page.now
+    /// The part of General on show.
+    var general = GeneralSection.arranging
 }
 
 /// What the Settings page needs from the Mac.
@@ -14,6 +16,8 @@ struct SystemPages {
     var allowed: () -> Bool = { true }
     var openPermission: () -> Void = {}
     var showLog: () -> Void = {}
+    /// Shows where shapes, layouts and automations are saved.
+    var showFiles: () -> Void = {}
     var showWelcome: () -> Void = {}
 }
 
@@ -26,6 +30,7 @@ struct ShellView: View {
     let nowActions: NowActions
     let shapesActions: ShapesActions
     let apps: AppsModel
+    let backup: BackupModel
     let settings: SettingsModel
     let system: SystemPages
     let layouts: LayoutsModel
@@ -61,7 +66,9 @@ struct ShellView: View {
                             rows: apps.listed, shown: apps.editing?.bundleID, icons: icons,
                             actions: AppsActions.following(apps), picked: apps.several.map(\.bundleID),
                             query: apps.query, total: apps.rows.count)
-                    case .now, .settings:
+                    case .settings:
+                        SettingsSidebar(section: shell.general, troubled: troubled) { shell.general = $0 }
+                    case .now:
                         EmptyView()
                     }
                 }
@@ -120,8 +127,10 @@ struct ShellView: View {
                 AppsHost(model: apps, icons: icons, show: show)
             case .settings:
                 SettingsHost(
-                    model: settings, allowed: system.allowed, openPermission: system.openPermission,
-                    showLog: system.showLog, showWelcome: system.showWelcome)
+                    model: settings, backup: backup, allowed: system.allowed, openPermission: system.openPermission,
+                    showLog: system.showLog, showFiles: system.showFiles, showWelcome: system.showWelcome,
+                    section: shell.general, show: { shell.general = $0 },
+                    made: (shapes.shapes.count, layouts.screen.layouts.count, automations.screen.automations.count))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -161,6 +170,16 @@ struct ShellView: View {
     }
 
     private func fix() {
-        if status == .needsPermission { system.openPermission() } else { shell.page = .settings }
+        guard status != .needsPermission else { return system.openPermission() }
+        shell.general = .keys
+        shell.page = .settings
+    }
+
+    /// The parts of General with something wrong.
+    private var troubled: Set<GeneralSection> {
+        var parts: Set<GeneralSection> = []
+        if settings.rows.contains(where: \.isTaken) { parts.insert(.keys) }
+        if status == .needsPermission { parts.insert(.mac) }
+        return parts
     }
 }

@@ -6,6 +6,25 @@ public enum AppearanceChoice: String, Codable, CaseIterable, Sendable {
     case matchMac, light, dark
 }
 
+/// Every saved choice as it was saved, with nothing where nothing was chosen, for backups.
+public struct Choices: Codable, Equatable, Sendable {
+    var preferences: [String: AppPreference]?
+    var kinds: [String: String]?
+    var homes: [String: String]?
+    var minimums: [String: CGSize]?
+    var shapes: [String: ShapeRef]?
+    var shapeSizes: [String: [String: [CGFloat]]]?
+    var mainShares: [String: CGFloat]?
+    var gap: CGFloat?
+    var animates: Bool?
+    var windowsPerScreen: Int?
+    var holdTime: TimeInterval?
+    var shortcuts: ShortcutBook?
+    var showsMap: Bool?
+    var showsDockIcon: Bool?
+    var appearance: AppearanceChoice?
+}
+
 /// What the person chose, and what Aright learned about their apps.
 public protocol ChoiceStore: AnyObject, Sendable {
     /// The saved preference, else the starting guess.
@@ -52,6 +71,9 @@ public protocol ChoiceStore: AnyObject, Sendable {
     var showsMap: Bool { get set }
     var showsDockIcon: Bool { get set }
     var appearance: AppearanceChoice { get set }
+    var choices: Choices { get }
+    /// Puts these in place of every choice. Whether the first run is over stays as it is.
+    func replace(_ choices: Choices)
     /// Whether the first run is over.
     var isWelcomed: Bool { get set }
     /// The big seat's share of the width for a number of seated windows, 0.5 to 0.8.
@@ -85,6 +107,41 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
 
     public init(defaults: UserDefaults) {
         self.defaults = defaults
+    }
+
+    public var choices: Choices {
+        lock.withLock {
+            Choices(
+                preferences: read(Key.preferences), kinds: read(Key.kinds), homes: read(Key.homes),
+                minimums: read(Key.minimums), shapes: read(Key.shapes), shapeSizes: read(Key.shapeSizes),
+                mainShares: read(Key.mainShares), gap: read(Key.gap), animates: read(Key.animates),
+                windowsPerScreen: read(Key.windowsPerScreen), holdTime: read(Key.holdTime),
+                shortcuts: read(Key.shortcuts), showsMap: read(Key.showsMap),
+                showsDockIcon: read(Key.showsDockIcon), appearance: read(Key.appearance))
+        }
+    }
+
+    public func replace(_ choices: Choices) {
+        lock.withLock {
+            func put(_ value: (some Encodable)?, _ key: String) {
+                if let value { write(value, key) } else { defaults.removeObject(forKey: key) }
+            }
+            put(choices.preferences, Key.preferences)
+            put(choices.kinds, Key.kinds)
+            put(choices.homes, Key.homes)
+            put(choices.minimums, Key.minimums)
+            put(choices.shapes, Key.shapes)
+            put(choices.shapeSizes, Key.shapeSizes)
+            put(choices.mainShares, Key.mainShares)
+            put(choices.gap, Key.gap)
+            put(choices.animates, Key.animates)
+            put(choices.windowsPerScreen, Key.windowsPerScreen)
+            put(choices.holdTime, Key.holdTime)
+            put(choices.shortcuts, Key.shortcuts)
+            put(choices.showsMap, Key.showsMap)
+            put(choices.showsDockIcon, Key.showsDockIcon)
+            put(choices.appearance, Key.appearance)
+        }
     }
 
     public func preference(for bundleID: String) -> AppPreference {

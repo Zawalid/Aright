@@ -14,8 +14,11 @@ private struct AppsMore {
 extension PreviewCatalog {
     static var settings: [PreviewScene] {
         let icons = PreviewIcons.chosen()
-        let window = { (id: String, page: Page, content: AnyView) in
-            PreviewScene.page(id, page) { content }
+        let general = { (id: String, part: GeneralSection, state: SettingsScreen, size: CGSize) in
+            let troubled: Set<GeneralSection> = state.allowed ? [] : [.keys, .mac]
+            return PreviewScene.page(
+                id, .settings, size: size, children: AnyView(SettingsSidebar(section: part, troubled: troubled))
+            ) { SettingsPage(state: state, section: part) }
         }
         let row = {
             (bundle: String, name: String, preference: AppPreference, kind: AppKind?, open: Bool, changed: Bool) in
@@ -63,11 +66,43 @@ extension PreviewCatalog {
             .init(action: .shape(shape), title: "Desk", shortcut: key(2, [.control, .command])),
             .init(action: .shape(UUID()), title: "Writing", shortcut: nil),
         ]
+        let box = { (x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat) in CGRect(x: x, y: y, width: w, height: h) }
+        settings.sample = [
+            box(0.003, 0.004, 0.683, 0.992), box(0.689, 0.004, 0.308, 0.328), box(0.689, 0.336, 0.308, 0.328),
+            box(0.689, 0.668, 0.308, 0.328),
+        ]
+        settings.version = "0.1.0"
+        settings.shapes = 2
+        settings.layouts = 3
+        settings.automations = 5
+        let usual = settings
+        var changed = settings
+        changed.gap = 20
+        changed.windowsPerScreen = 6
+        changed.showsMap = false
+        changed.isUsualArranging = false
+        changed.sample = [
+            box(0.014, 0.022, 0.479, 0.956), box(0.507, 0.022, 0.233, 0.304), box(0.754, 0.022, 0.233, 0.304),
+            box(0.507, 0.348, 0.233, 0.304), box(0.754, 0.348, 0.233, 0.304), box(0.507, 0.674, 0.48, 0.304),
+        ]
+        settings.hasUsualKeys = false
+        var asking = usual
+        asking.pendingBackup = "Made 2 Dec 2026 at 09:41: 2 shapes, 3 layouts and 5 automations."
+        var commands = asking
+        commands.pendingCommands = ["open -a Simulator", "shortcuts://run-shortcut?name=Quiet"]
+        var restored = usual
+        restored.backupMessage = Branding.Copy.backupSays(.restored)
+        restored.canUndoRestore = true
+        var refused = usual
+        refused.backupMessage = Branding.Copy.backupSays(.refused(.unreadable))
+        refused.backupFailed = true
         var listening = settings
         listening.listening = .shape(shape)
         listening.refusal = Branding.Copy.shortcutRefusal(.usedBy(.draw), name: { _ in "Draw a shape" })
         var blocked = settings
         blocked.allowed = false
+        blocked.shortcuts[0] = .init(
+            action: .arrange, title: "Arrange", shortcut: key(0, [.control, .option]), isTaken: true)
         blocked.opensAtLogin = false
         blocked.loginNote = Branding.Copy.loginNeedsApplications
         let many =
@@ -124,13 +159,21 @@ extension PreviewCatalog {
             apps("apps-search-nothing", many, 1, false, MainWindowShell.size, nothing),
             apps("apps-several", many, 2, false, MainWindowShell.size, picked),
             apps("apps-several-minimum", lots, 0, false, MainWindowShell.minimum, crowd),
-            PreviewScene.page("settings-minimum", .settings, size: MainWindowShell.minimum) {
-                SettingsPage(state: settings)
-            },
+            general("settings-minimum", .arranging, usual, MainWindowShell.minimum),
             apps("apps", [used] + rows.dropFirst(), 0, false, MainWindowShell.size, plain),
-            window("settings", .settings, AnyView(SettingsPage(state: settings))),
-            window("settings-recording", .settings, AnyView(SettingsPage(state: listening))),
-            window("settings-blocked", .settings, AnyView(SettingsPage(state: blocked))),
+            general("settings", .arranging, usual, MainWindowShell.size),
+            general("settings-changed", .arranging, changed, MainWindowShell.size),
+            general("settings-keys", .keys, settings, MainWindowShell.size),
+            general("settings-keys-minimum", .keys, blocked, MainWindowShell.minimum),
+            general("settings-recording", .keys, listening, MainWindowShell.size),
+            general("settings-mac", .mac, usual, MainWindowShell.size),
+            general("settings-mac-minimum", .mac, blocked, MainWindowShell.minimum),
+            general("settings-about", .about, usual, MainWindowShell.size),
+            general("settings-about-minimum", .about, usual, MainWindowShell.minimum),
+            general("settings-restore", .about, asking, MainWindowShell.minimum),
+            general("settings-restore-commands", .about, commands, MainWindowShell.minimum),
+            general("settings-restored", .about, restored, MainWindowShell.size),
+            general("settings-restore-refused", .about, refused, MainWindowShell.size),
         ]
     }
 }

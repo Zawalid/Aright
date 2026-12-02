@@ -47,6 +47,13 @@ public final class LayoutsModel {
         list()
     }
 
+    /// Everything saved was replaced.
+    public func restored() {
+        screen = LayoutsScreen()
+        list()
+        changed()
+    }
+
     /// The page is shown, or looked at again.
     public func appear() async {
         if let (info, windows) = await look(screen: nil) {

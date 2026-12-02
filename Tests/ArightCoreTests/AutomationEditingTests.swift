@@ -119,3 +119,12 @@ private func made(_ name: String, on: Bool = true, steps: [AutomationStep] = [.h
     page.model.noteUndone()
     #expect(page.model.screen.tried == nil)
 }
+
+@MainActor @Test func theListFollowsARestore() {
+    let one = made("One")
+    let page = Page([one])
+    page.model.select(one.id)
+    _ = page.library.replace([made("Two")])
+    page.model.restored()
+    #expect(page.names == ["Two"] && page.model.screen.editing?.name == "Two")
+}

@@ -79,6 +79,16 @@ public struct ShortcutBook: Equatable, Sendable, Codable {
         return nil
     }
 
+    /// The same shortcuts, each given as the person would give it, so that one from a file breaks no rule.
+    public func checked() -> ShortcutBook {
+        var book = ShortcutBook.standard
+        _ = book.set(nil, for: .putBack)
+        _ = book.set(nil, for: .draw)
+        if let arrange = self[.arrange] { _ = book.set(arrange, for: .arrange) }
+        for entry in entries where entry.action != .arrange { _ = book.set(entry.shortcut, for: entry.action) }
+        return book
+    }
+
     /// Drops the shortcuts of shapes and layouts that are gone.
     public mutating func forget(missing keeps: (ShortcutAction) -> Bool) {
         entries.removeAll { !keeps($0.action) }

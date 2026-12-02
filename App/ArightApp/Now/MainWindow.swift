@@ -12,6 +12,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
     private let openPermission: () -> Void
     private let arranged: (Outcome) -> Void
     private let apps: AppsModel
+    private let backup: BackupModel
     private let settings: SettingsModel
     private let system: SystemPages
     private let layouts: LayoutsModel
@@ -34,8 +35,9 @@ final class MainWindow: NSObject, NSWindowDelegate {
         openPermission: @escaping () -> Void, arranged: @escaping (Outcome) -> Void, apps: AppsModel,
         settings: SettingsModel, system: SystemPages, layouts: LayoutsModel,
         apply: @escaping (UUID) async -> Outcome, undo: @escaping () async -> Outcome?, automations: AutomationsModel,
-        trying: @escaping (UUID) async -> Void, staysInDock: @escaping () -> Bool
+        trying: @escaping (UUID) async -> Void, staysInDock: @escaping () -> Bool, backup: BackupModel
     ) {
+        self.backup = backup
         self.automations = automations
         self.trying = trying
         self.layouts = layouts
@@ -144,7 +146,8 @@ final class MainWindow: NSObject, NSWindowDelegate {
         return MainWindowShell.host(
             ShellView(
                 shell: shell, now: model, shapes: shapes, icons: icons, nowActions: actions(),
-                shapesActions: shapesActions, apps: apps, settings: settings, system: system, layouts: layouts,
+                shapesActions: shapesActions, apps: apps, backup: backup, settings: settings, system: system,
+                layouts: layouts,
                 openLayout: { [weak self] id in
                     guard let apply = self?.apply else { return }
                     self?.stepAsideAndRun { await apply(id) }

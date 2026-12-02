@@ -175,6 +175,14 @@ public final class LayoutLibrary: LayoutProviding, @unchecked Sendable {
         }
     }
 
+    /// Puts these in place of every one kept, as a restored backup does.
+    public func replace(_ items: [Layout]) -> Bool {
+        let before = Set(layouts.map(\.id))
+        guard change({ list in list = items.filter(\.isValid) }) else { return false }
+        lock.withLock { deleted.formUnion(before) }
+        return true
+    }
+
     private func change(_ edit: (inout [Layout]) -> Void) -> Bool {
         lock.withLock {
             guard !locked else { return false }

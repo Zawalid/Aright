@@ -45,6 +45,22 @@ public final class AutomationsModel {
         list()
     }
 
+    /// Everything saved was replaced. What a replaced automation did is undone, as when it is deleted.
+    public func restored() {
+        let kept = library.automations
+        for old in screen.automations {
+            let new = kept.first { $0.id == old.id }
+            if new?.trigger != old.trigger || new?.isOn != old.isOn { end(old.id) }
+        }
+        screen.automations = []
+        screen.skipped = [:]
+        screen.tried = nil
+        screen.deleted = nil
+        screen.message = nil
+        list()
+        changed()
+    }
+
     public func select(_ id: UUID?) {
         screen.selected = id
         screen.message = nil

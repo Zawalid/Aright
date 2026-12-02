@@ -81,7 +81,12 @@ final class AppController {
         apply: { [weak self] id in await self?.apply(id) ?? .superseded },
         undo: { [weak self] in await self?.undoOpen() }, automations: automations,
         trying: { [weak self] id in await self?.tryAutomation(id) },
-        staysInDock: { [store] in store.showsDockIcon })
+        staysInDock: { [store] in store.showsDockIcon }, backup: backup)
+    private lazy var backup = BackupModel(
+        backups: Backups(
+            store: store, shapes: library, layouts: layoutLibrary, automations: automationLibrary,
+            safety: URL.applicationSupportDirectory.appendingPathComponent("Aright/before-restore.json")),
+        changed: { [weak self] in self?.restored() })
     private var started = false
     /// Links that arrived before the app finished starting.
     private var waiting: [Route] = []
@@ -196,6 +201,21 @@ final class AppController {
         }
     }
 
+    /// Everything saved was replaced: whatever holds a copy of it reads it again.
+    private func restored() {
+        settings.reload()
+        settings.appearance.apply()
+        shapes.restored()
+        layouts.restored()
+        automations.restored()
+        Task {
+            await appsModel.refresh()
+            await model.shapesChanged()
+            await menuModel.shapesChanged()
+            await engine.restartCycle()
+        }
+    }
+
     private func undoOpen() async -> Outcome {
         aim.interrupt()
         let outcome = await engine.undoOpen()
@@ -264,6 +284,12 @@ final class AppController {
             allowed: { [system] in system.isTrusted },
             openPermission: { [weak self] in self?.permission.show() },
             showLog: { [pressLog] in NSWorkspace.shared.activateFileViewerSelecting([pressLog.file]) },
+            showFiles: {
+                let folder = URL.applicationSupportDirectory.appendingPathComponent("Aright")
+                // Nothing has been saved yet when it is not there.
+                let there = FileManager.default.fileExists(atPath: folder.path)
+                NSWorkspace.shared.open(there ? folder : .applicationSupportDirectory)
+            },
             showWelcome: { [weak self] in
                 self?.welcome.again()
                 self?.welcomeWindow.show()

@@ -96,6 +96,16 @@ public final class ShapesModel {
         findStarts()
     }
 
+    /// Everything saved was replaced; nothing open or deleted belongs to it.
+    public func restored() {
+        editor = nil
+        deleted = nil
+        message = nil
+        refusal = nil
+        isChoosing = false
+        reload()
+    }
+
     /// Lists the shapes again, after they were saved from somewhere else.
     public func reload() {
         shapes = library.shapes

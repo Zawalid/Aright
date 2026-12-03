@@ -32,6 +32,7 @@ extension PreviewCatalog {
             MenuSamples.scene("menu-upright", height: 600) {
                 MenuSamples.panel(PreviewStates.make(seats: 4, screen: PreviewStates.upright))
             },
+            full("menu-solid", PreviewStates.make(seats: 3, waiting: 2), MenuUI()).solid(as: "menu-solid"),
             map("map", 480, 3, 1, 0),
             map("map-groups", 480, 4, 3, 2),
             map("map-nine", 800, 4, 2, 7),

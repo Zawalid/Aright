@@ -12,6 +12,10 @@ enum Graphite {
     static let veil = dynamic(color(0xFFFFFF, 0.45), color(0x000000, 0.35))
     /// A tile of the menu bar panel, which lies on the desktop itself and has no window behind it to soften it.
     static let tile = dynamic(color(0xF7F7F9, 0.72), color(0x1F2024, 0.66))
+    /// The window, and what floats on it, where surfaces are solid. In the dark both sit well under `shell` and
+    /// `card`, which read as grey once nothing shows through them.
+    static let solidShell = pair(0xF5F5F7, 0x0F0F11)
+    static let solidCard = pair(0xFFFFFF, 0x1B1B1E)
     /// Stands in for that blur where it cannot be drawn.
     static let backdrop = pair(0xE8E9EE, 0x26272C)
     /// A card floating on the glass, its sheen and the two ends of its rim.

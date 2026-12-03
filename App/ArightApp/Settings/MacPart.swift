@@ -22,6 +22,8 @@ struct MacPart: View {
                     }
                 }
                 VStack(spacing: 0) {
+                    surfaceRow
+                    RowDivider()
                     SwitchRow(
                         symbol: "power", title: Branding.Copy.openAtLogin,
                         note: state.loginNote ?? Branding.Copy.openAtLoginNote, on: state.opensAtLogin,
@@ -57,6 +59,24 @@ struct MacPart: View {
                         .padding(.vertical, 5)
                 }
             }
+        }
+    }
+
+    /// Glass or solid. While the Mac reduces transparency only solid is true, so only that is shown.
+    private var surfaceRow: some View {
+        let held = state.reducesTransparency
+        return InfoRow(
+            title: Branding.Copy.surface,
+            note: held ? Branding.Copy.surfaceHeld : Branding.Copy.surfaceNote
+        ) {
+            IconTile(symbol: "square.on.square", side: 28)
+        } tail: {
+            Segments(
+                options: SurfaceChoice.allCases.map { ($0, $0.title) }, selection: held ? .solid : state.surface,
+                choose: actions.setSurface
+            )
+            .disabled(held)
+            .opacity(held ? 0.5 : 1)
         }
     }
 

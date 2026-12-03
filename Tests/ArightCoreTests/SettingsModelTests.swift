@@ -323,3 +323,14 @@ private func settings(_ saved: Saved, _ suite: Suite, _ keys: Keys) -> SettingsM
     model.setAppearance(.dark)
     #expect(model.appearance == .dark && store.appearance == .dark && told == [.dark])
 }
+
+@MainActor @Test func choosingASurfaceSavesItAndSaysSo() {
+    let suite = Suite()
+    let store = suite.store()
+    var told: [SurfaceChoice] = []
+    let model = SettingsModel(
+        store: store, shapes: NoShapes(), keys: Keys(), login: Login(), surfaceChanged: { told.append($0) })
+    #expect(model.surface == .glass)
+    model.setSurface(.solid)
+    #expect(model.surface == .solid && store.surface == .solid && told == [.solid])
+}

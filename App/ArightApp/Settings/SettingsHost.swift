@@ -18,6 +18,7 @@ struct SettingsHost: View {
     let made: (shapes: Int, layouts: Int, automations: Int)
 
     @State private var recorder = ShortcutRecorder()
+    @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
 
     var body: some View {
         SettingsPage(state: screen, section: section, actions: actions)
@@ -64,6 +65,8 @@ struct SettingsHost: View {
         screen.showsDockIcon = model.showsDockIcon
         screen.allowed = allowed()
         screen.appearance = model.appearance
+        screen.surface = model.surface
+        screen.reducesTransparency = reducesTransparency
         let area = usableArea
         screen.sample = model.sample(in: area).map { frame in
             CGRect(
@@ -125,6 +128,7 @@ struct SettingsHost: View {
         actions.resetKeys = model.resetKeys
         actions.resetArranging = model.resetArranging
         actions.setAppearance = model.setAppearance
+        actions.setSurface = model.setSurface
         return actions
     }
 }

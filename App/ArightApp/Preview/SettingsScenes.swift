@@ -144,6 +144,10 @@ extension PreviewCatalog {
         let away = AppRow(
             bundleID: "com.apple.finder", name: "Finder", preference: .small, kind: .filesAndNotes, isOpen: true,
             isChanged: true, windows: 2, home: "Meeting room TV")
+        var opaque = usual
+        opaque.surface = .solid
+        var held = usual
+        held.reducesTransparency = true
         var widest = AppsMore()
         widest.wide = true
         return [
@@ -174,6 +178,9 @@ extension PreviewCatalog {
             general("settings-recording", .keys, listening, MainWindowShell.size),
             general("settings-mac", .mac, usual, MainWindowShell.size),
             general("settings-mac-minimum", .mac, blocked, MainWindowShell.minimum),
+            general("settings-mac-solid", .mac, opaque, MainWindowShell.size).solid(as: "settings-mac-solid"),
+            general("settings-mac-reduced", .mac, held, MainWindowShell.minimum).solid(as: "settings-mac-reduced"),
+            apps("apps", [used] + rows.dropFirst(), 0, false, MainWindowShell.size, plain).solid(as: "apps-solid"),
             general("settings-about", .about, usual, MainWindowShell.size),
             general("settings-about-minimum", .about, usual, MainWindowShell.minimum),
             general("settings-restore", .about, asking, MainWindowShell.minimum),

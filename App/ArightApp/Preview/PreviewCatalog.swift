@@ -11,6 +11,11 @@ struct PreviewScene {
         size = CGSize(width: width, height: height)
         self.view = AnyView(view())
     }
+
+    /// The same scene with solid surfaces chosen.
+    func solid(as id: String) -> PreviewScene {
+        PreviewScene(id, width: size.width, height: size.height) { view.environment(\.solidSurfaces, true) }
+    }
 }
 
 extension PreviewCatalog {

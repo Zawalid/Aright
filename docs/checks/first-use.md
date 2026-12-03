@@ -317,3 +317,10 @@ The preview pictures cannot draw the blur, so all of this is judged in the runni
 - [ ] The arrows reach everything, the ring is visible, Return and Space use it, Escape closes
 - [ ] On a second screen the panel opens under that screen's icon and shows that screen
 - [ ] With many layouts and automations the panel scrolls rather than running off the screen
+
+## Glass or solid, to check by hand (not verified)
+
+- [ ] Choosing Solid in General, This Mac, makes the window, its cards and the sidebar opaque at once.
+- [ ] The next opening of the menu bar panel shows solid tiles; choosing Glass brings the blur back.
+- [ ] The choice is still there after quitting and opening Aright, and travels in a backup.
+- [ ] With Reduce Transparency on in macOS, Aright is solid, the choice shows Solid, dimmed, and says why.

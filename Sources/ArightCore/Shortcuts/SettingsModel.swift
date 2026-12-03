@@ -62,6 +62,7 @@ public final class SettingsModel {
     public private(set) var showsMap = true
     public private(set) var showsDockIcon = false
     public private(set) var appearance = AppearanceChoice.matchMac
+    public private(set) var surface = SurfaceChoice.glass
     public private(set) var login = LoginState.off
     public private(set) var loginFailed = false
 
@@ -76,6 +77,7 @@ public final class SettingsModel {
     private let changed: @Sendable () async -> Void
     private let dockChanged: (Bool) -> Void
     private let appearanceChanged: (AppearanceChoice) -> Void
+    private let surfaceChanged: (SurfaceChoice) -> Void
     /// Actions whose shortcut the system refused.
     private var taken: Set<ShortcutAction> = []
 
@@ -84,9 +86,11 @@ public final class SettingsModel {
         automations: any AutomationProviding = NoAutomations(), keys: any ShortcutRegistrar, login: any LoginItem,
         dockChanged: @escaping (Bool) -> Void = { _ in },
         appearanceChanged: @escaping (AppearanceChoice) -> Void = { _ in },
+        surfaceChanged: @escaping (SurfaceChoice) -> Void = { _ in },
         changed: @escaping @Sendable () async -> Void = {}
     ) {
         self.appearanceChanged = appearanceChanged
+        self.surfaceChanged = surfaceChanged
         self.store = store
         self.shapes = shapes
         self.layouts = layouts
@@ -249,6 +253,12 @@ public final class SettingsModel {
         appearanceChanged(choice)
     }
 
+    public func setSurface(_ choice: SurfaceChoice) {
+        store.surface = choice
+        read()
+        surfaceChanged(choice)
+    }
+
     public func setOpensAtLogin(_ on: Bool) {
         loginFailed = !loginItem.set(on)
         login = loginItem.state
@@ -332,6 +342,7 @@ public final class SettingsModel {
         showsMap = store.showsMap
         showsDockIcon = store.showsDockIcon
         appearance = store.appearance
+        surface = store.surface
         login = loginItem.state
         let book = store.shortcuts
         let fixed = Self.own.map {

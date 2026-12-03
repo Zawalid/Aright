@@ -35,6 +35,7 @@ final class AppController {
         login: SystemLoginItem(),
         dockChanged: { stays in NSApp.setActivationPolicy(stays ? .regular : NSApp.activationPolicy()) },
         appearanceChanged: { $0.apply() },
+        surfaceChanged: { $0.apply() },
         changed: { [model, menuModel] in
             await model.shapesChanged()
             await menuModel.shapesChanged()
@@ -142,6 +143,7 @@ final class AppController {
         guard !started else { return }
         started = true
         settings.appearance.apply()
+        settings.surface.apply()
         aim.watchTheSystem()
         shortcuts.perform = { [weak self] in self?.pressed($0) }
         // A tap of arrange arranges; holding it aims.
@@ -210,6 +212,7 @@ final class AppController {
     private func restored() {
         settings.reload()
         settings.appearance.apply()
+        settings.surface.apply()
         shapes.restored()
         layouts.restored()
         automations.restored()

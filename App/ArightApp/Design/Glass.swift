@@ -2,17 +2,18 @@ import AppKit
 import SwiftUI
 
 /// The glass of the main window, after the settings window of Veil: a real blur of the desktop behind the window,
-/// darkened (or whitened, in light), with cards floating on it. Where transparency is reduced it is all solid.
+/// darkened (or whitened, in light), with cards floating on it. Where solid surfaces are chosen, or the Mac reduces
+/// transparency, it is all opaque.
 struct WindowGlass: View {
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @SolidSurfaces private var solid
 
     var body: some View {
         Group {
-            if Graphite.offscreen {
+            if solid {
+                Graphite.solidShell
+            } else if Graphite.offscreen {
                 // A picture cannot hold a blur of what is behind it, so an even tone stands in.
                 Graphite.backdrop
-            } else if solid {
-                Graphite.shell
             } else {
                 ZStack {
                     BehindWindowBlur()
@@ -42,7 +43,7 @@ private struct BehindWindowBlur: NSViewRepresentable {
 private struct GlassCard: ViewModifier {
     let radius: CGFloat
 
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @SolidSurfaces private var solid
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -51,7 +52,7 @@ private struct GlassCard: ViewModifier {
             .background {
                 ZStack {
                     CardShadow(shape: shape)
-                    shape.fill(solid ? Graphite.card : Graphite.frost)
+                    shape.fill(solid ? Graphite.solidCard : Graphite.frost)
                     shape.fill(LinearGradient(colors: [Graphite.sheen, .clear], startPoint: .top, endPoint: .center))
                 }
             }
@@ -86,7 +87,7 @@ private struct CardShadow: View {
 private struct FloatingTile: ViewModifier {
     let radius: CGFloat
 
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @SolidSurfaces private var solid
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -95,7 +96,9 @@ private struct FloatingTile: ViewModifier {
             .background {
                 ZStack {
                     CardShadow(shape: shape)
-                    if solid || Graphite.offscreen {
+                    if solid {
+                        shape.fill(Graphite.solidCard)
+                    } else if Graphite.offscreen {
                         shape.fill(Graphite.card)
                     } else {
                         TileBlur(radius: radius)

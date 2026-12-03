@@ -50,6 +50,9 @@ struct SettingsScreen {
     var showsDockIcon = false
     var allowed = true
     var appearance = AppearanceChoice.matchMac
+    var surface = SurfaceChoice.glass
+    /// macOS asks for no see through surfaces, which no choice here overrides.
+    var reducesTransparency = false
     /// Where a press would put windows, as fractions of the screen.
     var sample: [CGRect] = []
     var aspect: CGFloat = 1.6
@@ -92,6 +95,7 @@ struct SettingsActions {
     var undoRestore: () -> Void = {}
     var showWelcome: () -> Void = {}
     var setAppearance: (AppearanceChoice) -> Void = { _ in }
+    var setSurface: (SurfaceChoice) -> Void = { _ in }
     /// Goes to another part of General.
     var show: (GeneralSection) -> Void = { _ in }
 }

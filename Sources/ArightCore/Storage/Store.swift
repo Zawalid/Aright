@@ -6,6 +6,11 @@ public enum AppearanceChoice: String, Codable, CaseIterable, Sendable {
     case matchMac, light, dark
 }
 
+/// What the app's windows and tiles are made of: see through, or opaque.
+public enum SurfaceChoice: String, Codable, CaseIterable, Sendable {
+    case glass, solid
+}
+
 /// Every saved choice as it was saved, with nothing where nothing was chosen, for backups.
 public struct Choices: Codable, Equatable, Sendable {
     var preferences: [String: AppPreference]?
@@ -23,6 +28,7 @@ public struct Choices: Codable, Equatable, Sendable {
     var showsMap: Bool?
     var showsDockIcon: Bool?
     var appearance: AppearanceChoice?
+    var surface: SurfaceChoice?
 }
 
 /// What the person chose, and what Aright learned about their apps.
@@ -71,6 +77,7 @@ public protocol ChoiceStore: AnyObject, Sendable {
     var showsMap: Bool { get set }
     var showsDockIcon: Bool { get set }
     var appearance: AppearanceChoice { get set }
+    var surface: SurfaceChoice { get set }
     var choices: Choices { get }
     /// Puts these in place of every choice. Whether the first run is over stays as it is.
     func replace(_ choices: Choices)
@@ -100,6 +107,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
         static let showsDockIcon = "showsDockIcon"
         static let welcomed = "welcomed"
         static let appearance = "appearance"
+        static let surface = "surface"
     }
 
     private let defaults: UserDefaults
@@ -117,7 +125,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
                 mainShares: read(Key.mainShares), gap: read(Key.gap), animates: read(Key.animates),
                 windowsPerScreen: read(Key.windowsPerScreen), holdTime: read(Key.holdTime),
                 shortcuts: read(Key.shortcuts), showsMap: read(Key.showsMap),
-                showsDockIcon: read(Key.showsDockIcon), appearance: read(Key.appearance))
+                showsDockIcon: read(Key.showsDockIcon), appearance: read(Key.appearance), surface: read(Key.surface))
         }
     }
 
@@ -141,6 +149,7 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
             put(choices.showsMap, Key.showsMap)
             put(choices.showsDockIcon, Key.showsDockIcon)
             put(choices.appearance, Key.appearance)
+            put(choices.surface, Key.surface)
         }
     }
 
@@ -318,6 +327,11 @@ public final class DefaultsStore: ChoiceStore, @unchecked Sendable {
     public var appearance: AppearanceChoice {
         get { lock.withLock { read(Key.appearance) ?? .matchMac } }
         set { lock.withLock { write(newValue, Key.appearance) } }
+    }
+
+    public var surface: SurfaceChoice {
+        get { lock.withLock { read(Key.surface) ?? .glass } }
+        set { lock.withLock { write(newValue, Key.surface) } }
     }
 
     public func mainShare(count: Int) -> CGFloat {

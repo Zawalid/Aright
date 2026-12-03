@@ -121,3 +121,27 @@ import Testing
     suite.defaults.set(try JSONEncoder().encode("sepia"), forKey: "appearance")
     #expect(suite.store().appearance == .matchMac)
 }
+
+@Test func surfacesAreGlassUntilChosenOtherwise() {
+    let suite = Suite()
+    let store = suite.store()
+    #expect(store.surface == .glass)
+    store.surface = .solid
+    #expect(suite.store().surface == .solid)
+}
+
+@Test func anUnknownSavedSurfaceIsGlass() throws {
+    let suite = Suite()
+    suite.defaults.set(try JSONEncoder().encode("frosted"), forKey: "surface")
+    #expect(suite.store().surface == .glass)
+}
+
+@Test func theChosenSurfaceTravelsWithTheOtherChoices() {
+    let from = Suite()
+    let to = Suite()
+    let source = from.store()
+    source.surface = .solid
+    let store = to.store()
+    store.replace(source.choices)
+    #expect(store.surface == .solid)
+}

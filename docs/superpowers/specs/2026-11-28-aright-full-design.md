@@ -44,7 +44,9 @@ The reference is the clickable mockup `.superpowers/brainstorm/aright-a/mockup2.
 - The main window is glass, in the manner of the owner's Veil (**agreed** 2026-12-03; replaces flat opaque surfaces
   there): it blurs what is behind it under a dark wash, or a white one in light; the sidebar is a shade darker; the
   right column and the controls under the stage are floating cards with a lit rim (`Glass.swift`). Buttons and choices
-  are capsules. With Reduce Transparency the surfaces are solid. The welcome and permission windows and the overlays on
+  are capsules. General offers Surface, Glass or Solid (**agreed**
+  2026-12-03), apart from the appearance and covering the window and the menu bar tiles; Glass is the start. With
+  Reduce Transparency the surfaces are solid whatever was chosen, and the setting says so. The welcome and permission windows and the overlays on
   the screen stay solid; the menu bar panel is floating glass tiles (section 7). No glows, and no gradients beyond the sheen and rim of a card, the Arrange key
   and the wallpaper.
 - Everything that can be clicked answers the pointer and the press (`Feel.swift`): a wash on rows and capsules, a
@@ -186,7 +188,7 @@ over saved shortcuts on the same keys.
 
 ## 7. Pages
 
-Section 4 says how they are laid out. Settings is called General and holds Appearance. Each automation shows its last
+Section 4 says how they are laid out. Settings is called General and holds Appearance and Surface. Each automation shows its last
 runs (**agreed** 2026-11-29).
 
 **Now.** The chosen screen with what the key will do, "Shape i of n", Put back, Arrange, waiting windows, shape strip,

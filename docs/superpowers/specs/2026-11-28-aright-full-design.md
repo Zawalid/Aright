@@ -47,6 +47,9 @@ The reference is the clickable mockup `.superpowers/brainstorm/aright-a/mockup2.
   are capsules. With Reduce Transparency the surfaces are solid. The menu panel, the welcome and permission windows and
   the overlays on the screen stay solid. No glows, and no gradients beyond the sheen and rim of a card, the Arrange key
   and the wallpaper.
+- Everything that can be clicked answers the pointer and the press (`Feel.swift`): a wash on rows and capsules, a
+  slight rise on pictures and switches, brighter and deeper marigold, red for what deletes. Sections fold, the sidebar
+  slides, switches and picked marks travel and pages fade in (`Motion.swift`); Reduce Motion keeps only the washes.
 - Marigold for what is chosen or in use, drawing and cutting, and main actions. Green only for a state that is fine,
   red only for a problem. Other colour only from app icons, including a light wash of a window picture in its app's
   colour.

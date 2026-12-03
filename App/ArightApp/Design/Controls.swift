@@ -32,6 +32,8 @@ struct MarkSlider: View {
     let commit: (CGFloat) -> Void
 
     @State private var dragging: CGFloat?
+    @State private var pointed = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         let shown = dragging ?? value
@@ -48,8 +50,14 @@ struct MarkSlider: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Graphite.chosen).frame(height: 4)
                     Capsule().fill(Graphite.text.opacity(0.7)).frame(width: x + 9, height: 4)
-                    Circle().fill(.white).frame(width: 18, height: 18).offset(x: x)
-                        .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+                    Circle().fill(.white).frame(width: 18, height: 18)
+                        .scaleEffect(reduced ? 1 : (dragging != nil ? 1.2 : (pointed ? 1.1 : 1)))
+                        .shadow(color: .black.opacity(0.3), radius: pointed ? 3 : 2, y: 1)
+                        .offset(x: x)
+                        .animation(Motion.snap(reduced), value: pointed)
+                        .animation(Motion.snap(reduced), value: dragging != nil)
+                        // A value picked elsewhere, as by the chips under it, is travelled to.
+                        .animation(Motion.snap(reduced), value: value)
                 }
                 .frame(height: proxy.size.height)
                 .contentShape(Rectangle())
@@ -63,6 +71,7 @@ struct MarkSlider: View {
             }
             .frame(height: 18)
         }
+        .onHover { pointed = $0 }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityValue(describe(shown))
@@ -81,28 +90,34 @@ struct MarkSlider: View {
 
 /// A native menu behind a custom label. Offscreen renders draw only the label.
 struct GlassMenu<Items: View, Label: View>: View {
+    /// How its closed face answers the pointer.
+    var feel = Feel.capsule
     @ViewBuilder let items: () -> Items
     @ViewBuilder let label: () -> Label
 
     var body: some View {
         if Graphite.offscreen {
-            label()
+            label().pointed(feel)
         } else {
             Menu(content: items, label: label)
                 .menuStyle(.button)
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .fixedSize()
+                .pointed(feel)
         }
     }
 }
 
-/// A segmented choice.
+/// A segmented choice. The mark of the picked one slides to the next.
 struct Segments<Value: Hashable>: View {
     let options: [(Value, String)]
     let selection: Value?
     var widest: CGFloat?
     let choose: (Value) -> Void
+
+    @Namespace private var space
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         HStack(spacing: 2) {
@@ -120,18 +135,22 @@ struct Segments<Value: Hashable>: View {
                         .frame(maxWidth: widest)
                         .padding(.horizontal, 11)
                         .frame(height: 24)
-                        .background(
-                            shape.fill(on ? Graphite.thumb : .clear).shadow(
-                                color: on ? Graphite.shadow : .clear, radius: 1, y: 1)
-                        )
+                        .background {
+                            if on {
+                                shape.fill(Graphite.thumb)
+                                    .shadow(color: Graphite.shadow, radius: 1, y: 1)
+                                    .matchedGeometryEffect(id: "picked", in: space)
+                            }
+                        }
                         .contentShape(shape)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.touch)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .padding(3)
         .background(Capsule(style: .continuous).fill(Graphite.hover))
+        .animation(Motion.snap(reduced), value: selection)
         .fixedSize()
     }
 }

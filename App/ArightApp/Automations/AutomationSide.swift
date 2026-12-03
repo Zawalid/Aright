@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The right column: what starts the open automation, each step with its choices, its ending and its last runs.
 struct AutomationSide: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     let automation: Automation
     let state: AutomationsScreen
     let icons: any IconProviding
@@ -47,6 +48,9 @@ struct AutomationSide: View {
             if automation.trigger.canEnd { ending }
             runs
         }
+        .animation(Motion.glide(reduced), value: adding)
+        .animation(Motion.glide(reduced), value: typing != nil)
+        .animation(Motion.glide(reduced), value: automation.steps.count)
     }
 
     private var steps: some View {
@@ -110,7 +114,7 @@ struct AutomationSide: View {
                 .frame(width: 28, height: 24)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(6)))
         .disabled(!possible)
         .help(title)
         .accessibilityLabel(title)
@@ -193,7 +197,7 @@ struct AutomationSide: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Graphite.soft)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.touch(.halo))
                 .accessibilityLabel(Branding.Copy.clearShortcut(automation.name))
             }
             ShortcutButton(keys: current?.display, listening: shortcut.listening) {
@@ -279,12 +283,12 @@ struct AutomationSide: View {
                         } label: {
                             icons.icon(for: bundleID)?.resizable().frame(width: 20, height: 20)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.touch(.rise))
                         .help(Branding.Copy.remove)
                         .accessibilityLabel(appName(bundleID))
                     }
                 }
-                GlassMenu {
+                GlassMenu(feel: .wash(6)) {
                     ForEach(state.apps.filter { !kept.contains($0.bundleID) }) { app in
                         Button(app.name) { replace(index, .hideOthers(kept: kept + [app.bundleID])) }
                     }
@@ -460,7 +464,7 @@ struct AutomationSide: View {
             .frame(minHeight: note == nil ? 30 : 40)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(10, inset: 5)))
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.45)
     }
@@ -475,7 +479,7 @@ struct AutomationSide: View {
                 } label: {
                     OnOff(on: automation.putsBack)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.touch(.rise))
                 .accessibilityLabel(Branding.Copy.putsBack(automation.trigger))
                 .accessibilityAddTraits(automation.putsBack ? .isSelected : [])
             }

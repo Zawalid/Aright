@@ -125,7 +125,7 @@ struct ShapePicker: View {
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Graphite.chosen))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(6)))
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
         .help(label)
@@ -160,7 +160,7 @@ private struct PickerCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.grow))
         .disabled(shape == nil)
         .opacity(shape == nil ? 0.5 : 1)
         .onHover { hovered = $0 }

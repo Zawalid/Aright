@@ -9,7 +9,7 @@ struct NewFromShape<Label: View>: View {
     @ViewBuilder let label: () -> Label
 
     var body: some View {
-        GlassMenu {
+        GlassMenu(feel: .wash(10)) {
             if !shapes.isEmpty {
                 Section(Branding.Copy.yourShapes) {
                     ForEach(shapes) { shape in

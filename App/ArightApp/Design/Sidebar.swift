@@ -26,13 +26,15 @@ struct SidebarItem<Lead: View, Tail: View>: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch(.give))
             .accessibilityAddTraits(on ? .isSelected : [])
             tail()
         }
         .padding(.horizontal, 8)
         .frame(height: 30)
         .background(shape.fill(on ? Graphite.chosen : (hovered ? Graphite.hover : .clear)))
+        .animation(Motion.point, value: hovered)
+        .animation(Motion.point, value: on)
         .onHover { hovered = $0 }
         .help(title)
     }

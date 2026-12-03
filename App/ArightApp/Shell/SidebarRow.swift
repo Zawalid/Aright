@@ -4,6 +4,8 @@ import SwiftUI
 /// What the person is pointing at or typing in the sidebar, which the model need not know.
 struct SidebarUI: Equatable {
     var hovered: SidebarTarget?
+    /// The section whose heading is pointed at.
+    var heading: SidebarKind?
     /// The thing whose name is being typed, and what is typed so far.
     var renaming: SidebarTarget?
     var draft = ""
@@ -41,7 +43,7 @@ struct SidebarRow<Lead: View, Items: View>: View {
             }
             if let isOn {
                 Button(action: toggle) { OnOff(on: isOn, small: true) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.touch(.rise))
                     .disabled(idle)
                     .opacity(idle ? 0.4 : 1)
                     .help(idle ? Branding.Copy.chooseStep : (isOn ? Branding.Copy.switchOff : Branding.Copy.switchOn))
@@ -54,7 +56,9 @@ struct SidebarRow<Lead: View, Items: View>: View {
         .padding(.leading, 8)
         .padding(.trailing, 5)
         .frame(height: 32)
-        .background(shape.fill(on ? Graphite.chosen : (hovered ? Graphite.hover : .clear)))
+        .background(shape.fill(on ? Graphite.chosen : (hovered ? Graphite.glow : .clear)))
+        .animation(Motion.point, value: hovered)
+        .animation(Motion.point, value: on)
         .contentShape(Rectangle())
         .contextMenu { items() }
     }
@@ -73,7 +77,7 @@ struct SidebarRow<Lead: View, Items: View>: View {
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.give))
         // On the name alone, so that two quick clicks of the switch beside it stay clicks.
         .simultaneousGesture(TapGesture(count: 2).onEnded(rename))
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -91,7 +95,7 @@ struct SidebarRow<Lead: View, Items: View>: View {
                     .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Graphite.chosen))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch(.wash(6)))
             .help(runTitle)
             .accessibilityLabel(runTitle)
         } else if !keys.isEmpty {
@@ -106,10 +110,10 @@ struct SidebarRow<Lead: View, Items: View>: View {
     /// Always there, so that what can be done with a thing is never hidden behind a click with the other button. It
     /// stands last in every row, so that the menus make one column.
     private var more: some View {
-        GlassMenu(items: items) {
+        GlassMenu(feel: .wash(6), items: items) {
             Image(systemName: "ellipsis")
                 .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(hovered || on ? Graphite.text : Graphite.soft.opacity(0.7))
+                .foregroundStyle(hovered || on ? Graphite.text : Graphite.soft)
                 .frame(width: 20, height: 22)
                 .contentShape(Rectangle())
         }

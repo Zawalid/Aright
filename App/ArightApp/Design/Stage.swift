@@ -127,6 +127,7 @@ struct SideSection<Content: View>: View {
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassCard()
+        .comingAndGoing()
     }
 }
 
@@ -249,7 +250,7 @@ struct PictureCard<Picture: View>: View {
             .frame(maxWidth: 112)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.grow))
         .onHover {
             hovered = $0
             hover($0)
@@ -386,7 +387,7 @@ struct PlaceChoice: View {
             .overlay(shape.strokeBorder(on ? Graphite.text.opacity(0.75) : Graphite.line, lineWidth: on ? 1.5 : 1))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.lift(10)))
         .accessibilityLabel(title)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -446,7 +447,7 @@ struct SwitchRow: View {
             } label: {
                 OnOff(on: on)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch(.rise))
             .accessibilityLabel(title)
             .accessibilityAddTraits(on ? .isSelected : [])
         }

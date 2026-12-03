@@ -291,3 +291,15 @@ The preview pictures cannot draw the blur, so all of this is judged in the runni
 - [ ] A window that is not in front looks the same
 - [ ] The window's corners and shadow are clean, with no square edge behind them
 - [ ] The top strip still drags the window
+
+## Hover and motion, to check by hand (not verified)
+
+- [ ] Everything that can be clicked changes under the pointer and gives way under a press; disabled things do not
+- [ ] The closed faces of menus (screen name, dropdowns, plus and the three dots) change under the pointer
+- [ ] A sidebar section folds and unfolds smoothly, its arrow turning, with no row drawn over the next heading
+- [ ] The sidebar slides away and back by its button and Command-backslash; dragging its edge does not lag
+- [ ] Command-F with the sidebar away brings it back with the cursor in the search field
+- [ ] Switches slide, and the mark of a segmented choice slides to the next one
+- [ ] Pages fade in; cards that open at the right make room smoothly; notices come up from below
+- [ ] A row added, moved or deleted in the sidebar is seen to go there
+- [ ] With Reduce Motion nothing travels

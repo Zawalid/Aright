@@ -358,6 +358,8 @@ struct Raised: ViewModifier {
             // The shadow belongs to the surface; on the whole view every word would cast its own.
             .background(shape.fill(Graphite.card).shadow(color: Graphite.shadow, radius: 16, y: 10))
             .overlay(shape.strokeBorder(Graphite.rim))
+            // News comes up from below and sinks back.
+            .transition(.opacity.combined(with: .offset(y: 8)))
     }
 }
 

@@ -25,8 +25,10 @@ struct KeyButtonStyle: ButtonStyle {
                     LinearGradient(
                         colors: [Color(hex: 0xFFCC62), Color(hex: 0xFAB431)], startPoint: .top, endPoint: .bottom))
             )
+            .modifier(Brightening(pressed: down))
             .offset(y: down ? 2 : -2)
             .background(shape.fill(Color(hex: 0x9A6A10)).offset(y: 2))
+            .animation(Motion.press, value: down)
             .opacity(enabled ? 1 : 0.4)
             .fixedSize(horizontal: !wide, vertical: true)
             .contentShape(shape)
@@ -45,7 +47,9 @@ struct AccentButtonStyle: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(height: height)
             .background(shape.fill(Graphite.mark))
-            .opacity(configuration.isPressed ? 0.75 : 1)
+            .modifier(Brightening(pressed: configuration.isPressed))
+            .scaleEffect(configuration.isPressed ? 0.975 : 1)
+            .animation(Motion.press, value: configuration.isPressed)
             .contentShape(shape)
     }
 }
@@ -65,8 +69,28 @@ struct QuietButtonStyle: ButtonStyle {
             .padding(.horizontal, inset)
             .frame(height: height)
             .background(shape.fill(Graphite.chosen))
-            .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(shape)
+            .pointed(.capsule, pressed: configuration.isPressed)
+    }
+}
+
+/// Marigold grows brighter under the pointer and deeper under a press, where a wash would only dull it.
+private struct Brightening: ViewModifier {
+    var pressed = false
+
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.pretendPointed) private var pretendPointed
+    @Environment(\.pretendPressed) private var pretendPressed
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
+        let over = (hovered || pretendPointed) && enabled
+        let down = (pressed || pretendPressed) && enabled
+        content
+            .brightness(down ? -0.07 : (over ? 0.07 : 0))
+            .animation(Motion.point, value: over)
+            .animation(Motion.press, value: down)
+            .onHover { hovered = $0 }
     }
 }
 
@@ -91,6 +115,9 @@ struct ToolButtonStyle: ButtonStyle {
                 .frame(width: 32, height: 32)
                 .background(shape.fill(on ? Graphite.chosen : (hovered && enabled ? Graphite.hover : .clear)))
                 .opacity(enabled ? (configuration.isPressed ? 0.6 : 1) : 0.35)
+                .scaleEffect(configuration.isPressed ? 0.94 : 1)
+                .animation(Motion.point, value: hovered)
+                .animation(Motion.press, value: configuration.isPressed)
                 .contentShape(shape)
                 .onHover { hovered = $0 }
         }

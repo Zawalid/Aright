@@ -42,6 +42,20 @@ enum HitTest {
                 "\(name): \(reaches ? "content" : "title bar") \(hit.map { String(describing: type(of: $0)) } ?? "none")"
             )
         }
+        // Put away, the sidebar is only cut to no width, and must take no click from what moves into its place.
+        sidebar.isHidden = true
+        window.contentView = MainWindowShell.host(page)
+        window.setContentSize(MainWindowShell.size)
+        window.layoutIfNeeded()
+        if let content = window.contentView, let frame = content.superview {
+            for (name, x, y) in [("where the sidebar was", CGFloat(100), CGFloat(340)), ("show sidebar", 93, 15)] {
+                let hit = frame.hitTest(NSPoint(x: x, y: height - y))
+                let reaches = hit.map { $0 === content || $0.isDescendant(of: content) } ?? false
+                print(
+                    "\(name), hidden: \(reaches ? "content" : "title bar") "
+                        + "\(hit.map { String(describing: type(of: $0)) } ?? "none")")
+            }
+        }
         if let close = window.standardWindowButton(.closeButton), let bar = close.superview {
             let middle = bar.convert(NSPoint(x: close.frame.midX, y: close.frame.midY), to: nil)
             print("window button centre: \(Int(middle.x)) across, \(Int(window.frame.height - middle.y)) down")

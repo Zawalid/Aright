@@ -37,7 +37,7 @@ struct KeysPart: View {
                     Button(action: actions.resetKeys) {
                         HeadLabel(title: Branding.Copy.usualKeys, symbol: "arrow.counterclockwise", compact: false)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.touch)
                 }
             }
         } stage: {
@@ -87,7 +87,7 @@ struct KeysPart: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(Graphite.soft)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.touch(.halo))
                     .accessibilityLabel(Branding.Copy.clearShortcut(row.title))
                 }
                 ShortcutButton(keys: row.shortcut?.display, listening: listening) { actions.record(row.action) }

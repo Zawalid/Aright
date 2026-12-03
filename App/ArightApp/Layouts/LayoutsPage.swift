@@ -97,6 +97,7 @@ struct LayoutsPage: View {
     /// The person's shapes, to start the first layout from.
     var shapes: [UserShape] = []
 
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var ui: LayoutsUI
     @FocusState private var typing: Bool
     /// Whether the page itself has the keys.
@@ -147,7 +148,12 @@ struct LayoutsPage: View {
         .onKeyPress(.delete) { removeChosen() }
         .onKeyPress(.deleteForward) { removeChosen() }
         .onExitCommand { ui.seat = nil }
-        .overlay(alignment: .bottom) { toast }
+        .overlay(alignment: .bottom) {
+            ZStack(alignment: .bottom) { toast }
+                .animation(Motion.glide(reduced), value: state.deleted?.id)
+                .animation(Motion.glide(reduced), value: state.refusal)
+                .animation(Motion.glide(reduced), value: state.message)
+        }
         .overlay {
             if let plan = state.importing {
                 ImportCard(plan: plan, actions: actions, appName: appName)
@@ -224,8 +230,9 @@ struct LayoutsPage: View {
             Button(action: actions.delete) {
                 HeadLabel(title: Branding.Copy.delete, symbol: "trash", compact: compact)
             }
+            .buttonStyle(.touch(.warning))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch)
     }
 
     /// The layout on a picture of its screen, its boxes changed the way a shape's are.
@@ -324,7 +331,7 @@ struct LayoutsPage: View {
                     .padding(.vertical, 9)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch(.wash(10)))
             .modifier(Raised(radius: 10))
             .padding(.bottom, TrayMetrics.height + 90)
         }

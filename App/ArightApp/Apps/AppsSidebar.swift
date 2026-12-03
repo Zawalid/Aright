@@ -32,7 +32,7 @@ struct AppsSidebar: View {
             ForEach(others) { item($0) }
         }
         Button(action: actions.add) { SidebarNew(title: Branding.Copy.addAnApp) }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch(.wash(7)))
         if total > 1 { hint(Branding.Copy.chooseSeveral) }
     }
 
@@ -54,7 +54,7 @@ struct AppsSidebar: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(Graphite.soft)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.touch(.halo))
                 .accessibilityLabel(Branding.Copy.clearSearch)
             }
         }

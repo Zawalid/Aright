@@ -31,7 +31,7 @@ struct OnlyIfSection: View {
                 .padding(.trailing, 6)
                 .padding(.vertical, 6)
             }
-            GlassMenu {
+            GlassMenu(feel: .wash(6)) {
                 ForEach(offered, id: \.title) { offer in
                     Button(offer.title) { change { $0.conditions.append(offer.condition) } }
                 }
@@ -157,7 +157,7 @@ struct DayPicker: View {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .fill(on ? Graphite.mark : Graphite.hover))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.touch(.wash(6)))
                 .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
                 .accessibilityAddTraits(on ? .isSelected : [])
             }

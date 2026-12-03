@@ -75,6 +75,7 @@ extension AutomationsScreen {
 }
 
 struct AutomationsPage: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     let state: AutomationsScreen
     let icons: any IconProviding
     var actions = AutomationsActions()
@@ -93,7 +94,11 @@ struct AutomationsPage: View {
         }
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
-        .overlay(alignment: .bottom) { toast }
+        .overlay(alignment: .bottom) {
+            ZStack(alignment: .bottom) { toast }
+                .animation(Motion.glide(reduced), value: state.deleted?.id)
+                .animation(Motion.glide(reduced), value: state.message)
+        }
         .overlay {
             if let shared = state.incoming {
                 IncomingAutomation(shared: shared, state: state, actions: actions)
@@ -126,8 +131,9 @@ struct AutomationsPage: View {
                     } label: {
                         HeadLabel(title: Branding.Copy.deleteAutomation, symbol: "trash", compact: false)
                     }
+                    .buttonStyle(.touch(.warning))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.touch)
             }
         } stage: {
             AutomationStage(automation: automation, state: state, icons: icons, aspect: aspect)
@@ -175,7 +181,7 @@ struct AutomationsPage: View {
             } label: {
                 OnOff(on: automation.isOn)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch(.rise))
             .disabled(idle)
             .opacity(idle ? 0.4 : 1)
             .help(automation.isOn ? Branding.Copy.switchOff : Branding.Copy.switchOn)
@@ -265,7 +271,7 @@ struct AutomationsPage: View {
                     .padding(.vertical, 9)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch(.wash(10)))
             .modifier(Raised(radius: 10))
             .padding(.bottom, TrayMetrics.height + 90)
         }
@@ -301,7 +307,7 @@ private struct StarterCard: View {
             .overlay(shape.strokeBorder(hovered ? Graphite.markLine : Graphite.line, lineWidth: 1.5))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.grow))
         .onHover { hovered = $0 }
     }
 }

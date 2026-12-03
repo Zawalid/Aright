@@ -41,6 +41,6 @@ struct ShortcutButton: View {
             .overlay(shape.strokeBorder(listening ? Graphite.markLine : .clear, lineWidth: 1.5))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(8)))
     }
 }

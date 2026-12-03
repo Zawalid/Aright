@@ -51,7 +51,7 @@ struct ShellView: View {
         } content: {
             HStack(spacing: 0) {
                 pageList
-                page
+                page.arriving().id(shell.page)
             }
         }
         .background { keys }

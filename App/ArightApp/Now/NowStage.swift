@@ -56,7 +56,7 @@ struct NowHead: View {
     @ViewBuilder
     private var name: some View {
         if let state, state.trusted, state.screens.count > 2 {
-            GlassMenu {
+            GlassMenu(feel: .wash(8)) {
                 ForEach(state.screens, id: \.id.raw) { screen in
                     Button(screen.name) { actions.chooseScreen(screen.id) }
                 }

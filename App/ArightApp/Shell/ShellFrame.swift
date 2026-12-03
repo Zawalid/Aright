@@ -8,18 +8,27 @@ struct ShellFrame<Side: View, Content: View>: View {
     @ViewBuilder let side: () -> Side
     @ViewBuilder let content: () -> Content
 
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
     /// Where the button stands once the sidebar is away: just past the window buttons.
     private static var pastButtons: CGFloat { 80 }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             HStack(spacing: 0) {
-                if !sidebar.isHidden {
-                    side()
-                        .frame(width: sidebar.width)
-                        .overlay(alignment: .trailing) { ResizeHandle(sidebar: sidebar).offset(x: 3) }
-                        .zIndex(1)
-                }
+                // It stays in place while put away, cut to no width, so that it can slide out and back.
+                side()
+                    .frame(width: sidebar.width)
+                    .frame(width: sidebar.isHidden ? 0 : sidebar.width, alignment: .trailing)
+                    .clipped()
+                    .opacity(sidebar.isHidden ? 0 : 1)
+                    .allowsHitTesting(!sidebar.isHidden)
+                    .disabled(sidebar.isHidden)
+                    .accessibilityHidden(sidebar.isHidden)
+                    .overlay(alignment: .trailing) {
+                        if !sidebar.isHidden { ResizeHandle(sidebar: sidebar).offset(x: 3) }
+                    }
+                    .zIndex(1)
                 content().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if !Graphite.offscreen { WindowDragRegion().frame(height: Graphite.titleBand) }
@@ -27,6 +36,8 @@ struct ShellFrame<Side: View, Content: View>: View {
                 .padding(.leading, sidebar.isHidden ? Self.pastButtons : sidebar.width - 34)
                 .padding(.top, 4)
         }
+        // Only on putting away and bringing back: dragging the edge follows the pointer exactly.
+        .animation(Motion.glide(reduced), value: sidebar.isHidden)
     }
 
     private var toggle: some View {
@@ -40,7 +51,7 @@ struct ShellFrame<Side: View, Content: View>: View {
                 .frame(width: 26, height: 22)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(7)))
         .help(title)
         .accessibilityLabel(title)
     }

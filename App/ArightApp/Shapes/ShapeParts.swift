@@ -57,6 +57,7 @@ struct ShapeTray: View {
 
 /// The right column: what goes in the chosen box, or the boxes by name, then how the shape is used.
 struct ShapeSide: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     let editor: ShapeEditor
     let apps: [SeatApp]
     let icons: any IconProviding
@@ -111,6 +112,7 @@ struct ShapeSide: View {
             shape
             behaviour
         }
+        .animation(Motion.glide(reduced), value: ui.menu)
     }
 
     private func split(_ box: Int, _ sideBySide: Bool, _ title: String) -> some View {
@@ -186,7 +188,7 @@ struct ShapeSide: View {
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.touch(.wash(12, inset: 5)))
                     .accessibilityLabel(Branding.Copy.box(index + 1, Branding.Copy.who(rule, appName: appName)))
                     if editor.shape.rules.count > 1 { order(index) }
                 }
@@ -228,7 +230,7 @@ struct ShapeSide: View {
                 .frame(width: 22, height: 18)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.halo))
         .disabled(!can)
         .opacity(can ? 1 : 0.3)
         .help(label)
@@ -291,7 +293,7 @@ struct ShapeSide: View {
                 } label: {
                     OnOff(on: editor.shape.inCycle)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.touch(.rise))
                 .accessibilityLabel(Branding.Copy.useWhenArranging)
                 .accessibilityAddTraits(editor.shape.inCycle ? .isSelected : [])
             }
@@ -310,7 +312,7 @@ struct ShapeSide: View {
                         Button(action: actions.clearShortcut) {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(Graphite.soft)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.touch(.halo))
                         .accessibilityLabel(Branding.Copy.clearShortcut(editor.shape.name))
                     }
                     ShortcutButton(keys: keys, listening: shortcut.listening, record: actions.record)
@@ -370,7 +372,7 @@ extension ShapeSide {
                 .overlay(shape.strokeBorder(on ? Graphite.text.opacity(0.55) : Graphite.line, lineWidth: 1.5))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(7)))
         .help(Branding.Copy.startWhen(count, orMore: orMore))
         .accessibilityLabel(Branding.Copy.startWhen(count, orMore: orMore))
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -386,7 +388,7 @@ extension ShapeSide {
             } label: {
                 OnOff(on: kept != nil)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch(.rise))
             .accessibilityLabel(Branding.Copy.onlyScreen)
             .accessibilityAddTraits(kept != nil ? .isSelected : [])
         }
@@ -474,7 +476,7 @@ struct ShareRow: View {
                 .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Graphite.chosen))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(7)))
         .accessibilityLabel(label)
     }
 }

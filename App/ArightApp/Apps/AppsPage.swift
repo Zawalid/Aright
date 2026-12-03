@@ -93,7 +93,7 @@ struct AppsPage: View {
                             HeadLabel(title: Branding.Copy.backToUsual, symbol: "arrow.counterclockwise", compact: true)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.touch)
                 }
             }
         } stage: {
@@ -282,7 +282,7 @@ private struct SeveralApps: View {
                     } label: {
                         HeadLabel(title: Branding.Copy.backToUsual, symbol: "arrow.counterclockwise", compact: false)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.touch)
                 }
             }
         } stage: {
@@ -359,7 +359,7 @@ private struct SeveralApps: View {
             .overlay(shape.strokeBorder(Graphite.markLine, lineWidth: 1.5))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.lift(9)))
         .help(Branding.Copy.takeOut(row.name))
     }
 }
@@ -487,7 +487,7 @@ private struct AppSide: View {
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.touch(.wash(12, inset: 5)))
                 }
             }
         }

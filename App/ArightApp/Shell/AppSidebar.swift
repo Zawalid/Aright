@@ -12,6 +12,7 @@ struct AppSidebar: View {
     /// Set to put the cursor in the search field.
     @Binding var wantsSearch: Bool
 
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var ui: SidebarUI
     @FocusState private var searching: Bool
     @FocusState private var naming: Bool
@@ -63,6 +64,11 @@ struct AppSidebar: View {
         let built = content()
         return Scrolling {
             VStack(alignment: .leading, spacing: 1) { built }
+                // A thing made, moved or taken away is seen to go there.
+                .animation(
+                    Motion.glide(reduced),
+                    value: data.layouts.map(\.id) + data.automations.map(\.id) + data.shapes.map(\.id)
+                )
                 .padding(.horizontal, 10)
                 .padding(.bottom, 12)
         }
@@ -108,10 +114,10 @@ struct AppSidebar: View {
                 Button(action: endSearch) {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(Graphite.soft)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.touch(.halo))
                 .accessibilityLabel(Branding.Copy.clearSearch)
             } else {
-                Text(Branding.Copy.searchKeys).font(.system(size: 11)).foregroundStyle(Graphite.soft.opacity(0.7))
+                Text(Branding.Copy.searchKeys).font(.system(size: 11)).foregroundStyle(Graphite.soft)
             }
         }
         .font(.system(size: 12.5))
@@ -183,7 +189,8 @@ struct AppSidebar: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.give))
+        .animation(Motion.point, value: hovered)
         .onHover { point(entry.target, $0) }
     }
 
@@ -197,7 +204,7 @@ struct AppSidebar: View {
         let on = page == kind.page && data.shown == nil
         HStack(spacing: 2) {
             Button {
-                model.fold(kind)
+                withAnimation(Motion.glide(reduced)) { model.fold(kind) }
             } label: {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .bold))
@@ -206,7 +213,7 @@ struct AppSidebar: View {
                     .frame(width: 18, height: 26)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch(.wash(7)))
             .help(folded ? Branding.Copy.unfold : Branding.Copy.fold)
             .accessibilityLabel("\(folded ? Branding.Copy.unfold : Branding.Copy.fold) \(kind.page.title)")
             Button {
@@ -215,7 +222,7 @@ struct AppSidebar: View {
                 HStack(spacing: 6) {
                     Text(kind.page.title).font(.system(size: 12, weight: .semibold))
                     if !entries.isEmpty {
-                        Text("\(entries.count)").font(.system(size: 11)).monospacedDigit().opacity(0.7)
+                        Text("\(entries.count)").font(.system(size: 11)).monospacedDigit().opacity(0.85)
                     }
                     Spacer(minLength: 0)
                 }
@@ -223,20 +230,32 @@ struct AppSidebar: View {
                 .frame(height: 28)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch(.give))
             .accessibilityAddTraits(on ? .isSelected : [])
             add(kind)
         }
         .padding(.leading, 2)
         .padding(.trailing, 5)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(on ? Graphite.chosen : .clear))
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(on ? Graphite.chosen : (ui.heading == kind ? Graphite.glow : .clear))
+        )
+        .animation(Motion.point, value: ui.heading)
+        .animation(Motion.point, value: on)
+        .onHover { inside in
+            if inside {
+                ui.heading = kind
+            } else if ui.heading == kind {
+                ui.heading = nil
+            }
+        }
         .padding(.top, 10)
-        if !folded {
+        Folding(folded: folded) {
             if entries.isEmpty { note(Branding.Copy.emptySection(kind)) }
             switch kind {
-            case .layouts: ForEach(data.layouts) { layout($0) }
-            case .automations: ForEach(data.automations) { automation($0) }
-            case .shapes: ForEach(data.shapes) { shape($0) }
+            case .layouts: ForEach(data.layouts) { layout($0).transition(.opacity) }
+            case .automations: ForEach(data.automations) { automation($0).transition(.opacity) }
+            case .shapes: ForEach(data.shapes) { shape($0).transition(.opacity) }
             }
         }
     }
@@ -252,7 +271,7 @@ struct AppSidebar: View {
     }
 
     private func add(_ kind: SidebarKind) -> some View {
-        GlassMenu {
+        GlassMenu(feel: .wash(7)) {
             switch kind {
             case .layouts:
                 Button(Branding.Copy.saveScreen, action: actions.saveScreen).disabled(!data.canSaveScreen)
@@ -490,9 +509,10 @@ struct AppSidebar: View {
             .padding(.horizontal, 8)
             .frame(height: 32)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(on ? Graphite.chosen : .clear))
+            .animation(Motion.point, value: on)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(10)))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -510,6 +530,6 @@ struct AppSidebar: View {
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Graphite.hover))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(10)))
     }
 }

@@ -343,7 +343,7 @@ struct AutomationTray: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.lift(10)))
         .accessibilityLabel(Branding.Copy.addStep)
     }
 }

@@ -46,7 +46,7 @@ struct ChoiceCard: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(action: close) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.touch(.halo))
                     .foregroundStyle(Graphite.soft)
                     .accessibilityLabel(Branding.Copy.close)
             }
@@ -106,7 +106,7 @@ struct ChoiceCard: View {
             .background(shape.fill(on ? Graphite.chosen : .clear))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(8)))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -142,7 +142,7 @@ struct ChoiceCard: View {
             .overlay(shape.strokeBorder(on ? Graphite.markLine : .clear, lineWidth: 1.5))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(9)))
         .help(app.name)
         .accessibilityLabel(app.name)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -168,7 +168,7 @@ struct ChoiceCard: View {
                                 .overlay(shape.strokeBorder(on ? Graphite.markLine : .clear, lineWidth: 1.5))
                                 .contentShape(shape)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.touch(.wash(7)))
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
@@ -193,7 +193,7 @@ struct ChoiceCard: View {
             .padding(.vertical, 6)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(10)))
         .accessibilityAddTraits(orNext ? .isSelected : [])
     }
 }
@@ -211,10 +211,21 @@ struct OnOff: View {
     let on: Bool
     var small = false
 
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
     var body: some View {
+        let width: CGFloat = small ? 28 : 34
+        let height: CGFloat = small ? 17 : 20
         Capsule()
             .fill(on ? Graphite.mark : Graphite.rim)
-            .frame(width: small ? 28 : 34, height: small ? 17 : 20)
-            .overlay(alignment: on ? .trailing : .leading) { Circle().fill(.white).padding(2) }
+            .frame(width: width, height: height)
+            .overlay(alignment: .leading) {
+                Circle().fill(.white)
+                    .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+                    .padding(2)
+                    .frame(width: height, height: height)
+                    .offset(x: on ? width - height : 0)
+            }
+            .animation(Motion.snap(reduced), value: on)
     }
 }

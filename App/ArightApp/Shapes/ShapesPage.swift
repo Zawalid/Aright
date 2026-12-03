@@ -10,6 +10,7 @@ struct ShapesPage: View {
     var shortcut = ShortcutEntry()
     var keys: [String]?
 
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var ui: EditorUI
     /// Digits typed into the name are not box numbers.
     @FocusState private var typing: Bool
@@ -66,7 +67,12 @@ struct ShapesPage: View {
         }
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
-        .overlay(alignment: .bottom) { toast }
+        .overlay(alignment: .bottom) {
+            ZStack(alignment: .bottom) { toast }
+                .animation(Motion.glide(reduced), value: state.deleted?.id)
+                .animation(Motion.glide(reduced), value: state.refusal)
+                .animation(Motion.glide(reduced), value: state.message)
+        }
         .onChange(of: state.editor?.shape.id) { ui = EditorUI() }
         .onChange(of: state.editor?.shape.partition) {
             ui.preview = nil
@@ -156,16 +162,16 @@ struct ShapesPage: View {
             Button(action: actions.duplicate) {
                 HeadLabel(title: Branding.Copy.duplicate, symbol: "plus.square.on.square", compact: compact)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch)
             Button(action: actions.drawOnScreen) {
                 HeadLabel(title: Branding.Copy.drawOne, symbol: "scribble", compact: compact)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch)
             .help(Branding.Copy.drawOnScreen)
             Button(action: actions.delete) {
                 HeadLabel(title: Branding.Copy.delete, symbol: "trash", compact: compact)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.touch(.warning))
         }
     }
 

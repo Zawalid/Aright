@@ -82,7 +82,7 @@ struct MacPart: View {
             .frame(maxWidth: 170)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.grow))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 

@@ -29,6 +29,12 @@ enum Graphite {
     static let card = pair(0xFFFFFF, 0x323236)
     static let hover = tint(light: 0.045, dark: 0.055)
     static let chosen = tint(light: 0.08, dark: 0.12)
+    /// Laid over a thing under the pointer, and under a press.
+    static let glow = tint(light: 0.065, dark: 0.07)
+    static let press = tint(light: 0.13, dark: 0.13)
+    /// The same for what deletes.
+    static let dangerGlow = dynamic(color(0xB4372A, 0.12), color(0xFF7A6B, 0.18))
+    static let dangerPress = dynamic(color(0xB4372A, 0.22), color(0xFF7A6B, 0.3))
     static let line = tint(light: 0.08, dark: 0.075)
     static let rim = tint(light: 0.15, dark: 0.15)
     /// The picked segment of a choice.

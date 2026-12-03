@@ -92,7 +92,7 @@ struct LayoutTray: View {
                 .frame(width: 20, height: 22)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.halo))
         .accessibilityLabel(label)
         .help(label)
     }
@@ -132,7 +132,7 @@ struct LayoutTray: View {
     }
 
     private var adding: some View {
-        GlassMenu {
+        GlassMenu(feel: .lift(10)) {
             ForEach(OpenItemKind.allCases, id: \.self) { kind in
                 Button(kind.title) {
                     if kind == .web || kind == .command {
@@ -213,6 +213,7 @@ struct LayoutTray: View {
 
 /// The right column: what waits to be allowed, the apps by place or the choices for one, and how the layout opens.
 struct LayoutSide: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     let layout: Layout
     let state: LayoutsScreen
     let icons: any IconProviding
@@ -240,6 +241,7 @@ struct LayoutSide: View {
             opening
             files
         }
+        .animation(Motion.glide(reduced), value: ui.seat)
     }
 
     /// Each one in full, since allowing it is a decision about all of it.
@@ -288,7 +290,7 @@ struct LayoutSide: View {
                         } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(Graphite.soft)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.touch(.halo))
                         .accessibilityLabel(Branding.Copy.remove)
                     }
                     .help(item.text)
@@ -355,7 +357,7 @@ struct LayoutSide: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.touch(.wash(12, inset: 5)))
                 .accessibilityLabel(Branding.Copy.box(index + 1, name))
             }
         }
@@ -477,7 +479,7 @@ struct LayoutSide: View {
             .frame(height: 30)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(10, inset: 5)))
     }
 
     private func appButton(_ app: SeatApp, on: Bool, choose: @escaping () -> Void) -> some View {
@@ -489,7 +491,7 @@ struct LayoutSide: View {
                 .overlay(shape.strokeBorder(on ? Graphite.markLine : .clear, lineWidth: 1.5))
                 .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touch(.wash(10)))
         .help(app.name)
         .accessibilityLabel(app.name)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -505,7 +507,7 @@ struct LayoutSide: View {
                 } label: {
                     OnOff(on: layout.hidesOthers)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.touch(.rise))
                 .accessibilityLabel(Branding.Copy.hideOthers)
                 .accessibilityAddTraits(layout.hidesOthers ? .isSelected : [])
             }
@@ -524,7 +526,7 @@ struct LayoutSide: View {
         return InfoRow(title: Branding.Copy.opensOnTitle, note: away ? Branding.Copy.screenAway : nil) {
             IconTile(symbol: "display")
         } tail: {
-            GlassMenu {
+            GlassMenu(feel: .wash(7)) {
                 Button(Branding.Copy.screenYouAreOn) { actions.setScreen("") }
                 SwiftUI.Divider()
                 ForEach(state.screens + (away ? [saved] : []), id: \.self) { name in
@@ -559,11 +561,11 @@ struct LayoutSide: View {
                 } label: {
                     AppIcon(bundleID: bundleID, icons: icons, side: 22)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.touch(.rise))
                 .help(Branding.Copy.remove)
                 .accessibilityLabel(appName(bundleID))
             }
-            GlassMenu {
+            GlassMenu(feel: .wash(6)) {
                 ForEach(state.apps.filter { !layout.kept.contains($0.bundleID) }) { app in
                     Button(app.name) { actions.keep(app.bundleID, true) }
                 }
@@ -589,7 +591,7 @@ struct LayoutSide: View {
                     Button(action: actions.clearShortcut) {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(Graphite.soft)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.touch(.halo))
                     .accessibilityLabel(Branding.Copy.clearShortcut(layout.name))
                 }
                 ShortcutButton(keys: current?.display, listening: shortcut.listening, record: actions.record)

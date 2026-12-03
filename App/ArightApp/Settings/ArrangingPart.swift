@@ -19,7 +19,7 @@ struct ArrangingPart: View {
                     Button(action: actions.resetArranging) {
                         HeadLabel(title: Branding.Copy.backToUsual, symbol: "arrow.counterclockwise", compact: false)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.touch)
                 }
             }
         } stage: {

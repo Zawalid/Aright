@@ -81,7 +81,102 @@ private struct CardShadow: View {
     }
 }
 
+/// A tile floating on the desktop by itself, as in the quick controls of Veil: its own blur of whatever lies behind
+/// it, a wash, a sheen, a lit rim and a shadow.
+private struct FloatingTile: ViewModifier {
+    let radius: CGFloat
+
+    @Environment(\.accessibilityReduceTransparency) private var solid
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return
+            content
+            .background {
+                ZStack {
+                    CardShadow(shape: shape)
+                    if solid || Graphite.offscreen {
+                        shape.fill(Graphite.card)
+                    } else {
+                        TileBlur(radius: radius)
+                        shape.fill(Graphite.tile)
+                    }
+                    shape.fill(LinearGradient(colors: [Graphite.sheen, .clear], startPoint: .top, endPoint: .center))
+                }
+            }
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(colors: [Graphite.rimTop, Graphite.rimBottom], startPoint: .top, endPoint: .bottom),
+                    lineWidth: 0.8
+                )
+                .allowsHitTesting(false)
+            }
+    }
+}
+
+/// A blur of the desktop cut to a tile's corners.
+private struct TileBlur: NSViewRepresentable {
+    let radius: CGFloat
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = Surface()
+        view.material = .hudWindow
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.maskImage = Self.mask(radius)
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+
+    /// Corners drawn once and a middle that stretches, so that one picture fits a tile of any size.
+    private static func mask(_ radius: CGFloat) -> NSImage {
+        // A continuous corner reaches further along each side than its radius.
+        let reach = (radius * 1.3).rounded(.up)
+        let side = reach * 2 + 1
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.addPath(Path(roundedRect: rect, cornerRadius: radius, style: .continuous).cgPath)
+            context.fillPath()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: reach, left: reach, bottom: reach, right: reach)
+        image.resizingMode = .stretch
+        return image
+    }
+
+    /// Only a surface: clicks belong to the tile on top of it.
+    private final class Surface: NSVisualEffectView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+}
+
+/// Tiles come down into place one after another as the panel opens.
+private struct Dealt: ViewModifier {
+    let order: Int
+
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var here = Graphite.offscreen
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(here || reduced ? 1 : 0)
+            .offset(y: here || reduced ? 0 : -10)
+            .onAppear {
+                withAnimation(Motion.snap(reduced)?.delay(Double(order) * 0.035)) { here = true }
+            }
+    }
+}
+
 extension View {
+    func floatingTile(radius: CGFloat = 24) -> some View {
+        modifier(FloatingTile(radius: radius))
+    }
+
+    func dealt(_ order: Int) -> some View {
+        modifier(Dealt(order: order))
+    }
+
     func glassCard(radius: CGFloat = Graphite.cardRadius) -> some View {
         modifier(GlassCard(radius: radius))
     }

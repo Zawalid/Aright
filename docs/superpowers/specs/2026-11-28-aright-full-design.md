@@ -44,8 +44,8 @@ The reference is the clickable mockup `.superpowers/brainstorm/aright-a/mockup2.
 - The main window is glass, in the manner of the owner's Veil (**agreed** 2026-12-03; replaces flat opaque surfaces
   there): it blurs what is behind it under a dark wash, or a white one in light; the sidebar is a shade darker; the
   right column and the controls under the stage are floating cards with a lit rim (`Glass.swift`). Buttons and choices
-  are capsules. With Reduce Transparency the surfaces are solid. The menu panel, the welcome and permission windows and
-  the overlays on the screen stay solid. No glows, and no gradients beyond the sheen and rim of a card, the Arrange key
+  are capsules. With Reduce Transparency the surfaces are solid. The welcome and permission windows and the overlays on
+  the screen stay solid; the menu bar panel is floating glass tiles (section 7). No glows, and no gradients beyond the sheen and rim of a card, the Arrange key
   and the wallpaper.
 - Everything that can be clicked answers the pointer and the press (`Feel.swift`): a wash on rows and capsules, a
   slight rise on pictures and switches, brighter and deeper marigold, red for what deletes. Sections fold, the sidebar
@@ -225,9 +225,22 @@ promised**: a spike decides whether it can be detected with public API; if not i
 **Settings.** Shortcuts (arrange, put back, draw, per layout and shape, recordable, conflicts reported), windows per
 screen, gap, hold time, glide, shape map, open at login (`SMAppService`), Dock icon, permission, press log.
 
-**Menu bar panel** (**agreed**): a glass column replacing the plain menu: Arrange (lit), current shape, layouts, Put back,
-Draw a shape, Open Aright, quit. Closes on Escape or outside click and does not steal the focused window's turn: Arrange
-from it acts on the window focused before it opened.
+**Menu bar panel** (**agreed** 2026-12-03, "floating tiles", replaces the single column): separate glass tiles under the
+icon, as in Veil, each with its own blur of the desktop (`MenuPanelView.swift`, `MenuTiles.swift`). From the top:
+
+- The focused screen in small with the real apps where a press would put them, and up to five shapes under it. Pointing
+  at a shape shows it there; clicking arranges with it.
+- Arrange (marigold, with its keys) beside Put back.
+- The window in use: Tall, Small, Either or Ignore. Ignored apps are listed under it, each with a way back.
+- Layouts as pictures to open, up to six places, the last one saying how many more.
+- Automations with their switches, up to four; a try button on the row under the pointer.
+- Draw a shape, Open Aright, quit.
+
+Without permission only the permission tile and the foot show. Changing how an app sits or switching an automation keeps
+the panel open; everything else closes it. Tiles come down one after another and fade out together; with Reduce Motion
+they simply appear. The arrows go through everything, Return or Space uses it, Return with nothing chosen arranges, and
+Escape or a click elsewhere closes. It does not steal the focused window's turn: Arrange from it acts on the window
+focused before it opened. A panel taller than the screen scrolls.
 
 **First run:** permission, then "Open a few windows. Then press the key." with a live picture, ending on the first press
 or Skip.

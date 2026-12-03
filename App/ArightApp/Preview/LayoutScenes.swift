@@ -56,12 +56,10 @@ extension PreviewCatalog {
         ) {
             LayoutsPage(state: editing, icons: icons)
         }
-        let menu = PreviewScene("menu-layouts", width: 332, height: 500) {
+        let menu = MenuSamples.scene("menu-layouts", height: 700) {
             MenuPanelView(
-                state: PreviewStates.make(seats: 3, waiting: 2), layouts: samples.menu,
-                drawKeys: ["⌃", "⌥", "D"]
-            )
-            .padding(16)
+                state: PreviewStates.make(seats: 3, waiting: 2), icons: icons, layouts: samples.menu,
+                drawKeys: ["⌃", "⌥", "D"])
         }
         var crowded = editing
         crowded.layouts[0].kept = [

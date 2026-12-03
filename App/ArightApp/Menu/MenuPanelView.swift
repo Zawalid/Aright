@@ -3,6 +3,8 @@ import SwiftUI
 
 struct MenuActions {
     var arrange: () -> Void = {}
+    /// Arranges with a shape picked from the strip.
+    var pick: (MapEntry) -> Void = { _ in }
     var putBack: () -> Void = {}
     var open: () -> Void = {}
     var quit: () -> Void = {}
@@ -10,6 +12,10 @@ struct MenuActions {
     var openLayout: (UUID) -> Void = { _ in }
     var draw: () -> Void = {}
     var openLayouts: () -> Void = {}
+    var setPreference: (AppPreference, WindowID) -> Void = { _, _ in }
+    var toggleAutomation: (UUID) -> Void = { _ in }
+    var tryAutomation: (UUID) -> Void = { _ in }
+    var openAutomations: () -> Void = {}
 }
 
 /// A layout as the menu lists it.
@@ -21,228 +27,178 @@ struct MenuLayout: Identifiable {
     var keys: [String] = []
 }
 
-/// The menu bar panel: the key first, then everything else as rows.
+/// One thing of the panel that can be used, by pointer or by keys.
+enum MenuItem: Hashable {
+    case permission, arrange, putBack
+    /// A place in the map of shapes.
+    case shape(Int)
+    case preference(AppPreference)
+    /// An ignored app, by one of its windows.
+    case include(WindowID)
+    case layout(UUID)
+    case moreLayouts
+    case automation(UUID)
+    case moreAutomations
+    case draw, open, quit
+}
+
+/// What is pointed at or chosen in the panel.
+struct MenuUI: Equatable {
+    /// The shape under the pointer.
+    var peek: Int?
+    /// Where the arrow keys are.
+    var chosen: MenuGrid.Place?
+}
+
+/// The menu bar panel: separate tiles floating under the icon. A small picture of the screen with the shapes to
+/// arrange it, the two keys, the window in use, the layouts, the automations, and the way into the app.
 struct MenuPanelView: View {
+    static let width: CGFloat = 320
+    static let mostShapes = 5
+    static let mostLayouts = 6
+    static let mostAutomations = 4
+
     let state: CanvasState?
+    var icons: any IconProviding
     var actions = MenuActions()
     var keys = Branding.standardKeys
     var layouts: [MenuLayout] = []
-    var drawKeys: [String]?
+    var automations: [Automation] = []
+    var drawKeys: [String] = []
 
-    /// The row the arrow keys are on.
-    @State private var chosen: Int?
+    @State var ui = MenuUI()
     @FocusState private var focused: Bool
 
-    /// A longer list is in the window.
-    private static let most = 5
-
-    /// Everything that can be chosen, from top to bottom, as the keyboard goes through it.
-    private var items: [(enabled: Bool, run: () -> Void)] {
-        var items: [(Bool, () -> Void)] = []
-        if state?.trusted == false {
-            items.append((true, actions.openPermission))
-        } else {
-            items.append((state?.seats.isEmpty == false, actions.arrange))
-            items += layouts.prefix(Self.most).map { layout in (true, { actions.openLayout(layout.id) }) }
-            if layouts.count > Self.most { items.append((true, actions.openLayouts)) }
-            items.append((state?.canPutBack == true, actions.putBack))
-            if drawKeys != nil { items.append((true, actions.draw)) }
-        }
-        items.append((true, actions.open))
-        items.append((true, actions.quit))
-        return items
-    }
-
-    /// Places in `items`.
-    private var putBackPlace: Int { 1 + min(layouts.count, Self.most) + (layouts.count > Self.most ? 1 : 0) }
-    private var openPlace: Int {
-        state?.trusted == false ? 1 : putBackPlace + (drawKeys == nil ? 1 : 2)
-    }
-
-    private func step(_ by: Int) -> KeyPress.Result {
-        chosen = MenuCursor.move(from: chosen, by: by, enabled: items.map(\.enabled))
-        return .handled
-    }
-
-    /// Return runs the chosen row, or the first that can be run.
-    private func press() -> KeyPress.Result {
-        let all = items
-        let place = chosen ?? MenuCursor.move(from: nil, by: 1, enabled: all.map(\.enabled))
-        guard let place, all.indices.contains(place), all[place].enabled else { return .ignored }
-        all[place].run()
-        return .handled
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(spacing: 9) {
             if state?.trusted == false {
-                permission
+                permissionTile.dealt(0)
             } else {
-                arrange
-                current
-                if !layouts.isEmpty {
-                    divider
-                    saved
-                }
-                divider
-                MenuRow(
-                    symbol: "arrow.uturn.backward", title: Branding.Copy.putBack, chosen: chosen == putBackPlace,
-                    action: actions.putBack
-                )
-                .disabled(state?.canPutBack != true)
-                if let drawKeys {
-                    MenuRow(
-                        symbol: "pencil.and.outline", title: Branding.Copy.drawShape, keys: drawKeys,
-                        chosen: chosen == putBackPlace + 1, action: actions.draw)
-                }
+                screenTile.dealt(0)
+                keyRow.dealt(1)
+                if lead != nil || !ignored.isEmpty { windowTile.dealt(2) }
+                if !layouts.isEmpty { layoutsTile.dealt(3) }
+                if !automations.isEmpty { automationsTile.dealt(4) }
             }
-            divider
-            MenuRow(symbol: "macwindow", title: Branding.Copy.open, chosen: chosen == openPlace, action: actions.open)
-            MenuRow(symbol: "power", title: Branding.Copy.quit, chosen: chosen == openPlace + 1, action: actions.quit)
+            footer.dealt(5)
         }
-        .padding(8)
-        .frame(width: 300)
+        .frame(width: Self.width)
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
-        .modifier(Raised(radius: 14))
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
         .onAppear { focused = true }
-        .onKeyPress(.downArrow) { step(1) }
-        .onKeyPress(.upArrow) { step(-1) }
+        .onKeyPress(.upArrow) { step(.up) }
+        .onKeyPress(.downArrow) { step(.down) }
+        .onKeyPress(.leftArrow) { step(.left) }
+        .onKeyPress(.rightArrow) { step(.right) }
         .onKeyPress(.return) { press() }
+        .onKeyPress(.space) { press() }
     }
 
-    private var arrange: some View {
-        let empty = state?.seats.isEmpty != false
-        return Button(action: actions.arrange) {
-            HStack {
-                Text(Branding.Copy.arrange)
-                Spacer()
-                Keycaps(keys: keys, onLit: true)
-            }
-        }
-        .buttonStyle(KeyButtonStyle(wide: true))
-        .disabled(empty)
-        .overlay {
-            if chosen == 0 {
-                RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Graphite.text, lineWidth: 2)
-            }
-        }
-        .padding(.horizontal, 2)
-        .padding(.top, 4)
-        .padding(.bottom, 6)
+    // MARK: What is there
+
+    var lead: CanvasSeat? { state?.seats.first }
+
+    var ignored: [ManagedWindow] { state.map(MenuBoard.ignored) ?? [] }
+
+    var shapes: [Int] {
+        guard let state, !state.seats.isEmpty else { return [] }
+        return Desk.strip(state, limit: Self.mostShapes)
     }
 
-    /// What the key would do now.
-    @ViewBuilder
-    private var current: some View {
-        if let map = state?.map, map.entries.indices.contains(map.current), state?.seats.isEmpty == false {
-            let entry = map.entries[map.current]
-            HStack(spacing: 12) {
-                ShapeThumb(seats: entry.seats, on: true, hovered: false)
-                Text(entry.title).fontWeight(.semibold).lineLimit(1)
-                Spacer(minLength: 8)
-                Text(Branding.Copy.shape(map.current + 1, of: map.entries.count))
-                    .font(.system(size: 12))
-                    .foregroundStyle(Graphite.soft)
-                    .monospacedDigit()
-            }
-            .padding(.horizontal, 8)
-            .frame(height: 38)
+    /// The layouts with a tile of their own; with more than fit, the last place says how many are left.
+    var shownLayouts: [MenuLayout] {
+        Array(layouts.prefix(layouts.count > Self.mostLayouts ? Self.mostLayouts - 1 : Self.mostLayouts))
+    }
+
+    /// Two or four sit as pairs, so that none is left alone on a row.
+    var layoutColumns: Int { layouts.count == 2 || layouts.count == 4 ? 2 : 3 }
+
+    var shownAutomations: [Automation] { Array(automations.prefix(Self.mostAutomations)) }
+
+    /// The shape the small screen shows in place of the plan.
+    var peeked: Int? {
+        if let peek = ui.peek { return peek }
+        if case .shape(let index) = chosenItem { return index }
+        return nil
+    }
+
+    // MARK: Keys
+
+    /// Everything that can be used, row by row, as the arrow keys go through it.
+    private var rows: [[MenuItem]] {
+        var rows: [[MenuItem]] = []
+        if state?.trusted == false {
+            rows.append([.permission])
         } else {
-            Text(Branding.Copy.emptyDesktop)
-                .font(.system(size: 12))
-                .foregroundStyle(Graphite.soft)
-                .padding(.horizontal, 8)
-                .frame(height: 38)
-        }
-    }
-
-    private var saved: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(Branding.Copy.menuLayouts)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Graphite.soft)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-            ForEach(Array(layouts.prefix(Self.most).enumerated()), id: \.element.id) { index, layout in
-                MenuRow(seats: layout.seats, title: layout.name, keys: layout.keys, chosen: chosen == index + 1) {
-                    actions.openLayout(layout.id)
-                }
+            rows.append(shapes.map(MenuItem.shape))
+            rows.append([.arrange, .putBack])
+            if lead != nil { rows.append(AppPreference.allCases.map(MenuItem.preference)) }
+            rows.append(ignored.map { .include($0.id) })
+            var tiles = shownLayouts.map { MenuItem.layout($0.id) }
+            if layouts.count > shownLayouts.count { tiles.append(.moreLayouts) }
+            rows += stride(from: 0, to: tiles.count, by: layoutColumns).map {
+                Array(tiles[$0..<min($0 + layoutColumns, tiles.count)])
             }
-            if layouts.count > Self.most {
-                MenuRow(
-                    symbol: "ellipsis", title: Branding.Copy.more(layouts.count - Self.most),
-                    chosen: chosen == Self.most + 1
-                ) {
-                    actions.openLayouts()
-                }
-            }
+            rows += shownAutomations.map { [.automation($0.id)] }
+            if automations.count > shownAutomations.count { rows.append([.moreAutomations]) }
+        }
+        rows.append([.draw, .open, .quit])
+        return rows.filter { !$0.isEmpty }
+    }
+
+    private func enabled(_ item: MenuItem) -> Bool {
+        switch item {
+        case .arrange: state?.seats.isEmpty == false
+        case .putBack: state?.canPutBack == true
+        case .automation(let id): automations.first { $0.id == id }?.steps.isEmpty == false
+        default: true
         }
     }
 
-    private var permission: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(Branding.Copy.permissionTitle).font(.system(size: 15, weight: .semibold))
-            Text(Branding.Copy.permissionBody)
-                .foregroundStyle(Graphite.soft)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(Branding.Copy.openSettings, action: actions.openPermission)
-                .buttonStyle(AccentButtonStyle())
-                .overlay {
-                    if chosen == 0 {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Graphite.text, lineWidth: 2)
-                    }
-                }
-                .padding(.top, 4)
-        }
-        .padding(8)
+    private var chosenItem: MenuItem? {
+        guard let place = ui.chosen else { return nil }
+        let rows = rows
+        guard rows.indices.contains(place.row), rows[place.row].indices.contains(place.column) else { return nil }
+        return rows[place.row][place.column]
     }
 
-    private var divider: some View {
-        Rectangle().fill(Graphite.line).frame(height: 1).padding(.horizontal, 8).padding(.vertical, 4)
+    func isChosen(_ item: MenuItem) -> Bool { chosenItem == item }
+
+    private func step(_ move: MenuGrid.Move) -> KeyPress.Result {
+        ui.peek = nil
+        ui.chosen = MenuGrid.move(from: ui.chosen, move, in: rows.map { $0.map(enabled) })
+        return .handled
     }
-}
 
-/// One line of the panel, lit while the pointer is on it.
-private struct MenuRow: View {
-    var symbol: String?
-    /// A shape in place of the symbol.
-    var seats: [CGRect]?
-    let title: String
-    var keys: [String] = []
-    /// The arrow keys are on it.
-    var chosen = false
-    let action: () -> Void
+    /// Return uses what is chosen, and with nothing chosen arranges.
+    private func press() -> KeyPress.Result {
+        let item = chosenItem ?? (state?.trusted == false ? .permission : .arrange)
+        guard enabled(item) else { return .ignored }
+        use(item)
+        return .handled
+    }
 
-    @Environment(\.isEnabled) private var enabled
-    @State private var hovered = false
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Group {
-                    if let seats {
-                        ShapeThumb(seats: seats, on: false, hovered: hovered)
-                    } else if let symbol {
-                        Image(systemName: symbol).foregroundStyle(Graphite.soft)
-                    }
-                }
-                .frame(width: 44)
-                Text(title).lineLimit(1)
-                Spacer(minLength: 8)
-                if !keys.isEmpty { Keycaps(keys: keys) }
-            }
-            .padding(.horizontal, 8)
-            .frame(height: seats == nil ? 30 : 38)
-            .background(shape.fill((hovered || chosen) && enabled ? Graphite.chosen : .clear))
-            .contentShape(shape)
-            .opacity(enabled ? 1 : 0.4)
+    func use(_ item: MenuItem) {
+        switch item {
+        case .permission: actions.openPermission()
+        case .arrange: actions.arrange()
+        case .putBack: actions.putBack()
+        case .shape(let index):
+            if let entries = state?.map?.entries, entries.indices.contains(index) { actions.pick(entries[index]) }
+        case .preference(let preference):
+            if let lead { actions.setPreference(preference, lead.id) }
+        case .include(let window): actions.setPreference(.either, window)
+        case .layout(let id): actions.openLayout(id)
+        case .moreLayouts: actions.openLayouts()
+        // By keys an automation is switched, as its switch is what the row is about.
+        case .automation(let id): actions.toggleAutomation(id)
+        case .moreAutomations: actions.openAutomations()
+        case .draw: actions.draw()
+        case .open: actions.open()
+        case .quit: actions.quit()
         }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
     }
 }

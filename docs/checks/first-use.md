@@ -154,8 +154,7 @@ layouts, aim, shapes or automations.
 ## Self test after the polish pass, 2026-11-29 (usable 1728 x 1084)
 
 All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. It covers arranging and put back only.
-- [ ] In the menu panel the arrows move through the rows and Return runs one; Return in the permission window opens
-      Settings
+- [ ] Return in the permission window opens Settings
 - [ ] A press with an app that cannot shrink, in a browser or editor, then Put back: every window returns
 
 ## One stage window, to check by hand (not verified)
@@ -303,3 +302,18 @@ The preview pictures cannot draw the blur, so all of this is judged in the runni
 - [ ] Pages fade in; cards that open at the right make room smoothly; notices come up from below
 - [ ] A row added, moved or deleted in the sidebar is seen to go there
 - [ ] With Reduce Motion nothing travels
+
+## Menu bar tiles, to check by hand (not verified)
+
+- [ ] Each tile blurs what is behind it, with clean corners and no square edge, in light and dark
+- [ ] Text stays readable over a bright wallpaper and over a white window
+- [ ] The tiles come down one after another on every opening, and fade out on closing; with Reduce Motion neither
+- [ ] A click between tiles or below them closes the panel; a second click on the menu icon closes it and keeps it closed
+- [ ] Pointing at a shape moves the small windows there; clicking arranges with exactly that shape
+- [ ] Arrange and Put back act on the window that was focused before the panel opened
+- [ ] Tall, Small, Either and Ignore keep the panel open and redraw it; an ignored app comes back from its row
+- [ ] A switched automation stays switched in the window; its try button closes the panel and runs it
+- [ ] A layout picture opens that layout; "more" opens the window on its page
+- [ ] The arrows reach everything, the ring is visible, Return and Space use it, Escape closes
+- [ ] On a second screen the panel opens under that screen's icon and shows that screen
+- [ ] With many layouts and automations the panel scrolls rather than running off the screen

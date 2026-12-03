@@ -54,6 +54,8 @@ enum Branding {
         static let likesHint = "How it likes to sit when another leads"
         static let bringInShort = "Bring in"
         static let fit = "Fit"
+        static let draw = "Draw"
+        static func arrangeWith(_ shape: String) -> String { "Arrange as \(shape)" }
         static let windowsAtOnce = "Windows"
         static func waitingNote(_ count: Int) -> String { "\(count) behind, for a later press" }
         static let gap = "Gap between windows"

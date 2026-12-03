@@ -150,10 +150,7 @@ final class AppController {
         if store.showsDockIcon { NSApp.setActivationPolicy(.regular) }
         statusItem = StatusItem(
             panel: MenuPanel(
-                model: menuModel, actions: menuActions(),
-                keys: { [weak self] in self?.settings.shortcut(for: .arrange)?.display ?? [] },
-                layouts: { [weak self] in self?.menuLayouts() ?? [] },
-                drawKeys: { [weak self] in self?.settings.shortcut(for: .draw)?.display ?? [] }))
+                model: menuModel, actions: menuActions(), content: menuContent()))
         // What is already connected or open does not start anything.
         triggers = Triggers(displays: TriggerWatch.screenNames)
         watch.start(times: automations.times)
@@ -301,6 +298,14 @@ final class AppController {
         label.show(Branding.Copy.heldBack(automation.name, words), seconds: 4)
     }
 
+    private func menuContent() -> MenuContent {
+        MenuContent(
+            keys: { [weak self] in self?.settings.shortcut(for: .arrange)?.display ?? [] },
+            drawKeys: { [weak self] in self?.settings.shortcut(for: .draw)?.display ?? [] },
+            layouts: { [weak self] in self?.menuLayouts() ?? [] },
+            automations: { [weak self] in self?.automations.screen.automations ?? [] })
+    }
+
     private func menuLayouts() -> [MenuLayout] {
         layoutLibrary.layouts.map {
             MenuLayout(
@@ -393,6 +398,34 @@ final class AppController {
             guard let self else { return }
             Task { self.report(await self.apply(id)) }
         }
+        actions.pick = { [weak self] entry in
+            guard let self else { return }
+            Task {
+                // The picked shape is made the first one tried, then arranged as a press does.
+                await self.menuModel.pick(entry)
+                self.perform(.arrange)
+            }
+        }
+        actions.setPreference = { [weak self] preference, window in
+            guard let self else { return }
+            Task {
+                await self.menuModel.setPreference(preference, of: window)
+                await self.model.shapesChanged()
+                await self.appsModel.refresh()
+            }
+        }
+        actions.toggleAutomation = { [weak self] id in
+            guard let self, var automation = automations.screen.automations.first(where: { $0.id == id }) else {
+                return
+            }
+            automation.isOn.toggle()
+            automations.change(automation)
+        }
+        actions.tryAutomation = { [weak self] id in
+            guard let self else { return }
+            Task { await self.tryAutomation(id) }
+        }
+        actions.openAutomations = { [weak self] in self?.mainWindow.show(.automations) }
         actions.quit = { NSApplication.shared.terminate(nil) }
         actions.openPermission = { [weak self] in self?.permission.show() }
         return actions

@@ -18,7 +18,7 @@ struct PreferencePictures: View {
         }
     }
 
-    private static func boxes(_ preference: AppPreference) -> [(CGRect, Bool)] {
+    static func boxes(_ preference: AppPreference) -> [(CGRect, Bool)] {
         let box = { (x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat, mine: Bool) in
             (CGRect(x: x, y: y, width: w, height: h), mine)
         }

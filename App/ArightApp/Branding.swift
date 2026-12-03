@@ -334,6 +334,7 @@ enum Branding {
             case .putBack: "Put things back"
             case .stopped: "Stopped part way"
             case .needsPermission: "Needed the Accessibility permission"
+            case .heldBack: "Did not start: a condition was not met"
             }
         }
         static let automationName = "Automation"
@@ -387,6 +388,52 @@ enum Branding {
         static func runsWhenGone(_ name: String) -> String { "Runs the next time you disconnect \(name)." }
         static func connectFirst(_ name: String) -> String { "\(name) is not connected. It runs when it leaves." }
         static let everyMinute = "Every minute"
+        static let onlyIf = "Only if"
+        static let noConditions = "It starts every time."
+        static let addCondition = "Add a condition"
+        static let removeCondition = "Remove this condition"
+        static let conditionsNote = "All of these must be so when it starts. Try it runs it anyway."
+        static let onCertainDays = "On certain days"
+        static let betweenTimes = "Between two times"
+        static let aScreen = "A screen is connected or not"
+        static let anApp = "An app is open or not"
+        static let onTheseDays = "On these days"
+        static let fromTime = "From"
+        static let untilTime = "Until"
+        static let onAnyDay = "on any day"
+        static let aScreenWord = "a screen"
+        static let anAppWord = "an app"
+        static func screenIs(_ connected: Bool) -> String { connected ? "is connected" : "is not connected" }
+        static func appIs(_ open: Bool) -> String { open ? "is open" : "is not open" }
+        static func on(_ days: String) -> String { "on \(days)" }
+        static func between(_ from: String, _ to: String) -> String { "between \(from) and \(to)" }
+        static func whileSo(_ thing: String, _ state: String) -> String { "while \(thing) \(state)" }
+        static func only(_ words: String) -> String { "only \(words)" }
+        static func notNow(_ words: String) -> String { "Not now: it runs only \(words)." }
+        static func heldBack(_ name: String, _ words: String) -> String { "\(name) runs only \(words)" }
+        static let itsLink = "Its link"
+        static let isOpened = "is opened"
+        static let itsLinkOpens = "Its link is opened"
+        static let copyLink = "Copy the link"
+        static let copiedLink = "Copied"
+        static let linkCaution =
+            "Works from Shortcuts, scripts and launchers. A web page that knows the link could ask your browser to "
+            + "open it. Switched off, the link does nothing."
+        static let runsOnLink = "Runs when its link is opened."
+        static let exportAutomation = "Export to a file"
+        static let fromAFile = "Import from a file…"
+        static let addOneFromFile = "Import one from a file"
+        static func automationFileName(_ name: String) -> String {
+            "\(name.replacingOccurrences(of: "/", with: "-")) automation.json"
+        }
+        static func addFromFile(_ name: String) -> String { "Add “\(name)”?" }
+        static func startsAfter(_ when: String) -> String { "Starts: \(when)" }
+        static let fileRuns = "It would run these. Add them only if you know what they do."
+        static let arrivesOff =
+            "It arrives switched off, with the layouts and shapes it uses. Commands in a layout still ask first."
+        static let addIt = "Add it"
+        static let addWith = "Add with these"
+        static let addWithout = "Add without these"
         static let waitStep = "Wait"
         static let waitNote = "Time for what was opened to appear"
         static func waitLength(_ seconds: Int) -> String {
@@ -421,6 +468,12 @@ enum Branding {
             case .library(.cannotSave): "The automations could not be saved."
             case .refusedItem: refusedItem
             case .refusedLink: refusedLink
+            case .saved: "Exported."
+            case .cannotExport: "The file could not be written."
+            case .refusedFile(.unreadable): "That is not an automation Aright saved."
+            case .refusedFile(.newerVersion): "A newer Aright saved that file."
+            case .refusedFile(.tooLarge): "That file is too large to be an automation."
+            case .refusedFile(.hidden): "That file holds text that would not show for what it is."
             }
         }
 
@@ -454,6 +507,7 @@ enum Branding {
             case .wake: ("The Mac wakes", "Come back to windows where you want them.")
             case .displayGone: ("A screen is disconnected", "Settle onto what is left when you unplug.")
             case .shortcut: ("You press a shortcut", "Run it whenever you like, from any app.")
+            case .link: ("A link is opened", "Start it from Shortcuts, a script or a launcher.")
             }
         }
 

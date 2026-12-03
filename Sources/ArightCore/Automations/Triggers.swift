@@ -11,6 +11,8 @@ public enum MacEvent: Equatable, Sendable {
     case time(UUID)
     /// The keys of this automation were pressed.
     case shortcut(UUID)
+    /// The link of this automation was opened.
+    case link(UUID)
 }
 
 /// The automations to start and those whose trigger is over, in list order.
@@ -66,6 +68,9 @@ public struct Triggers: Sendable {
             over = { _ in false }
         case .shortcut(let id):
             wanted = { $0.trigger == .shortcut && $0.id == id }
+            over = { _ in false }
+        case .link(let id):
+            wanted = { $0.trigger == .link && $0.id == id }
             over = { _ in false }
         }
         var starts: [UUID] = []

@@ -98,6 +98,11 @@ public enum AppList {
         }
         let automations = made.automations.filter { automation in
             if automation.trigger == .appOpens(app) || automation.trigger == .appQuits(app) { return true }
+            if automation.conditions.contains(.app(app, open: true))
+                || automation.conditions.contains(.app(app, open: false))
+            {
+                return true
+            }
             return automation.steps.contains { step in
                 switch step {
                 case .open(let item): item == .app(app)

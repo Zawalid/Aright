@@ -62,7 +62,10 @@ final class AppController {
             settings.refresh()
         },
         ended: { [weak self] in self?.ran($0) },
-        history: RunHistory(file: URL.applicationSupportDirectory.appendingPathComponent("Aright/history.json")))
+        history: RunHistory(file: URL.applicationSupportDirectory.appendingPathComponent("Aright/history.json")),
+        sharing: AutomationSharing(shapes: library, layouts: layoutLibrary, automations: automationLibrary),
+        imported: { [weak self] in self?.broughtIn() },
+        running: { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty })
     private var triggers = Triggers(displays: [])
     private lazy var watch: TriggerWatch = TriggerWatch { [weak self] event in self?.happened(event) }
     private lazy var welcome = WelcomeModel(store: store, system: system)
@@ -173,6 +176,11 @@ final class AppController {
             showWindow()
             return
         }
+        if case .run(let id) = route {
+            aim.interrupt()
+            happened(.link(id))
+            return
+        }
         aim.interrupt()
         Task {
             let outcome = route == .arrange ? await engine.arrange() : await engine.putBack()
@@ -216,6 +224,16 @@ final class AppController {
         }
     }
 
+    /// An automation from a file may have brought shapes and layouts.
+    private func broughtIn() {
+        shapes.restored()
+        layouts.restored()
+        Task {
+            await model.shapesChanged()
+            await menuModel.shapesChanged()
+        }
+    }
+
     private func undoOpen() async -> Outcome {
         aim.interrupt()
         let outcome = await engine.undoOpen()
@@ -234,6 +252,7 @@ final class AppController {
 
     /// Something happened that automations may be waiting for.
     private func happened(_ event: MacEvent) {
+        automations.notice(event)
         let firing = triggers.firing(for: event, in: automationLibrary.automations, now: Date())
         guard !firing.starts.isEmpty || !firing.ends.isEmpty else { return }
         let runner = self.runner
@@ -250,6 +269,7 @@ final class AppController {
     /// Says what an automation did. Its name and what it opens stay out of the log.
     private func ran(_ report: RunReport) {
         automations.note(report)
+        if let unmet = report.heldBack { return saidHeldBack(report.automation, unmet) }
         pressLog.write(
             "automation: \(report.ending ? "ended" : "ran"), skipped \(report.skipped.count)"
                 + (report.stopped ? ", stopped" : ""))
@@ -269,6 +289,16 @@ final class AppController {
         } else {
             label.show(words, seconds: 4)
         }
+    }
+
+    /// Whoever asked for it with a key or a link is told why nothing happened. The rest wait quietly.
+    private func saidHeldBack(_ id: UUID, _ unmet: AutomationCondition) {
+        pressLog.write("automation: held back")
+        guard let automation = automationLibrary.automations.first(where: { $0.id == id }),
+            automation.trigger == .shortcut || automation.trigger == .link
+        else { return }
+        let words = AutomationWords(state: automations.screen).condition(unmet)
+        label.show(Branding.Copy.heldBack(automation.name, words), seconds: 4)
     }
 
     private func menuLayouts() -> [MenuLayout] {

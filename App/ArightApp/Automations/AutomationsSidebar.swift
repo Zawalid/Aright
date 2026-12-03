@@ -9,6 +9,8 @@ struct AutomationListActions {
     /// Moves one up (-1) or down (1).
     var shift: (Automation.ID, Int) -> Void = { _, _ in }
     var delete: (Automation.ID) -> Void = { _ in }
+    var export: (Automation.ID) -> Void = { _ in }
+    var chooseFile: () -> Void = {}
 }
 
 /// The person's automations, under Automations in the sidebar, each with its switch.
@@ -47,6 +49,8 @@ struct AutomationsSidebar: View {
             ForEach(Array(state.starters.enumerated()), id: \.offset) { _, trigger in
                 Button(Branding.Copy.starter(trigger).title) { create(trigger) }
             }
+            SwiftUI.Divider()
+            Button(Branding.Copy.fromAFile, action: actions.chooseFile)
         } label: {
             SidebarNew(title: Branding.Copy.newAutomation).frame(width: Graphite.navWidth - 32 - 12)
         }
@@ -57,6 +61,7 @@ struct AutomationsSidebar: View {
         Button(automation.isOn ? Branding.Copy.switchOff : Branding.Copy.switchOn) { toggle(automation) }
             .disabled(automation.steps.isEmpty)
         Button(Branding.Copy.duplicate) { actions.duplicate(automation.id) }
+        Button(Branding.Copy.exportAutomation) { actions.export(automation.id) }
         SwiftUI.Divider()
         Button(Branding.Copy.moveUp) { actions.shift(automation.id, -1) }
             .disabled(automation.id == state.automations.first?.id)

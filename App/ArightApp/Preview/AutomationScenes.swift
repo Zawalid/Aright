@@ -43,6 +43,38 @@ extension PreviewCatalog {
                 "net.whatsapp.WhatsApp", "com.apple.systempreferences", "a.b", "c.d", "e.f",
             ])
         crowded.automations = [busy]
+        var only = samples.screen
+        var picky = samples.morning
+        picky.isOn = true
+        picky.trigger = .wake
+        picky.conditions = [
+            .days([2, 3, 4, 5, 6]), .hours(from: 9 * 60, to: 18 * 60), .screen("Studio Display", connected: true),
+            .app("us.zoom.xos", open: false),
+        ]
+        only.automations = [picky, samples.call]
+        only.selected = picky.id
+        only.history = [picky.id: [RunRecord(date: Date(timeIntervalSinceNow: -600), result: .heldBack)]]
+        var linked = samples.screen
+        var opened = samples.keys
+        opened.trigger = .link
+        linked.automations = [opened]
+        var arriving = samples.screen
+        var theirs = picky
+        theirs.name = "Their morning"
+        theirs.conditions = [.days([2, 3, 4, 5, 6])]
+        theirs.steps = samples.keys.steps
+        arriving.incoming = SharedAutomation(automation: theirs, layouts: [], shapes: [])
+        var running = arriving
+        theirs.steps += [.open(.command("cd ~/work/shop && npm run dev")), .hideOthers(kept: [])]
+        running.incoming = SharedAutomation(automation: theirs, layouts: [], shapes: [])
+        let small = { (id: String, state: AutomationsScreen) in
+            PreviewScene.page(
+                id, .automations, size: MainWindowShell.minimum,
+                children: AnyView(
+                    AutomationsSidebar(state: state, icons: icons, select: { _ in }, toggle: { _ in }, create: { _ in })
+                )
+            ) { AutomationsPage(state: state, icons: icons) }
+        }
         let welcome = { (id: String, step: WelcomeStep, state: CanvasState?) in
             PreviewScene(id, width: WelcomeView.size.width, height: WelcomeView.size.height) {
                 PreviewShell {
@@ -98,6 +130,12 @@ extension PreviewCatalog {
             ) {
                 AutomationsPage(state: calling, icons: icons)
             },
+            page("automations-only-if", only, AutomationsUI()),
+            small("automations-only-if-minimum", only),
+            page("automations-link", linked, AutomationsUI()),
+            small("automations-link-minimum", linked),
+            page("automations-incoming", arriving, AutomationsUI()),
+            small("automations-incoming-commands", running),
             welcome("welcome-permission", .permission, nil),
             welcome("welcome-press", .firstPress, PreviewStates.make(seats: 3)),
             welcome("welcome-no-windows", .firstPress, PreviewStates.make(seats: 0)),

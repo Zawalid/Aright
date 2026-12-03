@@ -17,6 +17,13 @@ public protocol SoundSwitching: Sendable {
     func choose(_ uid: String) -> Bool
 }
 
+public struct NoSound: SoundSwitching {
+    public init() {}
+    public func outputs() -> [SoundOutput] { [] }
+    public func current() -> String? { nil }
+    public func choose(_ uid: String) -> Bool { false }
+}
+
 /// What came of starting or ending an automation.
 public struct RunReport: Equatable, Sendable {
     public let automation: UUID
@@ -30,11 +37,14 @@ public struct RunReport: Equatable, Sendable {
     public let ending: Bool
     /// Whether this was a try whose doing can be put back.
     public let undoable: Bool
+    /// The condition that kept it from starting.
+    public let heldBack: AutomationCondition?
 
     public init(
         automation: UUID, skipped: [AutomationStep], stopped: Bool, outcome: Outcome?, ending: Bool = false,
-        undoable: Bool = false
+        undoable: Bool = false, heldBack: AutomationCondition? = nil
     ) {
+        self.heldBack = heldBack
         self.undoable = undoable
         self.ending = ending
         self.automation = automation
@@ -69,6 +79,8 @@ public actor AutomationRunner {
     private let launcher: any Launching
     private let sound: any SoundSwitching
     private let pause: @Sendable (Duration) async -> Void
+    private let now: @Sendable () -> Date
+    private let calendar: Calendar
     /// The last try, while what it did can still be put back.
     private var tried: Tried?
     private var tail: Task<Void, Never>?
@@ -83,8 +95,11 @@ public actor AutomationRunner {
     public init(
         engine: Engine, library: AutomationLibrary, layouts: any LayoutProviding, shapes: any ShapeProviding,
         system: any WindowSystem, launcher: any Launching, sound: any SoundSwitching,
-        pause: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+        pause: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+        now: @escaping @Sendable () -> Date = { Date() }, calendar: Calendar = .autoupdatingCurrent
     ) {
+        self.now = now
+        self.calendar = calendar
         self.pause = pause
         self.engine = engine
         self.library = library
@@ -202,6 +217,10 @@ public actor AutomationRunner {
         }
         if trying { await dropTry() }
         await engine.waitForPerson()
+        // Asking for a try is asking for it now, whatever it waits for otherwise.
+        if !trying, let unmet = await unmet(automation) {
+            return (RunReport(automation: id, skipped: [], stopped: false, outcome: nil, heldBack: unmet), false)
+        }
         await engine.resume(record)
         let requests = await engine.requests
         // What a screen starts goes to that screen.
@@ -285,6 +304,20 @@ public actor AutomationRunner {
             automation: id, skipped: skipped, stopped: halted != nil || cancelled.contains(id), outcome: outcome,
             undoable: undoable)
         return (report, overtaken)
+    }
+
+    /// The first of its conditions that is not so.
+    private func unmet(_ automation: Automation) async -> AutomationCondition? {
+        guard !automation.conditions.isEmpty else { return nil }
+        let screens = Set(await system.snapshot().screens.map(\.name))
+        var running: Set<String> = []
+        for condition in automation.conditions {
+            if case .app(let app, _) = condition, await launcher.isRunning(app) { running.insert(app) }
+        }
+        let time = now()
+        return automation.conditions.first {
+            !$0.holds(now: time, calendar: calendar, screens: screens, running: running)
+        }
     }
 
     /// Waits, giving up as soon as the person takes over or the trigger is over.

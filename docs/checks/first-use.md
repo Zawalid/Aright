@@ -225,6 +225,13 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 - [ ] A wait step holds back the steps after it; pressing Arrange during it stops the rest.
 - [ ] After Try it, Put back returns windows, hidden apps and sound.
 - [ ] A time can be set to any minute.
+- [ ] Add a condition of each kind; the line beside the switch says what holds it back, and changes when an app opens or
+      quits.
+- [ ] An automation with an unmet condition does not start, Last runs says so, and Try it still runs it.
+- [ ] Pressing the keys of a held back automation says why nothing happened.
+- [ ] A link is opened: copy the link, open it from Terminal with `open`, and it runs only while switched on.
+- [ ] Export writes one file; Import shows what it holds, and Add brings it switched off with its layouts and shapes.
+- [ ] Importing one with a command lists the command, and it comes only with "Add with these".
 
 ## Apps
 

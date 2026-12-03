@@ -11,6 +11,7 @@ public struct Backup: Equatable, Sendable {
     public var leftOut = 0
 }
 
+/// Why a file the person chose was not read.
 public enum BackupRefusal: Error, Equatable, Sendable {
     case unreadable, newerVersion, tooLarge
     /// A command or path holds characters that would not show for what they are.
@@ -67,14 +68,6 @@ extension Backup: Codable {
 /// Writes backups and puts them back. A file may come from anyone, so restoring one never lets it run a command or act
 /// by itself: only what was already agreed to, or switched on, on this Mac stays that way.
 public final class Backups: Sendable {
-    /// A file larger than this is not a backup.
-    private static let largest = 5_000_000
-
-    private struct Header: Decodable {
-        let kind: String
-        let version: Int
-    }
-
     private let store: any ChoiceStore
     private let shapes: ShapeLibrary
     private let layouts: LayoutLibrary
@@ -109,41 +102,25 @@ public final class Backups: Sendable {
             copy.approved = []
             return copy
         }
-        return write(backup, to: place)
+        return SharedFile.write(backup, to: place)
     }
 
     /// Reads a file without changing or running anything.
     public func read(_ place: URL) -> Result<Backup, BackupRefusal> {
-        // Read with a limit, which holds for what a link leads to as well.
-        guard let handle = try? FileHandle(forReadingFrom: place) else { return .failure(.unreadable) }
-        defer { try? handle.close() }
-        guard let data = try? handle.read(upToCount: Self.largest + 1) else { return .failure(.unreadable) }
-        guard data.count <= Self.largest else { return .failure(.tooLarge) }
-        let decoder = JSONDecoder()
-        guard let header = try? decoder.decode(Header.self, from: data), header.kind == Backup.kind else {
-            return .failure(.unreadable)
+        SharedFile.read(Backup.self, at: place, kind: Backup.kind, version: Backup.version).flatMap { backup in
+            guard
+                SharedFile.showsAsItIs(
+                    shapes: backup.shapes, layouts: backup.layouts, automations: backup.automations)
+            else { return .failure(.hidden) }
+            return .success(Self.harmless(backup))
         }
-        guard header.version <= Backup.version else { return .failure(.newerVersion) }
-        guard let backup = try? decoder.decode(Backup.self, from: data) else { return .failure(.unreadable) }
-        guard Self.showsAsItIs(backup) else { return .failure(.hidden) }
-        return .success(Self.harmless(backup))
     }
 
     /// What the backup's automations would run that no automation here does: Terminal commands, and links that do more
     /// than show a page. Each is shown to the person, who says whether they come.
     public func asking(_ backup: Backup) -> [String] {
-        let here = Set(automations.automations.flatMap(\.steps).compactMap(Self.acting))
-        var seen = here
-        return backup.automations.flatMap(\.steps).compactMap(Self.acting).filter { seen.insert($0).inserted }
-    }
-
-    /// The words of a step that runs something.
-    private static func acting(_ step: AutomationStep) -> String? {
-        switch step {
-        case .open(.command(let line)): line
-        case .link(let address) where !["http", "https"].contains(address.scheme?.lowercased()): address.absoluteString
-        case .open, .link, .layout, .shape, .hideOthers, .sound, .wait: nil
-        }
+        var seen = Set(automations.automations.flatMap(\.steps).compactMap(\.acting))
+        return backup.automations.flatMap(\.steps).compactMap(\.acting).filter { seen.insert($0).inserted }
     }
 
     /// Replaces everything here with what the backup holds. What `asking` lists comes only when `allowing`. False when
@@ -160,17 +137,17 @@ public final class Backups: Sendable {
         let refused = allowing ? [] : Set(asking(next))
         next.automations = next.automations.map { automation in
             var copy = automation
-            copy.steps.removeAll { Self.acting($0).map(refused.contains) ?? false }
+            copy.steps.removeAll { $0.acting.map(refused.contains) ?? false }
             copy.isOn =
                 automation.isOn && !copy.steps.isEmpty
                 && before.automations.contains {
                     $0.id == automation.id && $0.isOn && $0.trigger == automation.trigger
-                        && $0.steps == automation.steps
+                        && $0.steps == automation.steps && $0.conditions == automation.conditions
                 }
             return copy
         }
         // Without a way back, nothing is replaced.
-        guard write(before, to: safety) else { return false }
+        guard SharedFile.write(before, to: safety) else { return false }
         guard apply(next) else {
             _ = apply(before)
             return false
@@ -195,33 +172,6 @@ public final class Backups: Sendable {
         else { return false }
         store.replace(backup.choices)
         return true
-    }
-
-    private func write(_ backup: Backup, to place: URL) -> Bool {
-        do {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try FileManager.default.createDirectory(
-                at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try encoder.encode(backup).write(to: place, options: .atomic)
-            return true
-        } catch {
-            return false
-        }
-    }
-
-    private static func showsAsItIs(_ backup: Backup) -> Bool {
-        let boxes = backup.shapes.flatMap(\.rules).compactMap { rule in
-            if case .opening(_, let item) = rule { item } else { nil }
-        }
-        let steps = backup.automations.flatMap(\.steps).compactMap { step -> OpenItem? in
-            switch step {
-            case .open(let item): item
-            case .link(let address): .web(address)
-            case .layout, .shape, .hideOthers, .sound, .wait: nil
-            }
-        }
-        return (backup.layouts.flatMap(\.everything) + boxes + steps).allSatisfy(ItemCheck.showsAsItIs)
     }
 
     /// Without what no file may bring: agreements, and keys that break the rules.

@@ -89,6 +89,8 @@ struct ShellView: View {
         actions.move = automations.move(_:onto:)
         actions.shift = automations.move(_:by:)
         actions.delete = automations.delete
+        actions.export = automations.chooseExport
+        actions.chooseFile = automations.chooseFile
         return actions
     }
 

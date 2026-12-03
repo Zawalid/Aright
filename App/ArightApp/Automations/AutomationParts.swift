@@ -19,6 +19,7 @@ struct AutomationWords {
         case .time(let time): (String(format: "%02d:%02d", time.hour, time.minute), days(time.weekdays))
         case .wake: (Branding.Copy.onWake, "")
         case .displayGone(let name): (name.isEmpty ? Branding.Copy.chooseOne : name, Branding.Copy.disconnects)
+        case .link: (Branding.Copy.itsLink, Branding.Copy.isOpened)
         case .shortcut:
             if let keys = keys(automation) {
                 (keys, Branding.Copy.isPressed)
@@ -26,6 +27,31 @@ struct AutomationWords {
                 (Branding.Copy.noKeysTitle, Branding.Copy.noKeysYet)
             }
         }
+    }
+
+    /// What must be so, as it follows "only".
+    func condition(_ condition: AutomationCondition) -> String {
+        switch condition {
+        case .days(let wanted): wanted.count == 7 ? Branding.Copy.onAnyDay : onDays(wanted)
+        case .hours(let from, let to): Branding.Copy.between(clock(from), clock(to))
+        case .screen(let name, let connected):
+            Branding.Copy.whileSo(name.isEmpty ? Branding.Copy.aScreenWord : name, Branding.Copy.screenIs(connected))
+        case .app(let app, let open):
+            Branding.Copy.whileSo(app.isEmpty ? Branding.Copy.anAppWord : appName(app), Branding.Copy.appIs(open))
+        }
+    }
+
+    /// What starts it, with what must be so then.
+    func start(_ automation: Automation) -> String {
+        let only = automation.conditions.map(condition).joined(separator: ", ")
+        let starts = Branding.Copy.startsAfter(when(automation))
+        return only.isEmpty ? starts : "\(starts), \(Branding.Copy.only(only))"
+    }
+
+    private func clock(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
+
+    private func onDays(_ wanted: Set<Int>) -> String {
+        wanted == [2, 3, 4, 5, 6] ? days(wanted) : Branding.Copy.on(days(wanted))
     }
 
     private func keys(_ automation: Automation) -> String? {
@@ -68,7 +94,7 @@ struct AutomationWords {
 
     /// What it is waiting for, or why it will not run.
     func status(_ automation: Automation, now: Date) -> String {
-        switch automation.status(screens: state.displays, now: now) {
+        switch automation.status(screens: state.displays, running: state.running, now: now) {
         case .needsStep: Branding.Copy.chooseStep
         case .off: Branding.Copy.notRunWhileOff
         case .at(let date): Branding.Copy.runsNext(date)
@@ -90,6 +116,8 @@ struct AutomationWords {
                 connected ? Branding.Copy.runsWhenGone(name) : Branding.Copy.connectFirst(name)
             }
         case .shortcut: keys(automation).map(Branding.Copy.runsOnKeys) ?? Branding.Copy.giveKeys
+        case .link: Branding.Copy.runsOnLink
+        case .held(let unmet): Branding.Copy.notNow(condition(unmet))
         }
     }
 
@@ -120,7 +148,7 @@ struct TriggerLead: View {
             } else {
                 AppIcon(bundleID: app, icons: icons, side: side)
             }
-        case .display, .time, .wake, .displayGone, .shortcut:
+        case .display, .time, .wake, .displayGone, .shortcut, .link:
             IconTile(symbol: trigger.symbol, side: side)
         }
     }
@@ -214,10 +242,23 @@ struct AutomationTray: View {
         let words = AutomationWords(state: state)
         let (thing, happens) = words.parts(automation)
         HStack(spacing: 6) {
-            TrayRow(count: automation.steps.count + 1, card: Self.card, least: 118, gap: 22, spacing: 6) {
+            TrayRow(
+                count: automation.steps.count + (automation.conditions.isEmpty ? 1 : 2), card: Self.card, least: 118,
+                gap: 22, spacing: 6
+            ) {
                 width in
                 card(Branding.Copy.when, title: thing, note: happens, width: width) {
                     TriggerLead(trigger: automation.trigger, icons: icons, side: 28)
+                }
+                if let first = automation.conditions.first {
+                    let more = automation.conditions.count - 1
+                    arrow
+                    card(
+                        Branding.Copy.onlyIf, title: words.condition(first),
+                        note: more > 0 ? Branding.Copy.andMore(more) : "", width: width
+                    ) {
+                        IconTile(symbol: "line.3.horizontal.decrease", side: 28)
+                    }
                 }
                 ForEach(Array(automation.steps.enumerated()), id: \.offset) { index, step in
                     arrow
@@ -325,6 +366,7 @@ extension RunResult {
         case .putBack: "arrow.uturn.backward"
         case .stopped: "stop"
         case .needsPermission: "lock"
+        case .heldBack: "pause"
         }
     }
 }

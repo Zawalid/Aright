@@ -32,6 +32,14 @@ struct AutomationsActions {
     var recordKeys: (Automation.ID) -> Void = { _ in }
     var clearKeys: (Automation.ID) -> Void = { _ in }
     var putBackTry: (Automation.ID) -> Void = { _ in }
+    var copy: (String) -> Void = { _ in }
+    /// Saves one to a file.
+    var export: (Automation.ID) -> Void = { _ in }
+    /// Picks a file to add one from.
+    var chooseFile: () -> Void = {}
+    /// True adds what it would run too.
+    var addIncoming: (Bool) -> Void = { _ in }
+    var cancelIncoming: () -> Void = {}
 }
 
 /// What is open on the page, which the model need not know.
@@ -61,7 +69,7 @@ extension AutomationsScreen {
         let app = apps.first?.bundleID ?? ""
         return [
             .shortcut, .appOpens(app), .appQuits(app), .time(DayTime(hour: 9, minute: 0, weekdays: [2, 3, 4, 5, 6])),
-            .display(screen), .displayGone(screen), .wake,
+            .display(screen), .displayGone(screen), .wake, .link,
         ]
     }
 }
@@ -86,6 +94,11 @@ struct AutomationsPage: View {
         .font(.system(size: 13))
         .foregroundStyle(Graphite.text)
         .overlay(alignment: .bottom) { toast }
+        .overlay {
+            if let shared = state.incoming {
+                IncomingAutomation(shared: shared, state: state, actions: actions)
+            }
+        }
     }
 
     private func editor(_ automation: Automation) -> some View {
@@ -102,6 +115,11 @@ struct AutomationsPage: View {
                         actions.duplicate(automation.id)
                     } label: {
                         HeadLabel(title: Branding.Copy.duplicate, symbol: "plus.square.on.square", compact: false)
+                    }
+                    Button {
+                        actions.export(automation.id)
+                    } label: {
+                        HeadLabel(title: Branding.Copy.export, symbol: "square.and.arrow.up", compact: false)
                     }
                     Button {
                         actions.delete(automation.id)
@@ -207,6 +225,9 @@ struct AutomationsPage: View {
                 starterRow(state.starters.prefix(4))
                 starterRow(state.starters.dropFirst(4))
             }
+            Button(Branding.Copy.addOneFromFile, action: actions.chooseFile)
+                .buttonStyle(QuietButtonStyle(height: 30))
+                .padding(.top, 14)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 28)
@@ -295,6 +316,7 @@ extension Trigger {
         case .wake: "sunrise"
         case .displayGone: "powerplug"
         case .shortcut: "keyboard"
+        case .link: "link"
         }
     }
 }

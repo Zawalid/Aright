@@ -6,6 +6,10 @@ public enum AutomationsMessage: Equatable, Sendable {
     /// Opening it would run something.
     case refusedItem
     case refusedLink
+    /// One was written to a file.
+    case saved
+    case cannotExport
+    case refusedFile(BackupRefusal)
 }
 
 /// Everything the Automations page shows that its model knows.
@@ -27,6 +31,10 @@ public struct AutomationsScreen: Equatable, Sendable {
     public var history: [Automation.ID: [RunRecord]]
     /// The one just tried, while what that did can be put back.
     public var tried: UUID?
+    /// One read from a file and waiting for a yes.
+    public var incoming: SharedAutomation?
+    /// The apps that conditions ask about and that are open.
+    public var running: Set<String> = []
     /// The keys of those started by keys. The page fills this in.
     public var shortcuts: [Automation.ID: Shortcut] = [:]
 

@@ -8,6 +8,8 @@ public enum RunResult: Equatable, Sendable, Codable {
     case putBack
     case stopped
     case needsPermission
+    /// A condition was not met.
+    case heldBack
 }
 
 /// When an automation ran and what came of it. No window or app is named.
@@ -49,6 +51,12 @@ public final class RunHistory: @unchecked Sendable {
 
     public func add(_ record: RunRecord, for id: UUID) {
         change { entries in
+            // One after another say no more than the latest, and would push out the real runs.
+            if record.result == .heldBack, let latest = entries.firstIndex(where: { $0.automation == id }),
+                entries[latest].run.result == .heldBack
+            {
+                entries.remove(at: latest)
+            }
             entries.insert(Entry(automation: id, run: record), at: 0)
             var count = 0
             entries.removeAll { entry in

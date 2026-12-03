@@ -12,8 +12,8 @@ struct AutomationSide: View {
     var shortcut = ShortcutEntry()
 
     @State private var text = ""
+    @State private var copied = false
 
-    private static let days = ["S", "M", "T", "W", "T", "F", "S"]
     private static let field = Graphite.sideWidth - 28
 
     var body: some View {
@@ -42,6 +42,7 @@ struct AutomationSide: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
             }
+            OnlyIfSection(automation: automation, state: state, actions: actions)
             steps
             if automation.trigger.canEnd { ending }
             runs
@@ -157,9 +158,13 @@ struct AutomationSide: View {
         case .time(let time):
             HStack(spacing: 8) {
                 Text(Branding.Copy.atTime)
-                timeChoice(time)
+                TimeChoice(hour: time.hour, minute: time.minute) { hour, minute in
+                    change { $0.trigger = .time(DayTime(hour: hour, minute: minute, weekdays: time.weekdays)) }
+                }
             }
-            weekdays(time)
+            DayPicker(days: time.weekdays) { days in
+                change { $0.trigger = .time(DayTime(hour: time.hour, minute: time.minute, weekdays: days)) }
+            }
         case .wake:
             Text(Branding.Copy.onWake)
         case .displayGone(let name):
@@ -171,6 +176,8 @@ struct AutomationSide: View {
             Text(Branding.Copy.disconnects)
         case .shortcut:
             keys
+        case .link:
+            linkStart
         }
     }
 
@@ -214,56 +221,27 @@ struct AutomationSide: View {
         }
     }
 
+    /// The address that starts it, to be copied into whatever should do the starting.
     @ViewBuilder
-    private func timeChoice(_ time: DayTime) -> some View {
-        choice(String(format: "%02d", time.hour), width: 62) {
-            ForEach(0..<24, id: \.self) { hour in
-                Button(String(format: "%02d", hour)) {
-                    change { $0.trigger = .time(DayTime(hour: hour, minute: time.minute, weekdays: time.weekdays)) }
-                }
-            }
+    private var linkStart: some View {
+        let address = Route.link(running: automation.id)
+        Text(Branding.Copy.itsLinkOpens)
+        Text(address)
+            .font(.system(size: 11, design: .monospaced))
+            .foregroundStyle(Graphite.soft)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Graphite.hover))
+        Button(copied ? Branding.Copy.copiedLink : Branding.Copy.copyLink) {
+            actions.copy(address)
+            copied = true
         }
-        Text(":")
-        choice(String(format: "%02d", time.minute), width: 62) {
-            ForEach(Array(stride(from: 0, to: 60, by: 5)), id: \.self) { minuteButton($0, time) }
-            Divider()
-            Menu(Branding.Copy.everyMinute) {
-                ForEach(0..<60, id: \.self) { minuteButton($0, time) }
-            }
-        }
-    }
-
-    private func minuteButton(_ minute: Int, _ time: DayTime) -> some View {
-        Button(String(format: "%02d", minute)) {
-            change { $0.trigger = .time(DayTime(hour: time.hour, minute: minute, weekdays: time.weekdays)) }
-        }
-    }
-
-    private func weekdays(_ time: DayTime) -> some View {
-        // Monday first.
-        HStack(spacing: 3) {
-            ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { day in
-                let on = time.weekdays.contains(day)
-                Button {
-                    var days = time.weekdays
-                    if on { days.remove(day) } else { days.insert(day) }
-                    // With no day it would never come.
-                    guard !days.isEmpty else { return }
-                    change { $0.trigger = .time(DayTime(hour: time.hour, minute: time.minute, weekdays: days)) }
-                } label: {
-                    Text(Self.days[day - 1])
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(on ? Graphite.ink : Graphite.soft)
-                        .frame(width: 24, height: 24)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(on ? Graphite.mark : Graphite.hover))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
+        .buttonStyle(QuietButtonStyle(height: 26))
+        Text(Branding.Copy.linkCaution)
+            .font(.system(size: 12))
+            .foregroundStyle(Graphite.soft)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder

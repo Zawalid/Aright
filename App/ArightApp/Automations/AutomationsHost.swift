@@ -1,6 +1,7 @@
 import AppKit
 import ArightCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The Automations page, following its model.
 struct AutomationsHost: View {
@@ -28,6 +29,7 @@ struct AutomationsHost: View {
             .onAppear { settings.refresh() }
             .task { await model.appear() }
             .onDisappear {
+                model.cancelIncoming()
                 settings.cancelRecording()
                 recorder.stop()
                 model.dismiss()
@@ -77,6 +79,14 @@ struct AutomationsHost: View {
             if case .app(let bundleID) = FileChooser.item(.app) { chosen(bundleID) }
         }
         actions.tryIt = tryIt
+        actions.copy = { text in
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+        }
+        actions.export = model.chooseExport
+        actions.chooseFile = model.chooseFile
+        actions.addIncoming = { model.addIncoming(allowing: $0) }
+        actions.cancelIncoming = model.cancelIncoming
         actions.putBackTry = { id in Task { await model.putBackTry(id) } }
         actions.recordKeys = { settings.record(.automation($0)) }
         actions.clearKeys = { settings.clear(.automation($0)) }
@@ -135,5 +145,20 @@ struct AutomationsHost: View {
         }
         ui.adding = nil
         ui.typing = AutomationsUI.Typing(automation: id, entry: typed.0, index: index, text: typed.1)
+    }
+}
+
+extension AutomationsModel {
+    /// Asks where to save one, and saves it there.
+    func chooseExport(_ id: UUID) {
+        guard let name = screen.automations.first(where: { $0.id == id })?.name,
+            let place = FileChooser.place(named: Branding.Copy.automationFileName(name), type: .json)
+        else { return }
+        export(id, to: place)
+    }
+
+    /// Asks for a file and shows what it holds.
+    func chooseFile() {
+        if let place = FileChooser.choose(directories: false, files: true, types: [.json]) { read(place) }
     }
 }

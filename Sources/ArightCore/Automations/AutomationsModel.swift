@@ -14,6 +14,10 @@ public final class AutomationsModel {
     private let sound: any SoundSwitching
     private let runner: AutomationRunner
     private let history: RunHistory
+    private let sharing: AutomationSharing?
+    /// Told when one was added from a file, which may have brought layouts and shapes.
+    private let imported: () -> Void
+    private let running: (String) -> Bool
     private let name: (String) -> String?
     private let changed: () -> Void
     /// Told of what was undone because an automation was deleted or given another trigger.
@@ -28,8 +32,13 @@ public final class AutomationsModel {
         library: AutomationLibrary, layouts: any LayoutProviding, shapes: any ShapeProviding,
         system: any WindowSystem, sound: any SoundSwitching, runner: AutomationRunner,
         name: @escaping (String) -> String?, changed: @escaping () -> Void = {},
-        ended: @escaping (RunReport) -> Void = { _ in }, history: RunHistory = RunHistory(file: nil)
+        ended: @escaping (RunReport) -> Void = { _ in }, history: RunHistory = RunHistory(file: nil),
+        sharing: AutomationSharing? = nil, imported: @escaping () -> Void = {},
+        running: @escaping (String) -> Bool = { _ in false }
     ) {
+        self.sharing = sharing
+        self.imported = imported
+        self.running = running
         self.history = history
         self.ended = ended
         self.library = library
@@ -57,6 +66,43 @@ public final class AutomationsModel {
         screen.tried = nil
         screen.deleted = nil
         screen.message = nil
+        screen.incoming = nil
+        list()
+        changed()
+    }
+
+    /// Saves one to a file the person chose.
+    public func export(_ id: UUID, to place: URL) {
+        screen.deleted = nil
+        screen.message = sharing?.export(id, to: place) == true ? .saved : .cannotExport
+    }
+
+    /// Looks into a file, to show what it holds before anything is added.
+    public func read(_ place: URL) {
+        guard let sharing else { return }
+        screen.deleted = nil
+        switch sharing.read(place) {
+        case .success(let shared):
+            screen.incoming = shared
+            screen.message = nil
+        case .failure(let refusal):
+            screen.incoming = nil
+            screen.message = .refusedFile(refusal)
+        }
+    }
+
+    public func cancelIncoming() {
+        screen.incoming = nil
+    }
+
+    /// Adds the one on show, switched off. What it would run comes only when `allowing`.
+    public func addIncoming(allowing: Bool = false) {
+        guard let sharing, let shared = screen.incoming else { return }
+        screen.incoming = nil
+        guard let id = sharing.add(shared, allowing: allowing) else { return fail() }
+        imported()
+        screen.message = nil
+        screen.selected = id
         list()
         changed()
     }
@@ -73,6 +119,12 @@ public final class AutomationsModel {
             guard automation.isOn, case .time(let time) = automation.trigger else { return nil }
             return (automation.id, time)
         }
+    }
+
+    /// Something happened on the Mac, which may change what is said to be waited for.
+    public func notice(_ event: MacEvent) {
+        if case .displays(let names) = event { screen.displays = names }
+        look()
     }
 
     /// The page is shown, or looked at again.
@@ -117,6 +169,7 @@ public final class AutomationsModel {
         }
         guard library.save(saved) else { return fail() }
         screen.automations[index] = shown
+        look()
         // What failed last time says nothing about steps that have changed.
         if shown.steps != before.steps { screen.skipped[shown.id] = nil }
         screen.message = nil
@@ -266,10 +319,16 @@ public final class AutomationsModel {
 
     /// Keeps what a run could not do, to say it beside the step.
     public func note(_ report: RunReport, at date: Date = Date()) {
+        // What did not start says nothing new about its steps or its last try.
+        if report.heldBack != nil { return record(.heldBack, of: report.automation, at: date) }
         if report.undoable { screen.tried = report.automation }
         screen.skipped[report.automation] = report.skipped.isEmpty ? nil : report.skipped
-        history.add(RunRecord(date: date, result: Self.result(report)), for: report.automation)
-        screen.history[report.automation] = history.records(for: report.automation)
+        record(Self.result(report), of: report.automation, at: date)
+    }
+
+    private func record(_ result: RunResult, of id: UUID, at date: Date) {
+        history.add(RunRecord(date: date, result: result), for: id)
+        screen.history[id] = history.records(for: id)
     }
 
     private static func result(_ report: RunReport) -> RunResult {
@@ -315,6 +374,15 @@ public final class AutomationsModel {
         screen.apps =
             open
             + others.filter { seen.insert($0).inserted }.map { SeatApp(bundleID: $0, name: name($0) ?? $0) }
+        look()
+    }
+
+    /// Which of the apps that conditions ask about are open.
+    private func look() {
+        let asked = screen.automations.flatMap(\.conditions).compactMap { condition in
+            if case .app(let app, _) = condition { app } else { nil }
+        }
+        screen.running = Set(asked.filter(running))
     }
 
     /// The apps an automation names.
@@ -322,8 +390,9 @@ public final class AutomationsModel {
         var apps: [String] = []
         switch automation.trigger {
         case .appOpens(let app), .appQuits(let app): apps.append(app)
-        case .display, .time, .wake, .displayGone, .shortcut: break
+        case .display, .time, .wake, .displayGone, .shortcut, .link: break
         }
+        for case .app(let app, _) in automation.conditions { apps.append(app) }
         for step in automation.steps {
             switch step {
             case .hideOthers(let kept): apps += kept

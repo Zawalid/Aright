@@ -119,7 +119,7 @@ struct DeskView: View {
             }
         }
         .frame(width: max(frame.width, 1), height: max(frame.height, 1))
-        .background(shape.fill(Graphite.panel.opacity(0.85)))
+        .background(shape.fill(Graphite.card.opacity(0.85)))
         .background(shape.fill(ghost.isLead ? Graphite.markWash : .clear))
         .overlay(
             shape.strokeBorder(

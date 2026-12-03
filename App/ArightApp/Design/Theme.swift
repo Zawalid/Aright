@@ -1,17 +1,26 @@
 import AppKit
 import SwiftUI
 
-/// Flat, opaque surfaces in light and dark, and one marigold accent for what is chosen or in use. Other colour comes
+/// Glass surfaces in light and dark, and one marigold accent for what is chosen or in use. Other colour comes
 /// from app icons, green for a state that is fine and red for a problem.
 enum Graphite {
     /// The window behind everything.
     static let shell = pair(0xF5F5F7, 0x1E1E21)
     /// The list at the left, a little apart from the page.
-    static let sidebar = pair(0xEDEDF0, 0x19191C)
+    static let sidebar = dynamic(color(0x000000, 0.025), color(0x000000, 0.2))
+    /// Laid over the blur of the desktop, so that words stay readable on any wallpaper.
+    static let veil = dynamic(color(0xFFFFFF, 0.45), color(0x000000, 0.35))
+    /// Stands in for that blur where it cannot be drawn.
+    static let backdrop = pair(0xE8E9EE, 0x26272C)
+    /// A card floating on the glass, its sheen and the two ends of its rim.
+    static let frost = dynamic(color(0xFFFFFF, 0.62), color(0x1F2024, 0.62))
+    static let sheen = dynamic(color(0xFFFFFF, 0.45), color(0xFFFFFF, 0.07))
+    static let rimTop = dynamic(color(0xFFFFFF, 0.95), color(0xFFFFFF, 0.22))
+    static let rimBottom = dynamic(color(0x000000, 0.07), color(0xFFFFFF, 0.05))
     /// A card or a control raised from the page.
-    static let panel = pair(0xFFFFFF, 0x27272B)
+    static let panel = dynamic(color(0xFFFFFF, 0.72), color(0xFFFFFF, 0.065))
     /// What a screen picture or a typing field is cut into.
-    static let desk = pair(0xE4E4E9, 0x151517)
+    static let desk = dynamic(color(0x000000, 0.065), color(0x000000, 0.28))
     static let menuBar = pair(0xF1F1F5, 0x202023)
     /// The body of a window picture, and its title strip.
     static let window = pair(0xFBFBFC, 0x2C2C30)
@@ -19,7 +28,7 @@ enum Graphite {
     /// A surface floating above the page.
     static let card = pair(0xFFFFFF, 0x323236)
     static let hover = tint(light: 0.045, dark: 0.055)
-    static let chosen = tint(light: 0.08, dark: 0.10)
+    static let chosen = tint(light: 0.08, dark: 0.12)
     static let line = tint(light: 0.08, dark: 0.075)
     static let rim = tint(light: 0.15, dark: 0.15)
     /// The picked segment of a choice.
@@ -49,7 +58,11 @@ enum Graphite {
     static let navWidth: CGFloat = 220
     static let sideWidth: CGFloat = 288
     static let gutter: CGFloat = 16
-    static let radius: CGFloat = 12
+    static let radius: CGFloat = 14
+    static let cardRadius: CGFloat = 22
+    /// The room around the cards of the right column.
+    static let sideInset: CGFloat = 10
+    static let sideCard = sideWidth - sideInset * 2
 
     /// Windows take their seats with a short spring, one after another.
     static func flight(_ order: Int, reduced: Bool) -> Animation? {

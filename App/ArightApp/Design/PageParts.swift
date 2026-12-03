@@ -13,7 +13,7 @@ struct DropdownLabel: View {
         }
         .padding(.horizontal, 10)
         .frame(width: width, height: 26)
-        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Graphite.hover))
+        .background(Capsule(style: .continuous).fill(Graphite.hover))
         .contentShape(Rectangle())
     }
 }
@@ -23,6 +23,6 @@ struct Card<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(spacing: 0) { content() }.panel(radius: 12)
+        VStack(spacing: 0) { content() }.glassCard()
     }
 }

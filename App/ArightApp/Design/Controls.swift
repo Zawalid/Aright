@@ -108,7 +108,7 @@ struct Segments<Value: Hashable>: View {
         HStack(spacing: 2) {
             ForEach(options, id: \.0) { value, title in
                 let on = value == selection
-                let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                let shape = Capsule(style: .continuous)
                 Button {
                     choose(value)
                 } label: {
@@ -131,7 +131,7 @@ struct Segments<Value: Hashable>: View {
             }
         }
         .padding(3)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Graphite.hover))
+        .background(Capsule(style: .continuous).fill(Graphite.hover))
         .fixedSize()
     }
 }

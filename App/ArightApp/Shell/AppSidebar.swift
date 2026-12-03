@@ -117,8 +117,8 @@ struct AppSidebar: View {
         .font(.system(size: 12.5))
         .padding(.horizontal, 9)
         .frame(height: 30)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Graphite.hover))
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Graphite.line))
+        .background(Capsule(style: .continuous).fill(Graphite.hover))
+        .overlay(Capsule(style: .continuous).strokeBorder(Graphite.line))
     }
 
     private func endSearch() {
@@ -178,7 +178,7 @@ struct AppSidebar: View {
             .padding(.horizontal, 8)
             .frame(height: 32)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(on ? Graphite.chosen : (hovered ? Graphite.hover : .clear))
             )
             .contentShape(Rectangle())
@@ -229,7 +229,7 @@ struct AppSidebar: View {
         }
         .padding(.leading, 2)
         .padding(.trailing, 5)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(on ? Graphite.chosen : .clear))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(on ? Graphite.chosen : .clear))
         .padding(.top, 10)
         if !folded {
             if entries.isEmpty { note(Branding.Copy.emptySection(kind)) }
@@ -450,7 +450,7 @@ struct AppSidebar: View {
         .font(.system(size: 12.5))
         .padding(.horizontal, 6)
         .frame(height: 24)
-        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Graphite.shell))
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Graphite.desk))
         .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Graphite.markLine))
     }
 
@@ -489,7 +489,7 @@ struct AppSidebar: View {
             .foregroundStyle(on ? Graphite.text : Graphite.text.opacity(0.78))
             .padding(.horizontal, 8)
             .frame(height: 32)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(on ? Graphite.chosen : .clear))
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(on ? Graphite.chosen : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -507,7 +507,7 @@ struct AppSidebar: View {
             .foregroundStyle(Graphite.text)
             .padding(.horizontal, 10)
             .frame(height: 32)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Graphite.hover))
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Graphite.hover))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

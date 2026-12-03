@@ -71,7 +71,7 @@ struct KeysPart: View {
                 }
             }
             .padding(.vertical, 3)
-            .panel(radius: 12)
+            .glassCard()
         }
     }
 
@@ -108,7 +108,7 @@ struct KeysPart: View {
     private var side: some View {
         let taken = state.shortcuts.filter(\.isTaken)
         return SideColumn {
-            SideSection(title: Branding.Copy.goodKeys, first: true) {
+            SideSection(title: Branding.Copy.goodKeys) {
                 SideNote(words: Branding.Copy.goodKeysNote)
             }
             SideSection(title: Branding.Copy.holdingArrange) {

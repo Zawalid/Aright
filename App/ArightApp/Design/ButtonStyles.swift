@@ -37,7 +37,7 @@ struct AccentButtonStyle: ButtonStyle {
     var height: CGFloat = 32
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        let shape = Capsule(style: .continuous)
         configuration.label
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(Graphite.ink)
@@ -53,14 +53,16 @@ struct AccentButtonStyle: ButtonStyle {
 /// A second choice beside the main one.
 struct QuietButtonStyle: ButtonStyle {
     var height: CGFloat = 28
+    /// The room at each end of the words.
+    var inset: CGFloat = 12
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        let shape = Capsule(style: .continuous)
         configuration.label
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(Graphite.text)
             .lineLimit(1)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, inset)
             .frame(height: height)
             .background(shape.fill(Graphite.chosen))
             .opacity(configuration.isPressed ? 0.7 : 1)
@@ -83,7 +85,7 @@ struct ToolButtonStyle: ButtonStyle {
         @State private var hovered = false
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
             configuration.label
                 .foregroundStyle(on ? Graphite.text : Graphite.soft)
                 .frame(width: 32, height: 32)

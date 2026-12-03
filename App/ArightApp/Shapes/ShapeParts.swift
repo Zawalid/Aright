@@ -93,7 +93,7 @@ struct ShapeSide: View {
                         split(box, true, Branding.Copy.sideBySide)
                         split(box, false, Branding.Copy.topAndBottom)
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 8)
                     Button(Branding.Copy.remove) {
                         closeMenu()
                         actions.edit { $0.remove(box) }
@@ -101,7 +101,7 @@ struct ShapeSide: View {
                     .buttonStyle(QuietButtonStyle(height: 26))
                     .disabled(editor.shape.partition.seats.count < 2)
                     .opacity(editor.shape.partition.seats.count < 2 ? 0.4 : 1)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 8)
                     .padding(.top, 6)
                 }
             } else {
@@ -120,9 +120,9 @@ struct ShapeSide: View {
             ui.menu = nil
             actions.edit { $0.split(box, sideBySide: sideBySide) }
         } label: {
-            Text(title).frame(maxWidth: .infinity)
+            Text(title).fixedSize().frame(maxWidth: .infinity)
         }
-        .buttonStyle(QuietButtonStyle(height: 28))
+        .buttonStyle(QuietButtonStyle(height: 28, inset: 6))
         .disabled(!can)
         .opacity(can ? 1 : 0.4)
     }
@@ -169,7 +169,7 @@ struct ShapeSide: View {
     }
 
     private var boxes: some View {
-        SideSection(title: Branding.Copy.boxes, note: Branding.Copy.orderNote, first: true) {
+        SideSection(title: Branding.Copy.boxes, note: Branding.Copy.orderNote) {
             ForEach(Array(editor.shape.rules.enumerated()), id: \.offset) { index, rule in
                 if index > 0 { RowDivider() }
                 HStack(spacing: 0) {

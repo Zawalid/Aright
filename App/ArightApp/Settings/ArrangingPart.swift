@@ -147,7 +147,7 @@ struct ArrangingPart: View {
     private var side: some View {
         let arrange = state.shortcuts.first { $0.action == .arrange }
         return SideColumn {
-            SideSection(title: Branding.Copy.whenYouPress, first: true) {
+            SideSection(title: Branding.Copy.whenYouPress) {
                 SwitchRow(
                     symbol: "arrow.right.to.line", title: Branding.Copy.glide, note: Branding.Copy.glideNote,
                     on: state.animates, set: actions.setAnimates)

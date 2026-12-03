@@ -56,7 +56,7 @@ struct ShellView: View {
         }
         .background { keys }
         .ignoresSafeArea()
-        .background(Graphite.shell)
+        .background(WindowGlass())
     }
 
     /// Apps and General have lists of their own, beside the page.

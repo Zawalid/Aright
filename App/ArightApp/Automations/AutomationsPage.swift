@@ -297,7 +297,7 @@ private struct StarterCard: View {
             .padding(.horizontal, 14)
             .frame(height: 164)
             .frame(maxWidth: 184)
-            .background(shape.fill(Graphite.shell))
+            .background(shape.fill(Graphite.panel))
             .overlay(shape.strokeBorder(hovered ? Graphite.markLine : Graphite.line, lineWidth: 1.5))
             .contentShape(shape)
         }

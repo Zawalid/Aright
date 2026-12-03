@@ -30,7 +30,7 @@ struct AboutPart: View {
             EmptyView()
         } side: {
             SideColumn {
-                SideSection(title: Branding.Copy.keptHere, first: true) {
+                SideSection(title: Branding.Copy.keptHere) {
                     count("rectangle.split.2x1", Branding.Copy.pageShapes, state.shapes)
                     count("square.stack", Branding.Copy.pageLayouts, state.layouts)
                     count("bolt", Branding.Copy.pageAutomations, state.automations)

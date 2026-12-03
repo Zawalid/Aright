@@ -278,3 +278,16 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 - [ ] Command-1 to Command-6 go through the pages; Command-comma opens General
 - [ ] The edge of the sidebar drags it wider; Command-backslash and the button hide and show it, and both are kept
 - [ ] The top strip still drags the window, with the sidebar shown and hidden
+
+## Glass window, to check by hand (not verified)
+
+The preview pictures cannot draw the blur, so all of this is judged in the running app.
+
+- [ ] The desktop and other windows show through, blurred, and the window changes as it is dragged over them
+- [ ] Text stays readable over a bright wallpaper or a white window, in dark and in light
+- [ ] Soft grey text on the cards and in the sidebar stays readable over the same
+- [ ] Changing the appearance setting changes the wash, the cards and the sidebar at once
+- [ ] Reduce Transparency (System Settings, Accessibility, Display) makes every surface solid
+- [ ] A window that is not in front looks the same
+- [ ] The window's corners and shadow are clean, with no square edge behind them
+- [ ] The top strip still drags the window

@@ -18,7 +18,7 @@ struct NowSide: View {
                 if !state.ignored.isEmpty { ignored(state) }
                 fit(state)
             } else if state != nil {
-                SideSection(title: Branding.Copy.accessibility, note: Branding.Copy.accessibilityNote, first: true) {
+                SideSection(title: Branding.Copy.accessibility, note: Branding.Copy.accessibilityNote) {
                     Button(Branding.Copy.openSettings, action: actions.openPermission)
                         .buttonStyle(QuietButtonStyle(height: 28))
                         .padding(.horizontal, 12)
@@ -31,8 +31,7 @@ struct NowSide: View {
     private func window(_ seat: CanvasSeat) -> some View {
         let lead = seat.index == 0
         return SideSection(
-            title: lead ? Branding.Copy.inUse : Branding.Copy.selectedWindow, note: Branding.Copy.likesHint,
-            first: true
+            title: lead ? Branding.Copy.inUse : Branding.Copy.selectedWindow, note: Branding.Copy.likesHint
         ) {
             HStack(spacing: 12) {
                 AppIcon(bundleID: seat.window.bundleID, icons: icons, side: 42)
@@ -156,14 +155,16 @@ struct NowSide: View {
 
     /// What applies to every shape: how many windows a press seats, the main width and the gap between them.
     private func fit(_ state: CanvasState) -> some View {
-        SideSection(title: Branding.Copy.fit, first: state.seats.isEmpty) {
-            InfoRow(title: Branding.Copy.windowsAtOnce) {
-                IconTile(symbol: "square.grid.2x2")
-            } tail: {
+        SideSection(title: Branding.Copy.fit) {
+            HStack(spacing: 8) {
+                Text(Branding.Copy.windowsAtOnce).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Spacer(minLength: 4)
                 Segments(
                     options: (3...6).map { ($0, "\($0)") }, selection: state.windowsPerScreen, widest: 12,
                     choose: actions.setWindowsPerScreen)
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
             if let share = state.mainShare {
                 MarkSlider(
                     value: share, range: Desk.mainShares, step: 0.01, label: Branding.Copy.mainWidth,

@@ -69,7 +69,7 @@ struct ChoiceCard: View {
         }
         .foregroundStyle(Graphite.text)
         .padding(10)
-        .frame(width: box == nil ? Self.width : Graphite.sideWidth)
+        .frame(width: box == nil ? Self.width : Graphite.sideCard)
         .modifier(Floating(on: box == nil))
     }
 
@@ -202,7 +202,7 @@ private struct Floating: ViewModifier {
     let on: Bool
 
     func body(content: Content) -> some View {
-        if on { content.modifier(Raised(radius: 14)) } else { content }
+        if on { content.modifier(Raised(radius: 18)) } else { content.glassCard() }
     }
 }
 

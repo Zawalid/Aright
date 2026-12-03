@@ -323,7 +323,7 @@ private struct SeveralApps: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } side: {
             SideColumn {
-                SideSection(title: Branding.Copy.howItSits, first: true) {
+                SideSection(title: Branding.Copy.howItSits) {
                     SideNote(
                         words: common(\.preference).map(Branding.Copy.preferenceMeans) ?? Branding.Copy.theyDiffer)
                 }
@@ -370,7 +370,7 @@ private struct SideMenu<Items: View>: View {
 
     var body: some View {
         GlassMenu(items: items) {
-            DropdownLabel(text: label, width: Graphite.sideWidth - 28)
+            DropdownLabel(text: label, width: Graphite.sideCard - 28)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 4)
@@ -439,7 +439,7 @@ private struct AppSide: View {
 
     var body: some View {
         SideColumn {
-            SideSection(title: Branding.Copy.howItSits, first: true) {
+            SideSection(title: Branding.Copy.howItSits) {
                 SideNote(words: Branding.Copy.preferenceMeans(row.preference))
             }
             KindSection(label: row.kind?.title ?? Branding.Copy.noKind) { actions.setKind($0, [row.bundleID]) }

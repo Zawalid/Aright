@@ -133,7 +133,7 @@ struct PreviewShell<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         content()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Graphite.shell)
+            .background(WindowGlass())
             .clipShape(shape)
             .overlay(shape.strokeBorder(Graphite.rim))
             .overlay(alignment: .topLeading) { TrafficLights() }

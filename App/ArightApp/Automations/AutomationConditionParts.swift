@@ -7,7 +7,7 @@ struct OnlyIfSection: View {
     let state: AutomationsScreen
     let actions: AutomationsActions
 
-    private static let field = Graphite.sideWidth - 28 - 34
+    private static let field = Graphite.sideCard - 28 - 34
 
     var body: some View {
         SideSection(title: Branding.Copy.onlyIf) {

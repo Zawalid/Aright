@@ -14,7 +14,7 @@ struct AutomationSide: View {
     @State private var text = ""
     @State private var copied = false
 
-    private static let field = Graphite.sideWidth - 28
+    private static let field = Graphite.sideCard - 28
 
     var body: some View {
         ScrollViewReader { reader in
@@ -30,14 +30,14 @@ struct AutomationSide: View {
 
     private var column: some View {
         SideColumn {
-            Color.clear.frame(height: 0).id(Self.top)
+            Color.clear.frame(height: 0).id(Self.top).padding(.bottom, -10)
             if adding {
-                SideSection(title: Branding.Copy.addStep, first: true) { menu }
+                SideSection(title: Branding.Copy.addStep) { menu }
             }
             if let typing {
-                SideSection(title: title(typing.entry), first: !adding) { entry(typing) }
+                SideSection(title: title(typing.entry)) { entry(typing) }
             }
-            SideSection(title: Branding.Copy.startsWhen, first: !adding && typing == nil) {
+            SideSection(title: Branding.Copy.startsWhen) {
                 VStack(alignment: .leading, spacing: 8) { trigger }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)

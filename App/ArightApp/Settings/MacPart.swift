@@ -32,7 +32,7 @@ struct MacPart: View {
                         on: state.showsDockIcon, set: actions.setShowsDockIcon)
                 }
                 .padding(.vertical, 3)
-                .panel(radius: 12)
+                .glassCard()
                 Spacer(minLength: 0)
             }
             .padding(.top, 8)
@@ -42,7 +42,7 @@ struct MacPart: View {
             EmptyView()
         } side: {
             SideColumn {
-                SideSection(title: Branding.Copy.accessibility, first: true) {
+                SideSection(title: Branding.Copy.accessibility) {
                     HStack(spacing: 6) {
                         Circle().fill(state.allowed ? Graphite.fine : Graphite.danger).frame(width: 7, height: 7)
                         Text(state.allowed ? Branding.Copy.allowed : Branding.Copy.notYetAllowed)

@@ -30,7 +30,7 @@ struct SidebarRow<Lead: View, Items: View>: View {
     @ViewBuilder let items: () -> Items
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         HStack(spacing: 4) {
             if let field {
                 lead().frame(width: 28, height: 20).padding(.trailing, 4)
@@ -131,7 +131,7 @@ struct Reorder: ViewModifier {
         } else {
             content
                 .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(targeted ? Graphite.markLine : .clear)
                 )
                 .draggable(id.uuidString)

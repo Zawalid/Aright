@@ -39,9 +39,14 @@ looks like a settings form instead of the person's desktop.
 
 The reference is the clickable mockup `.superpowers/brainstorm/aright-a/mockup2.html` (local only, it embeds app icons).
 
-- Light and dark, flat opaque surfaces (`Graphite` in `Theme.swift`). A setting chooses Match Mac (default), Light or
-  Dark, and every surface of the app follows it. No glass, glows or gradients (the Arrange key and the wallpaper keep
-  theirs).
+- Light and dark (`Graphite` in `Theme.swift`). A setting chooses Match Mac (default), Light or Dark, and every
+  surface of the app follows it.
+- The main window is glass, in the manner of the owner's Veil (**agreed** 2026-12-03; replaces flat opaque surfaces
+  there): it blurs what is behind it under a dark wash, or a white one in light; the sidebar is a shade darker; the
+  right column and the controls under the stage are floating cards with a lit rim (`Glass.swift`). Buttons and choices
+  are capsules. With Reduce Transparency the surfaces are solid. The menu panel, the welcome and permission windows and
+  the overlays on the screen stay solid. No glows, and no gradients beyond the sheen and rim of a card, the Arrange key
+  and the wallpaper.
 - Marigold for what is chosen or in use, drawing and cutting, and main actions. Green only for a state that is fine,
   red only for a problem. Other colour only from app icons, including a light wash of a window picture in its app's
   colour.

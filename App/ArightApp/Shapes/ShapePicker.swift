@@ -83,7 +83,7 @@ struct ShapePicker: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .panel()
+        .glassCard()
     }
 
     /// Equal boxes, as many across and down as asked for.

@@ -1,15 +1,5 @@
 import SwiftUI
 
-extension View {
-    /// A column, a tray or a card standing on the window.
-    func panel(radius: CGFloat = Graphite.radius) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return background(shape.fill(Graphite.panel))
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(Graphite.line))
-    }
-}
-
 /// Scrolls when the app runs. Offscreen renders cannot, and show the top.
 struct Scrolling<Content: View>: View {
     var axis = Axis.Set.vertical
@@ -45,14 +35,20 @@ struct StageFrame<Head: View, Stage: View, Controls: View, Tray: View, Side: Vie
                 head().frame(height: 46)
                 stage().frame(maxWidth: .infinity, maxHeight: .infinity)
                 if lower {
-                    controls().frame(height: 48)
-                    Rectangle().fill(Graphite.line).frame(height: 1)
-                    tray().frame(height: TrayMetrics.height)
+                    VStack(spacing: 10) {
+                        controls().frame(height: 48)
+                        Rectangle().fill(Graphite.line).frame(height: 1)
+                        tray().frame(height: TrayMetrics.height)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .glassCard()
                 }
             }
-            .padding(.horizontal, 24)
+            .padding(.leading, 16)
+            .padding(.trailing, 16 - Graphite.sideInset)
             .padding(.top, Graphite.titleBand + 12)
-            .padding(.bottom, 14)
+            .padding(.bottom, 12)
             .frame(maxWidth: .infinity)
             side()
         }
@@ -83,34 +79,40 @@ struct StageHead<Title: View, Actions: View>: View {
     }
 }
 
-/// The full height column at the right: sections one under another.
+/// The full height column at the right: cards one under another.
 struct SideColumn<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
+    private static var top: CGFloat { Graphite.titleBand + 10 }
+
     var body: some View {
         Scrolling {
-            VStack(alignment: .leading, spacing: 0) { content() }
-                .padding(.top, Graphite.titleBand + 10)
-                .padding(.bottom, 10)
+            VStack(alignment: .leading, spacing: 10) { content() }
+                .padding(.horizontal, Graphite.sideInset)
+                .padding(.top, Self.top)
+                .padding(.bottom, 12)
                 .frame(width: Graphite.sideWidth)
         }
         .frame(width: Graphite.sideWidth)
         .frame(maxHeight: .infinity, alignment: .top)
-        .overlay(alignment: .leading) { Rectangle().fill(Graphite.line).frame(width: 1) }
+        // Cards fade out under the top of the window instead of being cut off.
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Self.top)
+                Color.black
+            }
+        }
     }
 }
 
+/// One card of the right column.
 struct SideSection<Content: View>: View {
     var title: String?
     var note: String?
-    var first = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !first {
-                Rectangle().fill(Graphite.line).frame(height: 1).padding(.vertical, 8)
-            }
             if let title {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.system(size: 12.5, weight: .bold)).accessibilityAddTraits(.isHeader)
@@ -122,6 +124,9 @@ struct SideSection<Content: View>: View {
             }
             content()
         }
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
     }
 }
 
@@ -174,7 +179,7 @@ struct InfoRow<Lead: View, Tail: View>: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.system(size: mono ? 12 : 13, weight: .semibold, design: mono ? .monospaced : .default))
-                    .lineLimit(mono ? nil : 1)
+                    .lineLimit(mono ? nil : 2)
                     .truncationMode(.middle)
                 if let note {
                     Text(note)
@@ -402,7 +407,7 @@ struct HeadLabel: View {
         .foregroundStyle(Graphite.text)
         .padding(.horizontal, compact ? 9 : 12)
         .frame(height: 30)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Graphite.chosen))
+        .background(Capsule(style: .continuous).fill(Graphite.chosen))
         .contentShape(Rectangle())
         .help(title)
         .accessibilityLabel(title)

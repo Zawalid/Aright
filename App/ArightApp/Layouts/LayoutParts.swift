@@ -244,7 +244,7 @@ struct LayoutSide: View {
 
     /// Each one in full, since allowing it is a decision about all of it.
     private var waiting: some View {
-        SideSection(title: Branding.Copy.asking(layout.waiting.count), first: true) {
+        SideSection(title: Branding.Copy.asking(layout.waiting.count)) {
             ForEach(Array(layout.waiting.enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(item.text)
@@ -278,7 +278,7 @@ struct LayoutSide: View {
     @ViewBuilder
     private func showing(_ seat: Int) -> some View {
         if let bundleID = app(seat) {
-            SideSection(title: Branding.Copy.itShows, first: layout.waiting.isEmpty) {
+            SideSection(title: Branding.Copy.itShows) {
                 if let item = layout.shows[seat] {
                     InfoRow(title: Branding.Copy.itemName(item, appName: appName), note: item.text) {
                         IconTile(symbol: item.symbol)
@@ -336,7 +336,7 @@ struct LayoutSide: View {
     }
 
     private var seats: some View {
-        SideSection(title: Branding.Copy.appsInLayout, first: layout.waiting.isEmpty) {
+        SideSection(title: Branding.Copy.appsInLayout) {
             ForEach(Array(layout.partition.seats.enumerated()), id: \.offset) { index, frame in
                 if index > 0 { RowDivider() }
                 let name = app(index).map(appName) ?? Branding.Copy.emptySeat
@@ -365,7 +365,7 @@ struct LayoutSide: View {
         let current = app(seat)
         let apps = Array(state.apps.prefix(15))
         let rows = stride(from: 0, to: apps.count, by: 5).map { Array(apps.dropFirst($0).prefix(5)) }
-        return SideSection(title: Branding.Copy.whichApp, first: layout.waiting.isEmpty && current == nil) {
+        return SideSection(title: Branding.Copy.whichApp) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     HStack(spacing: 4) {

@@ -18,7 +18,9 @@ enum MainWindowShell {
         // The page runs up under the window buttons. A toolbar would take the clicks of whatever lies under it, so
         // there is none; the strip at the top holds no control and drags the window.
         window.titlebarAppearsTransparent = true
-        window.backgroundColor = NSColor(Graphite.shell)
+        // Clear, so that the page can blur the desktop behind the window.
+        window.isOpaque = false
+        window.backgroundColor = .clear
         window.isReleasedWhenClosed = false
         window.contentMinSize = minimum
         window.contentMaxSize = maximum

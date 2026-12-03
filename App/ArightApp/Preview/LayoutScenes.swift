@@ -8,7 +8,7 @@ extension PreviewCatalog {
         let samples = LayoutSamples()
         let page = { (id: String, state: LayoutsScreen, ui: LayoutsUI) in
             PreviewScene.page(
-                id, .layouts, children: AnyView(LayoutsSidebar(state: state, edit: { _ in }, save: {}))
+                id, .layouts, sidebar: .showing(state)
             ) { LayoutsPage(state: state, icons: icons, ui: ui) }
         }
         var editing = samples.screen
@@ -48,11 +48,11 @@ extension PreviewCatalog {
         failed.message = .cannotSave(.notStraightCuts)
         let held = recording
         let recorded = PreviewScene.page(
-            "layouts-recording", .layouts, children: AnyView(LayoutsSidebar(state: editing, edit: { _ in }, save: {}))
+            "layouts-recording", .layouts, sidebar: .showing(editing)
         ) { held }
         let minimum = PreviewScene.page(
             "layouts-minimum", .layouts, size: MainWindowShell.minimum,
-            children: AnyView(LayoutsSidebar(state: editing, edit: { _ in }, save: {}))
+            sidebar: .showing(editing)
         ) {
             LayoutsPage(state: editing, icons: icons)
         }
@@ -71,7 +71,7 @@ extension PreviewCatalog {
         return [
             PreviewScene.page(
                 "layouts-crowded", .layouts, size: MainWindowShell.minimum,
-                children: AnyView(LayoutsSidebar(state: crowded, edit: { _ in }, save: {}))
+                sidebar: .showing(crowded)
             ) {
                 LayoutsPage(state: crowded, icons: icons)
             },

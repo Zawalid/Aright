@@ -85,7 +85,13 @@ struct AppsPage: View {
                     Button {
                         actions.reset([row.bundleID])
                     } label: {
-                        HeadLabel(title: Branding.Copy.backToUsual, symbol: "arrow.counterclockwise", compact: false)
+                        ViewThatFits(in: .horizontal) {
+                            HeadLabel(
+                                title: Branding.Copy.backToUsual, symbol: "arrow.counterclockwise", compact: false
+                            )
+                            .fixedSize()
+                            HeadLabel(title: Branding.Copy.backToUsual, symbol: "arrow.counterclockwise", compact: true)
+                        }
                     }
                     .buttonStyle(.plain)
                 }
@@ -99,19 +105,6 @@ struct AppsPage: View {
                         options: [(false, Branding.Copy.anotherInUse), (true, Branding.Copy.youAreInIt)],
                         selection: inUse, choose: actions.lookInUse)
                 }
-                Spacer(minLength: 0)
-                if !shapes.isEmpty {
-                    Text(Branding.Copy.picturedIn).font(.system(size: 12)).foregroundStyle(Graphite.soft)
-                    GlassMenu {
-                        Button(Branding.Copy.anExample) { actions.picture(nil) }
-                        SwiftUI.Divider()
-                        ForEach(shapes) { shape in
-                            Button(shape.name) { actions.picture(shape.id) }
-                        }
-                    } label: {
-                        DropdownLabel(text: shape?.name ?? Branding.Copy.anExample, width: 150)
-                    }
-                }
             }
         } tray: {
             PreferencePictures(selection: row.preference, options: [.tall, .small, .either, .ignore]) {
@@ -120,7 +113,7 @@ struct AppsPage: View {
             .frame(maxWidth: 460)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } side: {
-            AppSide(row: row, actions: actions, screens: screens)
+            AppSide(row: row, actions: actions, screens: screens, shapes: shapes, shape: shape)
         }
     }
 
@@ -440,6 +433,9 @@ private struct AppSide: View {
     let row: AppRow
     let actions: AppsActions
     let screens: [String]
+    var shapes: [UserShape] = []
+    /// The shape the app is pictured in; nil is the example.
+    var shape: UserShape?
 
     var body: some View {
         SideColumn {
@@ -449,6 +445,17 @@ private struct AppSide: View {
             KindSection(label: row.kind?.title ?? Branding.Copy.noKind) { actions.setKind($0, [row.bundleID]) }
             ScreenSection(home: .some(row.home), screens: screens, ignored: row.preference == .ignore) {
                 actions.setHome($0, [row.bundleID])
+            }
+            if !shapes.isEmpty {
+                SideSection(title: Branding.Copy.picturedIn) {
+                    SideMenu(label: shape?.name ?? Branding.Copy.anExample) {
+                        Button(Branding.Copy.anExample) { actions.picture(nil) }
+                        SwiftUI.Divider()
+                        ForEach(shapes) { shape in
+                            Button(shape.name) { actions.picture(shape.id) }
+                        }
+                    }
+                }
             }
             SideSection(title: Branding.Copy.smallestWindow) {
                 if let size = row.smallest {

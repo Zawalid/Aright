@@ -8,6 +8,8 @@ private struct AppsMore {
     var pictured: UUID?
     var query = ""
     var picked: [String] = []
+    /// With the sidebar as wide as it goes.
+    var wide = false
 }
 
 /// The Apps and Settings pages with sample choices.
@@ -17,7 +19,7 @@ extension PreviewCatalog {
         let general = { (id: String, part: GeneralSection, state: SettingsScreen, size: CGSize) in
             let troubled: Set<GeneralSection> = state.allowed ? [] : [.keys, .mac]
             return PreviewScene.page(
-                id, .settings, size: size, children: AnyView(SettingsSidebar(section: part, troubled: troubled))
+                id, .settings, size: size, list: AnyView(SettingsSidebar(section: part, troubled: troubled))
             ) { SettingsPage(state: state, section: part) }
         }
         let row = {
@@ -37,15 +39,16 @@ extension PreviewCatalog {
             let several = rows.filter { more.picked.contains($0.bundleID) }
             return PreviewScene.page(
                 id, .apps, size: size,
-                children: AnyView(
+                list: AnyView(
                     AppsSidebar(
                         rows: listed, shown: current?.bundleID, icons: icons, picked: more.picked, query: more.query,
-                        total: rows.count))
-            ) {
-                AppsPage(
-                    row: current, icons: icons, inUse: inUse, several: several, screens: more.screens,
-                    shapes: more.shapes, pictured: more.pictured)
-            }
+                        total: rows.count)),
+                setUp: { if more.wide { $0.setWidth(SidebarModel.widths.upperBound) } },
+                content: {
+                    AppsPage(
+                        row: current, icons: icons, inUse: inUse, several: several, screens: more.screens,
+                        shapes: more.shapes, pictured: more.pictured)
+                })
         }
         let rows = [
             row("com.google.Chrome", "Chrome", .tall, .browser, true, false),
@@ -141,7 +144,10 @@ extension PreviewCatalog {
         let away = AppRow(
             bundleID: "com.apple.finder", name: "Finder", preference: .small, kind: .filesAndNotes, isOpen: true,
             isChanged: true, windows: 2, home: "Meeting room TV")
+        var widest = AppsMore()
+        widest.wide = true
         return [
+            apps("apps-wide-minimum", [used] + many.dropFirst(), 0, false, MainWindowShell.minimum, widest),
             apps("apps-minimum", [used] + many.dropFirst(), 0, false, MainWindowShell.minimum, plain),
             apps("apps-small", rows, 3, false, MainWindowShell.size, oneScreen),
             apps("apps-either", rows, 1, false, MainWindowShell.size, plain),

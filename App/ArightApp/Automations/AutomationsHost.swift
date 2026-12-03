@@ -3,6 +3,18 @@ import ArightCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// What can be done to an automation from its row.
+struct AutomationListActions {
+    var duplicate: (Automation.ID) -> Void = { _ in }
+    /// Puts one where another is.
+    var move: (Automation.ID, Automation.ID) -> Void = { _, _ in }
+    /// Moves one up (-1) or down (1).
+    var shift: (Automation.ID, Int) -> Void = { _, _ in }
+    var delete: (Automation.ID) -> Void = { _ in }
+    var export: (Automation.ID) -> Void = { _ in }
+    var chooseFile: () -> Void = {}
+}
+
 /// The Automations page, following its model.
 struct AutomationsHost: View {
     let model: AutomationsModel

@@ -26,12 +26,13 @@ struct ArrangingPart: View {
             picture
         } controls: {
             HStack(spacing: 10) {
-                Text(Branding.Copy.windowsPerScreen).font(.system(size: 12.5, weight: .medium))
+                Text(Branding.Copy.windowsPerScreen).font(.system(size: 12.5, weight: .medium)).fixedSize()
+                    .help(Branding.Copy.windowsPerScreenHelp)
                 Segments(
                     options: (3...6).map { ($0, "\($0)") }, selection: state.windowsPerScreen, widest: 24,
                     choose: actions.setWindowsPerScreen)
                 Spacer(minLength: 0)
-                Button(Branding.Copy.playAPress, action: play).buttonStyle(QuietButtonStyle(height: 28))
+                Button(Branding.Copy.playAPress, action: play).buttonStyle(QuietButtonStyle(height: 28)).fixedSize()
             }
         } tray: {
             HStack(alignment: .top, spacing: 28) {

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// One of the person's own things, under the page it belongs to: a small picture, its name, and anything switched on it.
+/// One line of a page's own list: a small picture, a name, and anything said or switched at its end.
 struct SidebarItem<Lead: View, Tail: View>: View {
     let title: String
     var on = false
@@ -46,7 +46,7 @@ extension SidebarItem where Tail == EmptyView {
     }
 }
 
-/// The row that makes another one.
+/// The row that makes another one, at the foot of a page's list.
 struct SidebarNew: View {
     let title: String
 

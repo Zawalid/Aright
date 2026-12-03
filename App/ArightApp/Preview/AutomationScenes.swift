@@ -9,9 +9,7 @@ extension PreviewCatalog {
         let page = { (id: String, state: AutomationsScreen, ui: AutomationsUI) in
             PreviewScene.page(
                 id, .automations,
-                children: AnyView(
-                    AutomationsSidebar(
-                        state: state, icons: icons, select: { _ in }, toggle: { _ in }, create: { _ in }))
+                sidebar: .showing(state)
             ) { AutomationsPage(state: state, icons: icons, ui: ui) }
         }
         var empty = samples.screen
@@ -70,9 +68,7 @@ extension PreviewCatalog {
         let small = { (id: String, state: AutomationsScreen) in
             PreviewScene.page(
                 id, .automations, size: MainWindowShell.minimum,
-                children: AnyView(
-                    AutomationsSidebar(state: state, icons: icons, select: { _ in }, toggle: { _ in }, create: { _ in })
-                )
+                sidebar: .showing(state)
             ) { AutomationsPage(state: state, icons: icons) }
         }
         let welcome = { (id: String, step: WelcomeStep, state: CanvasState?) in
@@ -98,21 +94,15 @@ extension PreviewCatalog {
             page("automations-unplugged", unplugged, AutomationsUI()),
             PreviewScene.page(
                 "automations-empty-minimum", .automations, size: MainWindowShell.minimum,
-                children: AnyView(
-                    AutomationsSidebar(state: empty, icons: icons, select: { _ in }, toggle: { _ in }, create: { _ in })
-                )
+                sidebar: .showing(empty)
             ) { AutomationsPage(state: empty, icons: icons) },
             PreviewScene.page(
                 "automations-keys-minimum", .automations, size: MainWindowShell.minimum,
-                children: AnyView(
-                    AutomationsSidebar(state: keyed, icons: icons, select: { _ in }, toggle: { _ in }, create: { _ in })
-                )
+                sidebar: .showing(keyed)
             ) { AutomationsPage(state: keyed, icons: icons) },
             PreviewScene.page(
                 "automations-crowded", .automations, size: MainWindowShell.minimum,
-                children: AnyView(
-                    AutomationsSidebar(
-                        state: crowded, icons: icons, select: { _ in }, toggle: { _ in }, create: { _ in }))
+                sidebar: .showing(crowded)
             ) {
                 AutomationsPage(state: crowded, icons: icons)
             },
@@ -124,9 +114,7 @@ extension PreviewCatalog {
             page("automations-retyping", mornings, again),
             PreviewScene.page(
                 "automations-minimum", .automations, size: MainWindowShell.minimum,
-                children: AnyView(
-                    AutomationsSidebar(
-                        state: calling, icons: icons, select: { _ in }, toggle: { _ in }, create: { _ in }))
+                sidebar: .showing(calling)
             ) {
                 AutomationsPage(state: calling, icons: icons)
             },

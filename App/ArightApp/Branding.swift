@@ -78,11 +78,35 @@ enum Branding {
         static let findAnApp = "Find an app"
         static let noAppFound = "No app by that name."
         static let clearSearch = "Clear the search"
+        static let search = "Search"
+        static let searchKeys = "⌘F"
+        static let nothingFound = "Nothing found. Try another name."
+        static let fold = "Fold"
+        static let unfold = "Unfold"
+        static let showSidebar = "Show the sidebar (⌘\\)"
+        static let hideSidebar = "Hide the sidebar (⌘\\)"
+        static let rename = "Rename"
+        static let arrangeNow = "Arrange now"
+        static func moreFor(_ name: String) -> String { "More for \(name)" }
+        static func emptySection(_ kind: SidebarKind) -> String {
+            switch kind {
+            case .layouts: "No layouts yet. Press + to save this screen."
+            case .automations: "No automations yet. Press + to make one."
+            case .shapes: "No shapes yet. Press + to make one."
+            }
+        }
+        static func addTo(_ kind: SidebarKind) -> String {
+            switch kind {
+            case .layouts: "New layout"
+            case .automations: "New automation"
+            case .shapes: "New shape"
+            }
+        }
         static let chooseSeveral = "Command click to set several apps at once."
         static let chooseToo = "Choose this one too"
         static let leaveOut = "Leave this one out"
         static func apps(_ count: Int) -> String { "\(count) apps" }
-        static let severalNote = "What you choose here is set for all of them"
+        static let severalNote = "Set for all of them at once"
         static let severalHint = "Click an app here to leave it out."
         static func andMore(_ count: Int) -> String { "and \(count) more" }
         static func takeOut(_ name: String) -> String { "Leave \(name) out" }
@@ -154,7 +178,7 @@ enum Branding {
         static let usualKeys = "The usual keys"
         static let goodKeys = "What works"
         static let goodKeysNote =
-            "Keys need Control, or Command with Option, so that they never get in the way of typing."
+            "Keys need Control, or Command with Option, so that they never get in the way of typing. Escape cancels."
         static let holdingArrange = "While the arrange key is held"
         static let holdingArrangeNote =
             "Arrows, the numbers 1 to 6 and Escape choose, so no other shortcut can use them with the same modifiers."
@@ -210,7 +234,7 @@ enum Branding {
         static let neverDoes = "What it never does"
         static let neverDoesNote = "No account, no network, no analytics, and no Screen Recording."
         static let showLog = "Show the log"
-        static let shortcutsHint = "Click one, then press the new keys. Escape cancels."
+        static let shortcutsHint = "Click one to change it"
         static let pressKeys = "Press keys"
         static let takenNote = "Another app is using these keys."
         static let setShortcut = "Set"
@@ -281,7 +305,8 @@ enum Branding {
         static let aimConfirm = "Arrange"
         static func aimNumbers(_ count: Int) -> String { count > 1 ? "1 to \(count)" : "1" }
         static func aimTitle(_ name: String, _ step: Int, of count: Int) -> String { "\(name), \(step) of \(count)" }
-        static let windowsPerScreen = "Windows per screen"
+        static let windowsPerScreen = "Per screen"
+        static let windowsPerScreenHelp = "How many windows a press arranges on each screen"
         static let spacing = "Windows per screen and gap"
         static let duplicateAsMine = "Duplicate as my shape"
         static let pageShapes = "Shapes"

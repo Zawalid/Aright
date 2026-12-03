@@ -1,17 +1,22 @@
 import AppKit
+import ArightCore
 import SwiftUI
 
 /// Reports which view a click would reach at points of the main window. The window is never shown.
 @MainActor
 enum HitTest {
     static func run() {
+        // Clicks are tried on the window as it really is, with the strip that drags it.
+        unsetenv("ARIGHT_NO_GLASS")
         _ = NSApplication.shared
         let window = MainWindowShell.make()
-        let page = HStack(spacing: 0) {
-            AppSidebar(selection: .shapes) {
-                _ in
-                ShapesSidebar(state: ShapesScreen(screen: PreviewStates.builtIn), actions: ShapesActions())
-            }
+        let suite = "ArightHitTest"
+        let defaults = UserDefaults(suiteName: suite) ?? UserDefaults()
+        defaults.removePersistentDomain(forName: suite)
+        let sidebar = SidebarModel(defaults: defaults)
+        let page = ShellFrame(sidebar: sidebar) {
+            AppSidebar(model: sidebar, page: .now, data: .sample, icons: PreviewIcons())
+        } content: {
             NowPage(state: PreviewStates.make(seats: 3, waiting: 3), icons: PreviewIcons())
         }
         .ignoresSafeArea()
@@ -22,10 +27,11 @@ enum HitTest {
         let width = frame.bounds.width
         let height = frame.bounds.height
         // Points measured from the window's top left corner.
-        let side = Graphite.navWidth
+        let side = SidebarModel.usualWidth
         let points: [(String, CGFloat, CGFloat)] = [
-            ("window button", 20, 14), ("sidebar Now", 100, 28 + 22 + 16),
-            ("sidebar Shapes", 100, 28 + 22 + 16 + 46 + 14),
+            ("window button", 20, 14), ("hide sidebar", side - 21, 15), ("top strip", side + 200, 12),
+            ("search field", 100, 53), ("sidebar Now", 100, 92), ("Layouts heading", 80, 135),
+            ("Layouts plus", side - 26, 135), ("sidebar Apps", 50, height - 26),
             ("mode switch", side + 400, 28 + 12 + 24), ("desk", side + 300, 340), ("side column", width - 150, 340),
             ("arrange key", width - 340, height - 150),
         ]

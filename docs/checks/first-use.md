@@ -235,12 +235,12 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 
 ## Apps
 
-- [ ] The sidebar lists open apps, then the others, and a click shows that one.
+- [ ] The list beside the Apps page shows open apps, then the others, and a click shows that one.
 - [ ] Each of Tall, Small, Either and Ignore changes the picture, and the next Arrange follows it.
 - [ ] Add an app lists one that is not open; Back to the usual keeps it on the page.
 - [ ] Forget clears the smallest size.
 - [ ] A row under Used in opens that shape, layout or automation.
-- [ ] Right click on an app in the sidebar changes how it sits.
+- [ ] Right click on an app in that list changes how it sits.
 - [ ] Pictured in shows the app in one of your shapes, and the box matches the next Arrange.
 - [ ] With more than eight apps a search field appears; typing narrows the list, Escape clears it.
 - [ ] Command click chooses several apps; the tiles, kind and screen then set all of them; click one to leave it out.
@@ -250,7 +250,7 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 
 ## General
 
-- [ ] The sidebar lists Arranging, Keys, This Mac and About under General.
+- [ ] The list beside General has Arranging, Keys, This Mac and About.
 - [ ] Windows per screen and the gap change the picture, and the next Arrange matches it.
 - [ ] Play a press scatters the windows and puts them back, gliding only when glide is on.
 - [ ] Back to the usual restores the arranging choices.
@@ -265,3 +265,16 @@ All 11 checks passed. Slowest press 224 ms (target 300 ms), plain press 134 ms. 
 - [ ] A backup from this Mac restores its own command steps without asking.
 - [ ] A command no automation here runs is shown before restoring, and comes only with "Replace, with these".
 - [ ] An automation deleted before restoring comes back switched off.
+
+## Sidebar, to check by hand (not verified)
+
+- [ ] A section folds with its arrow and stays folded after a relaunch; its name goes to its page
+- [ ] Each plus makes something: save this screen, from a shape, an automation, a new or drawn shape, each import
+- [ ] Pointing at a row shows its run button: a layout opens, a shape arranges, an automation is tried
+- [ ] The menu of a row (or a right click) renames, duplicates, moves, exports and deletes, and a delete can be undone
+- [ ] Rename in the row, from the menu or by two clicks on the name: Return and a click elsewhere keep it, Escape not
+- [ ] Dragging a row onto another of its section moves it
+- [ ] Command-F searches, the arrows move, Return opens, Escape clears
+- [ ] Command-1 to Command-6 go through the pages; Command-comma opens General
+- [ ] The edge of the sidebar drags it wider; Command-backslash and the button hide and show it, and both are kept
+- [ ] The top strip still drags the window, with the sidebar shown and hidden

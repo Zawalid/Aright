@@ -27,7 +27,13 @@ struct NewFromShape<Label: View>: View {
         }
     }
 
-    private var orientation: Orientation {
+    private var orientation: Orientation { .current }
+}
+
+extension Orientation {
+    /// The kind of screen the window is on.
+    @MainActor
+    static var current: Orientation {
         (NSApp.keyWindow?.screen ?? NSScreen.main).map { Orientation(area: $0.visibleFrame) } ?? .landscape
     }
 }

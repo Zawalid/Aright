@@ -125,6 +125,9 @@ public actor AutomationRunner {
         return await inTurn { await self.work(ends: ends, starts: starts) }
     }
 
+    /// True once an ending has been heard for a run that has not finished.
+    func isStopping(_ id: UUID) -> Bool { cancelled.contains(id) }
+
     /// Ends one whose trigger will not be heard of any more, because it was deleted or given another.
     public func forget(_ id: UUID) async -> RunReport? {
         await handle(Firing(starts: [], ends: [id])).first

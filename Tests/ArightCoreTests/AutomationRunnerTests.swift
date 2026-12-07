@@ -45,6 +45,14 @@ private final class Collected: @unchecked Sendable {
     func add(_ reports: [RunReport]) { lock.withLock { kept.append(reports) } }
 }
 
+/// The ending asked for in the middle of a run, so that the test can wait until it is done.
+private final class Ending: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: Task<[RunReport], Never>?
+    func keep(_ task: Task<[RunReport], Never>) { lock.withLock { self.task = task } }
+    func finish() async { _ = await lock.withLock { task }?.value }
+}
+
 private struct Rig {
     let suite = Suite()
     let file = FileManager.default.temporaryDirectory.appendingPathComponent("aright-run-\(UUID().uuidString).json")
@@ -207,14 +215,19 @@ private func page(_ path: String) -> OpenItem {
         steps: [.sound(uid: "studio", name: "Studio"), .open(page("a")), .open(page("b"))], putsBack: true)
     let rig = Rig([one])
     let runner = rig.runner
-    let ending = Collected()
+    let ending = Ending()
     rig.launcher.whileOpening { item in
         guard item == page("a") else { return }
-        Task { ending.add(await runner.handle(Firing(starts: [], ends: [one.id]))) }
-        for _ in 0..<200 { await Task.yield() }
+        ending.keep(Task { await runner.handle(Firing(starts: [], ends: [one.id])) })
+        // The run goes on only once the ending has been heard. The bound is far beyond need: should the ending never
+        // be heard, the test fails below and does not hang.
+        for _ in 0..<1_000_000 {
+            if await runner.isStopping(one.id) { break }
+            await Task.yield()
+        }
     }
     let report = await rig.start(one).first
-    for _ in 0..<200 where ending.all.isEmpty { await Task.yield() }
+    await ending.finish()
     #expect(report?.stopped == true && rig.launcher.opened == [page("a")])
     #expect(rig.sound.current() == "built-in")
 }

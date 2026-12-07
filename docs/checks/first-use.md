@@ -324,3 +324,48 @@ The preview pictures cannot draw the blur, so all of this is judged in the runni
 - [ ] The next opening of the menu bar panel shows solid tiles; choosing Glass brings the blur back.
 - [ ] The choice is still there after quitting and opening Aright, and travels in a backup.
 - [ ] With Reduce Transparency on in macOS, Aright is solid, the choice shows Solid, dimmed, and says why.
+
+## First run, to check by hand (not verified)
+
+Start it with "Show me around" in General, under About.
+
+- [ ] The introduction covers the whole screen, with the Dock and menu bar hidden and the desktop blurred behind.
+- [ ] The windows move smoothly in all five chapters; Back, Next, Return, the arrow keys and Skip intro work.
+- [ ] On the second chapter your own arrange shortcut moves the drawn windows, and no real window.
+- [ ] Switching to another app during the introduction works, and the Dock and menu bar come back.
+- [ ] The last button opens System Settings when the permission is missing, and otherwise starts the live run.
+- [ ] Without the permission: the pretend desktop loops, and the window does not cover System Settings.
+- [ ] Aright's window steps aside, the desktop dims and a pane stands where each window will land.
+- [ ] Holding the modifiers lights the keys and panes; the press sends the real windows into them.
+- [ ] After each step the dim lifts, the tile says what happened, and the next step comes in.
+- [ ] Pressing again takes the next arrangement shown by the panes.
+- [ ] Putting back returns the windows, and the keeping tile comes to the middle.
+- [ ] The name can be typed at once, without Aright coming forward. Escape ends the run.
+- [ ] Keeping an arrangement makes a layout that opens as shown.
+- [ ] Open at login switches, and says why when it cannot.
+- [ ] Show me the app opens the main window with the tour running; Escape on the last step does not.
+- [ ] Clicks pass through the dim. Skip ends it; it does not return at next launch once a press has worked.
+- [ ] With Reduce Motion nothing loops or flies.
+- [ ] Taking the permission away and giving it back returns to the same step.
+- [ ] With two screens, everything is on the one being arranged.
+- [ ] "Change in General", the Dock icon or Draw takes the run off the screen until that is closed.
+- [ ] Hide Others (Option Command H) leaves the run on the screen.
+- [ ] Clicks just outside a tile reach what is behind it.
+
+## Tour, to check by hand (not verified)
+
+Start it with "Take the tour" in General, under About, or from the end of the first run.
+
+- [ ] Each stop dims the window except the part pointed at, and the hole glides between stops.
+- [ ] The page changes to the stop's page (Shapes, Layouts, Automations, Apps, General).
+- [ ] The last stop points at "Take the tour" in General.
+- [ ] Arrow keys move on and back, Escape leaves, clicks on the dim do nothing.
+- [ ] The cards stay inside the window at the smallest and largest window sizes, and with the sidebar put away.
+- [ ] Pictures move on their own and stand still with Reduce Motion.
+
+## Report a problem, to check by hand (not verified)
+
+- [ ] Before the first download: the public repository exists, so the issues page opens (it does not until release
+  stage 3).
+- [ ] The button in General and the ladybug in the menu bar panel show the log in Finder and open the page, with the
+  browser in front.

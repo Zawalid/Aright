@@ -46,7 +46,7 @@ The reference is the clickable mockup `.superpowers/brainstorm/aright-a/mockup2.
   right column and the controls under the stage are floating cards with a lit rim (`Glass.swift`). Buttons and choices
   are capsules. General offers Surface, Glass or Solid (**agreed**
   2026-12-03), apart from the appearance and covering the window and the menu bar tiles; Glass is the start. With
-  Reduce Transparency the surfaces are solid whatever was chosen, and the setting says so. The welcome and permission windows and the overlays on
+  Reduce Transparency the surfaces are solid whatever was chosen, and the setting says so. The overlays on
   the screen stay solid; the menu bar panel is floating glass tiles (section 7). No glows, and no gradients beyond the sheen and rim of a card, the Arrange key
   and the wallpaper.
 - Everything that can be clicked answers the pointer and the press (`Feel.swift`): a wash on rows and capsules, a
@@ -244,8 +244,9 @@ they simply appear. The arrows go through everything, Return or Space uses it, R
 Escape or a click elsewhere closes. It does not steal the focused window's turn: Arrange from it acts on the window
 focused before it opened. A panel taller than the screen scrolls.
 
-**First run:** permission, then "Open a few windows. Then press the key." with a live picture, ending on the first press
-or Skip.
+**First run** (**agreed** 2026-12-03, in full in `2026-12-03-first-run-design.md`): taken by hand. A full screen
+introduction of five chapters leads to the permission. Then, over the person's own screen, a press, another and a put back, and a tile
+that offers to keep one arrangement as a layout and to open Aright at login. Skip is always there. A tour of the real window follows, and can be replayed from General.
 
 ## 8. How it is built
 

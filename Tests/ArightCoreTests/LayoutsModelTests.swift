@@ -423,3 +423,12 @@ private struct Page {
     page.model.setApp("notes", seat: 1)
     #expect(page.model.screen.opened[saved.id] == nil)
 }
+
+@MainActor @Test func keepingWithKnownAppsOutlivesTheirWindowsAndScreen() async {
+    let page = Page()
+    let entry = MapEntry(
+        shape: .builtIn(.twoHalves), seats: [unit(0, 0, 0.5, 1), unit(0.5, 0, 0.5, 1)], windows: [id(70), id(71)])
+    #expect(await page.model.keep(entry, screen: ScreenID(raw: 99), name: "Layout", apps: [chrome, claudeApp]))
+    #expect(page.library.layouts.first?.seats == [chrome, claudeApp])
+    #expect(page.library.layouts.first?.screenName == "")
+}

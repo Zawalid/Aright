@@ -7,6 +7,8 @@ struct PreviewPage<Content: View>: View {
     let data: SidebarData
     var list: AnyView?
     var ui = SidebarUI()
+    /// A tour laid over the window, as it would be at one stop.
+    var tour: TourModel?
     /// Leaves the sidebar's own choices as a person might have: searched, folded or put away.
     var setUp: (SidebarModel) -> Void = { _ in }
     @ViewBuilder let content: () -> Content
@@ -15,12 +17,14 @@ struct PreviewPage<Content: View>: View {
         PreviewShell {
             ShellFrame(sidebar: model) {
                 AppSidebar(model: model, page: page, data: data, icons: PreviewIcons.chosen(), ui: ui)
+                    .tourTarget(.sidebar)
             } content: {
                 HStack(spacing: 0) {
                     if let list { PageList { list } }
                     content().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+            .tourLayer(tour ?? TourModel(), actions: TourActions())
         }
     }
 

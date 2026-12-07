@@ -48,6 +48,9 @@ struct SettingsScreen {
     /// Why opening at login cannot be switched, when it cannot.
     var loginNote: String?
     var showsDockIcon = false
+    /// False in a build that has no update key.
+    var canUpdate = false
+    var checksUpdates = false
     var allowed = true
     var appearance = AppearanceChoice.matchMac
     var surface = SurfaceChoice.glass
@@ -86,6 +89,9 @@ struct SettingsActions {
     var setShowsDockIcon: (Bool) -> Void = { _ in }
     var openPermission: () -> Void = {}
     var showLog: () -> Void = {}
+    var reportProblem: () -> Void = {}
+    var setChecksUpdates: (Bool) -> Void = { _ in }
+    var checkForUpdates: () -> Void = {}
     var showFiles: () -> Void = {}
     var saveBackup: () -> Void = {}
     var chooseBackup: () -> Void = {}
@@ -94,6 +100,7 @@ struct SettingsActions {
     var cancelRestore: () -> Void = {}
     var undoRestore: () -> Void = {}
     var showWelcome: () -> Void = {}
+    var showTour: () -> Void = {}
     var setAppearance: (AppearanceChoice) -> Void = { _ in }
     var setSurface: (SurfaceChoice) -> Void = { _ in }
     /// Goes to another part of General.

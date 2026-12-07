@@ -12,7 +12,13 @@ struct AboutPart: View {
             StageHead(note: Branding.Copy.version(state.version)) {
                 Text(Branding.Copy.aboutPage)
             } actions: {
-                Button(Branding.Copy.showAround, action: actions.showWelcome).buttonStyle(QuietButtonStyle(height: 30))
+                // One above the other where the window is too narrow for both side by side.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { replays }
+                    VStack(alignment: .trailing, spacing: 6) { replays }
+                }
+                // On the pair, so that the tour cannot be handed the frame of the arrangement not shown.
+                .tourTarget(.replay)
             }
         } stage: {
             VStack(spacing: 14) {
@@ -40,6 +46,11 @@ struct AboutPart: View {
                 SideSection(title: Branding.Copy.backup) {
                     backup
                 }
+                SideSection(title: Branding.Copy.beta) {
+                    SideNote(words: Branding.Copy.betaNote)
+                    row { Button(Branding.Copy.reportProblem, action: actions.reportProblem) }
+                    SideNote(words: Branding.Copy.reportNote)
+                }
                 SideSection(title: Branding.Copy.neverDoes) {
                     SideNote(words: Branding.Copy.neverDoesNote)
                 }
@@ -49,6 +60,16 @@ struct AboutPart: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var replays: some View {
+        Button(Branding.Copy.takeTheTour, action: actions.showTour)
+            .buttonStyle(QuietButtonStyle(height: 30))
+            .fixedSize()
+        Button(Branding.Copy.showAround, action: actions.showWelcome)
+            .buttonStyle(QuietButtonStyle(height: 30))
+            .fixedSize()
     }
 
     /// Saving and restoring, or the question before a restore replaces everything.

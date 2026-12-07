@@ -16,6 +16,8 @@ struct MenuActions {
     var toggleAutomation: (UUID) -> Void = { _ in }
     var tryAutomation: (UUID) -> Void = { _ in }
     var openAutomations: () -> Void = {}
+    var reportProblem: () -> Void = {}
+    var showUpdate: () -> Void = {}
 }
 
 /// A layout as the menu lists it.
@@ -29,7 +31,7 @@ struct MenuLayout: Identifiable {
 
 /// One thing of the panel that can be used, by pointer or by keys.
 enum MenuItem: Hashable {
-    case permission, arrange, putBack
+    case update, permission, arrange, putBack
     /// A place in the map of shapes.
     case shape(Int)
     case preference(AppPreference)
@@ -39,7 +41,7 @@ enum MenuItem: Hashable {
     case moreLayouts
     case automation(UUID)
     case moreAutomations
-    case draw, open, quit
+    case draw, open, report, quit
 }
 
 /// What is pointed at or chosen in the panel.
@@ -65,12 +67,15 @@ struct MenuPanelView: View {
     var layouts: [MenuLayout] = []
     var automations: [Automation] = []
     var drawKeys: [String] = []
+    /// A newer version that was found and not looked at yet.
+    var update: String?
 
     @State var ui = MenuUI()
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack(spacing: 9) {
+            if let update { updateTile(update).dealt(0) }
             if state?.trusted == false {
                 permissionTile.dealt(0)
             } else {
@@ -130,6 +135,7 @@ struct MenuPanelView: View {
     /// Everything that can be used, row by row, as the arrow keys go through it.
     private var rows: [[MenuItem]] {
         var rows: [[MenuItem]] = []
+        if update != nil { rows.append([.update]) }
         if state?.trusted == false {
             rows.append([.permission])
         } else {
@@ -145,7 +151,7 @@ struct MenuPanelView: View {
             rows += shownAutomations.map { [.automation($0.id)] }
             if automations.count > shownAutomations.count { rows.append([.moreAutomations]) }
         }
-        rows.append([.draw, .open, .quit])
+        rows.append([.draw, .open, .report, .quit])
         return rows.filter { !$0.isEmpty }
     }
 
@@ -183,6 +189,7 @@ struct MenuPanelView: View {
 
     func use(_ item: MenuItem) {
         switch item {
+        case .update: actions.showUpdate()
         case .permission: actions.openPermission()
         case .arrange: actions.arrange()
         case .putBack: actions.putBack()
@@ -198,6 +205,7 @@ struct MenuPanelView: View {
         case .moreAutomations: actions.openAutomations()
         case .draw: actions.draw()
         case .open: actions.open()
+        case .report: actions.reportProblem()
         case .quit: actions.quit()
         }
     }

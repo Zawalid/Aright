@@ -19,6 +19,7 @@ final class AppController {
     private let drawing: ShapesModel
     private var statusItem: StatusItem?
     private let pressLog = PressLog()
+    private let updater = AppUpdater()
     private let store: DefaultsStore
     private lazy var aim = AimController(
         engine: engine, store: store, hotKeys: hotKeys, report: { [weak self] in self?.report($0) },
@@ -71,13 +72,8 @@ final class AppController {
     private lazy var watch: TriggerWatch = TriggerWatch { [weak self] event in self?.happened(event) }
     private lazy var welcome = WelcomeModel(store: store, system: system)
     private lazy var welcomeWindow = WelcomeWindow(
-        welcome: welcome, desktop: CanvasModel(engine: engine, system: system, store: store),
-        keys: { [weak self] in self?.settings.shortcut(for: $0)?.display ?? [] },
-        openApp: { [weak self] in self?.showWindow() },
-        closed: { [weak self] in
-            guard let self, !mainWindow.isOpen else { return }
-            NSApp.setActivationPolicy(store.showsDockIcon ? .regular : .accessory)
-        })
+        welcome: welcome, desktop: CanvasModel(engine: engine, system: system, store: store), settings: settings,
+        hooks: welcomeHooks())
     private lazy var mainWindow = MainWindow(
         model: model, shapes: shapes, drawOnScreen: { [weak self] in self?.draw() },
         openPermission: { [weak self] in self?.permission.show() }, arranged: { [weak self] in self?.report($0) },
@@ -142,10 +138,13 @@ final class AppController {
     func start() {
         guard !started else { return }
         started = true
+        updater.start()
         settings.appearance.apply()
         settings.surface.apply()
         aim.watchTheSystem()
         shortcuts.perform = { [weak self] in self?.pressed($0) }
+        permission.keys = { [weak self] in self?.settings.shortcut(for: .arrange)?.display ?? [] }
+        aim.intercepts = { [weak self] in self?.welcomeWindow.takesArrange() ?? false }
         // A tap of arrange arranges; holding it aims.
         if !settings.bindAll().isEmpty { label.show(Branding.Copy.shortcutTaken) }
         afterShapes.work = { [weak self] in self?.settings.refresh() }
@@ -171,6 +170,7 @@ final class AppController {
             waiting.append(route)
             return
         }
+        if welcomeWindow.holdsOff() { return }
         if route == .open {
             showWindow()
             return
@@ -194,6 +194,7 @@ final class AppController {
 
     /// A shortcut other than arrange was pressed.
     private func pressed(_ action: ShortcutAction) {
+        if welcomeWindow.holdsOff() { return }
         switch action {
         case .putBack: perform(.putBack)
         case .draw: draw()
@@ -306,7 +307,8 @@ final class AppController {
             keys: { [weak self] in self?.settings.shortcut(for: .arrange)?.display ?? [] },
             drawKeys: { [weak self] in self?.settings.shortcut(for: .draw)?.display ?? [] },
             layouts: { [weak self] in self?.menuLayouts() ?? [] },
-            automations: { [weak self] in self?.automations.screen.automations ?? [] })
+            automations: { [weak self] in self?.automations.screen.automations ?? [] },
+            update: { [updater] in updater.waiting })
     }
 
     private func menuLayouts() -> [MenuLayout] {
@@ -317,11 +319,44 @@ final class AppController {
         }
     }
 
+    private func welcomeHooks() -> WelcomeHooks {
+        var hooks = WelcomeHooks()
+        hooks.keys = { [weak self] in self?.settings.shortcut(for: $0)?.display ?? [] }
+        hooks.keysTrouble = { [weak self] action in
+            guard let row = self?.settings.rows.first(where: { $0.action == action }) else { return false }
+            return row.isTaken || row.shortcut == nil
+        }
+        hooks.keep = { [weak self] tried, name in await self?.keep(tried, name: name) }
+        hooks.keepFailure = { [weak self] in
+            self?.layouts.screen.message.map(Branding.Copy.message) ?? Branding.Copy.welcomeNotKept
+        }
+        hooks.openGeneral = { [weak self] in self?.mainWindow.show(.settings) }
+        hooks.openApp = { [weak self] in self?.mainWindow.startTour() }
+        hooks.stepAside = { [weak self] in self?.mainWindow.close() }
+        hooks.isBusy = { [weak self] in
+            guard let self else { return false }
+            return mainWindow.isOnScreen || overlay.isShown
+        }
+        hooks.closed = { [weak self] in
+            guard let self, !mainWindow.isOpen else { return }
+            NSApp.setActivationPolicy(store.showsDockIcon ? .regular : .accessory)
+        }
+        return hooks
+    }
+
+    /// Keeps an arrangement of the first run as a layout, and answers with the name it got.
+    private func keep(_ tried: TriedArrangement, name: String) async -> String? {
+        let before = Set(layoutLibrary.layouts.map(\.id))
+        let kept = await layouts.keep(tried.entry, screen: tried.screen, name: name, apps: tried.apps)
+        guard kept else { return nil }
+        return layoutLibrary.layouts.first { !before.contains($0.id) }?.name
+    }
+
     private func systemPages() -> SystemPages {
         SystemPages(
             allowed: { [system] in system.isTrusted },
             openPermission: { [weak self] in self?.permission.show() },
-            showLog: { [pressLog] in NSWorkspace.shared.activateFileViewerSelecting([pressLog.file]) },
+            showLog: { [weak self] in self?.showLog() },
             showFiles: {
                 let folder = URL.applicationSupportDirectory.appendingPathComponent("Aright")
                 // Nothing has been saved yet when it is not there.
@@ -331,7 +366,36 @@ final class AppController {
             showWelcome: { [weak self] in
                 self?.welcome.again()
                 self?.welcomeWindow.show()
-            })
+            },
+            showTour: { [weak self] in
+                guard let self, !welcomeWindow.isOpen else { return }
+                mainWindow.startTour()
+            },
+            reportProblem: { [weak self] in self?.reportProblem() },
+            updates: UpdatePages(
+                isAvailable: { [updater] in updater.isAvailable },
+                checksAutomatically: { [updater] in updater.checksAutomatically },
+                setChecks: { [updater] in updater.checksAutomatically = $0 },
+                checkNow: { [updater] in updater.checkNow() }))
+    }
+
+    /// The press log in Finder, or where it will be when nothing has been written yet.
+    private func showLog() {
+        let manager = FileManager.default
+        if manager.fileExists(atPath: pressLog.file.path) {
+            NSWorkspace.shared.activateFileViewerSelecting([pressLog.file])
+            return
+        }
+        let folder = pressLog.file.deletingLastPathComponent()
+        let there = manager.fileExists(atPath: folder.path)
+        NSWorkspace.shared.open(there ? folder : folder.deletingLastPathComponent())
+    }
+
+    /// The log first, so that the browser with the issues page ends up in front of it. Nothing is sent by Aright.
+    private func reportProblem() {
+        if welcomeWindow.holdsOff() { return }
+        showLog()
+        if let page = Branding.issuesPage { NSWorkspace.shared.open(page) }
     }
 
     /// The name of an installed app, for one that is not open.
@@ -342,6 +406,7 @@ final class AppController {
     }
 
     private func draw() {
+        if welcomeWindow.holdsOff() { return }
         aim.interrupt()
         guard system.isTrusted else {
             permission.show()
@@ -356,14 +421,20 @@ final class AppController {
     }
 
     func showWindow() {
-        mainWindow.show()
+        show(nil)
+    }
+
+    private func show(_ page: Page?) {
+        if welcomeWindow.holdsOff() { return }
+        mainWindow.show(page)
     }
 
     /// Says what happened: the map after a press, words otherwise.
     private func report(_ outcome: Outcome) {
         // The request that took over reports for itself.
         if outcome == .superseded { return }
-        welcomeWindow.pressed(outcome)
+        // Over the real screen the first run says itself what happened.
+        if welcomeWindow.pressed(outcome) { return }
         // The welcome explains the permission itself.
         if outcome == .needsPermission, !welcomeWindow.isOpen { permission.show() }
         if case .laidOut(let done) = outcome {
@@ -396,13 +467,13 @@ final class AppController {
         actions.putBack = { [weak self] in self?.perform(.putBack) }
         actions.open = { [weak self] in self?.showWindow() }
         actions.draw = { [weak self] in self?.draw() }
-        actions.openLayouts = { [weak self] in self?.mainWindow.show(.layouts) }
+        actions.openLayouts = { [weak self] in self?.show(.layouts) }
         actions.openLayout = { [weak self] id in
-            guard let self else { return }
+            guard let self, !welcomeWindow.holdsOff() else { return }
             Task { self.report(await self.apply(id)) }
         }
         actions.pick = { [weak self] entry in
-            guard let self else { return }
+            guard let self, !welcomeWindow.holdsOff() else { return }
             Task {
                 // The picked shape is made the first one tried, then arranged as a press does.
                 await self.menuModel.pick(entry)
@@ -425,10 +496,15 @@ final class AppController {
             automations.change(automation)
         }
         actions.tryAutomation = { [weak self] id in
-            guard let self else { return }
+            guard let self, !welcomeWindow.holdsOff() else { return }
             Task { await self.tryAutomation(id) }
         }
-        actions.openAutomations = { [weak self] in self?.mainWindow.show(.automations) }
+        actions.openAutomations = { [weak self] in self?.show(.automations) }
+        actions.reportProblem = { [weak self] in self?.reportProblem() }
+        actions.showUpdate = { [weak self] in
+            guard let self, !welcomeWindow.holdsOff() else { return }
+            updater.checkNow()
+        }
         actions.quit = { NSApplication.shared.terminate(nil) }
         actions.openPermission = { [weak self] in self?.permission.show() }
         return actions

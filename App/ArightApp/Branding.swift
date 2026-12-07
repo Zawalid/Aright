@@ -8,6 +8,10 @@ enum Branding {
     /// Also declared in `project.yml`.
     static let draggedWindowType = "com.zawalid.aright.window"
     static let menuBarSymbol = "rectangle.split.2x1"
+    /// The product's website.
+    static let site = "aright.zawalid.com"
+    /// Where a problem is reported: the public repository that holds the downloads.
+    static let issuesPage = URL(string: "https://github.com/Zawalid/Aright/issues/new")
 
     enum Copy {
         static let arrange = "Arrange"
@@ -17,7 +21,7 @@ enum Branding {
         static let permissionTitle = "Let Aright move your windows"
         static let permissionBody =
             "macOS asks for the Accessibility permission before one app can move another app's windows. "
-            + "Aright uses it for nothing else, and nothing leaves your Mac."
+            + "Aright uses it for nothing else, and nothing about your windows leaves your Mac."
         static let openSettings = "Open Accessibility Settings"
         static let grantedTitle = "Ready"
         static let grantedBody = "Press your arrange shortcut to arrange your windows."
@@ -188,6 +192,14 @@ enum Branding {
         static let noneInUse = "None. Every shortcut is yours."
         static let thisMacHint = "How Aright lives here"
         static let openAtLoginNote = "Ready as soon as you are."
+        static let updates = "Updates"
+        static let checkForUpdates = "Check for updates"
+        static let checkForUpdatesNote = "Once a day. Off, Aright stays offline."
+        static let noUpdates = "This build cannot check for updates."
+        static let checkNow = "Check now"
+        static let updatesNote = "What is new is shown before anything is installed."
+        static func updateReady(_ version: String) -> String { "\(name) \(version) is ready" }
+        static let seeWhatIsNew = "See what is new"
         static let showInDockNote = "Otherwise only while its window is open."
         static let notYetAllowed = "Not allowed yet"
         static let onlyPermission = "It lets Aright move windows. It is the only permission Aright asks for."
@@ -234,8 +246,14 @@ enum Branding {
             }
         }
         static let neverDoes = "What it never does"
-        static let neverDoesNote = "No account, no network, no analytics, and no Screen Recording."
+        static let neverDoesNote =
+            "No account, no analytics, no Screen Recording. It goes online only to check for updates, if you allow it."
         static let showLog = "Show the log"
+        static let beta = "Beta"
+        static let betaNote = "Free for now, paid from 1.0."
+        static let reportProblem = "Report a problem"
+        static let reportNote =
+            "Opens the issues page and shows the log, which names your apps. Nothing is sent until you attach it."
         static let shortcutsHint = "Click one to change it"
         static let pressKeys = "Press keys"
         static let takenNote = "Another app is using these keys."
@@ -250,7 +268,8 @@ enum Branding {
         static let surfaceHeld = "Reduce Transparency is on in macOS"
         static let glass = "Glass"
         static let solid = "Solid"
-        static let about = "One key puts your open windows in order. No account, and nothing leaves your Mac."
+        static let about =
+            "One key puts your open windows in order. No account, and nothing about you leaves your Mac."
         static let arrangeKey = "Arrange key"
         static let arrangeKeyReady = "Ready. Hold it to choose first."
         static let arrangingHint = "What a press does"
@@ -558,13 +577,144 @@ enum Branding {
         static let welcomePermissionTitle = permissionTitle
         static let welcomePermissionBody = permissionBody
         static let welcomeWaiting = "Waiting for you to allow it in System Settings"
-        static let welcomeTryTitle = "Open a few windows. Then press the key."
-        static let welcomeTryBody = "This is your screen now, and where the windows would go."
-        static let welcomeOpenMore = "Open a window and it appears here."
-        static let welcomeDoneTitle = "That is all there is to it"
-        static let welcomeAgain = "Press again for the next arrangement."
-        static let welcomeHold = "Hold the key to choose before anything moves."
-        static let welcomePutBack = "Puts everything back."
+        static func stageTitle(_ step: WelcomeStep) -> String {
+            switch step {
+            case .again: "Press it again"
+            case .putBack: "Now put it all back"
+            case .permission, .press, .keep: "Press the keys"
+            }
+        }
+        static func stageBody(_ step: WelcomeStep) -> String {
+            switch step {
+            case .again: "Each press tries the next arrangement."
+            case .putBack: "Every window returns to where it was."
+            case .permission, .press, .keep: "Your windows fly into the boxes."
+            }
+        }
+        static func praiseTitle(_ step: WelcomeStep) -> String {
+            switch step {
+            case .again: "Another one"
+            case .putBack: "All back"
+            case .permission, .press, .keep: "That is it"
+            }
+        }
+        static func praiseBody(_ step: WelcomeStep) -> String {
+            switch step {
+            case .again: "Press as often as you like until it feels right."
+            case .putBack: "Nothing you try is ever stuck."
+            case .permission, .press, .keep: "One press, and everything has its place."
+            }
+        }
+        static let welcomeNoBoxes = "Open a window and a box appears for it."
+        static let welcomeInUse = "In use"
+        static let welcomeSkip = "Skip for now"
+        static func keyName(_ glyph: String) -> String? {
+            switch glyph {
+            case "⌃": "control"
+            case "⌥": "option"
+            case "⇧": "shift"
+            case "⌘": "command"
+            default: nil
+            }
+        }
+        static func tourTitle(_ stop: TourStop) -> String {
+            switch stop {
+            case .welcome: "A short look around"
+            case .sidebar: "Everything in sight"
+            case .now: "Now"
+            case .shapes: "Shapes"
+            case .layouts: "Layouts"
+            case .automations: "Automations"
+            case .apps: "Apps"
+            case .general: "General"
+            case .menuBar: "The menu bar"
+            case .comeBack: "Come back any time"
+            }
+        }
+        static func tourBody(_ stop: TourStop) -> String {
+            switch stop {
+            case .welcome:
+                "Aright arranges your open windows with one shortcut. This tour points at each part of the app and takes about a minute."
+            case .sidebar:
+                "Your shapes, layouts and automations are listed here, with a page for each. Type in the field to find any of them."
+            case .now:
+                "A live picture of your screen: the boxes the next press will use, and the window in each. Drag one window onto another to swap them."
+            case .shapes:
+                "A shape is a set of empty boxes. A press fills them with your open windows. Draw your own, or cut and join boxes to change one."
+            case .layouts:
+                "A layout is a saved setup: these apps, in these places. Save what is on screen now, then bring it back with one click or its own key."
+            case .automations:
+                "When this happens, do these things. A display connects, an app opens or it is a certain time, and Aright does what you chose."
+            case .apps:
+                "How each app likes to sit: always in the big box, always on a certain screen, or left where it is. An app you leave out is never moved."
+            case .general:
+                "Your shortcuts, the permission Aright needs, and whether it opens at login. Backups of everything you made are here too."
+            case .menuBar:
+                "Aright also lives at the top of your screen. Click it to arrange, put back, open a layout or run an automation without opening this window."
+            case .comeBack:
+                "Open this tour again from here whenever you like. Show me around replays the first run, with your own windows."
+            }
+        }
+        static func tourTip(_ stop: TourStop) -> String? {
+            switch stop {
+            case .welcome: "The arrow keys move on. Escape leaves."
+            case .sidebar: "Command F searches. Command Backslash puts the sidebar away."
+            case .now: "Command 1 comes back here from any page."
+            case .shapes: "Press the arrange key again for the next shape. Hold it to choose before anything moves."
+            case .layouts: "Opening a layout can be undone."
+            case .automations: "Each one can be tried first, from its page."
+            case .general: "Click a shortcut, then press the keys you want."
+            case .apps, .menuBar, .comeBack: nil
+            }
+        }
+        static func tourProgress(_ number: Int, of count: Int) -> String { "\(number) of \(count)" }
+        static let tourStart = "Start the tour"
+        static let tourNext = "Next"
+        static let tourBack = "Back"
+        static let tourDone = "Done"
+        static let tourLeave = "Skip tour"
+        static let takeTheTour = "Take the tour"
+        static let welcomeToTour = "Show me the app"
+
+        static func introTitle(_ page: Int) -> String {
+            switch page {
+            case 0: "Where did that window go?"
+            case 1: "One shortcut. Everything in its place."
+            case 2: "Save a setup. Get all of it back."
+            case 3: "It can happen without you."
+            default: "Now, with your own windows."
+            }
+        }
+        static func introBody(_ page: Int) -> String {
+            switch page {
+            case 0: "Six apps open, and the one you need is under the other five."
+            case 1: "Press it again for another arrangement. Try it now: these windows obey your keys."
+            case 2: "A layout remembers which apps sit where. One click, or its own shortcut."
+            case 3: "Connect a display, open an app or reach a set time, and Aright sets everything up."
+            default: "macOS asks you once to let Aright move windows. Then it is all yours."
+            }
+        }
+        static let introTrustedBody = "A minute on your real desktop, then a short tour of the app."
+        static let introTidy = "Tidy this up"
+        static let introTry = "Try it on my windows"
+        static let introAllow = "Allow in System Settings"
+        static let introNoRecording = "Never records your screen"
+        static let introOnline = "Online only for updates"
+        static let introNoAccount = "Never asks for an account"
+        static let introSkip = "Skip intro"
+        static func stageProgress(_ number: Int, of count: Int) -> String { "Step \(number) of \(count)" }
+        static let welcomeKeepTitle = "Keep the one you liked"
+        static let welcomeKeepBody = "It becomes a layout: these apps, in these places, one click away."
+        static let welcomeHold = "Hold the arrange keys to choose before anything moves."
+        static let welcomeLayoutName = "My setup"
+        static let welcomeKeep = "Keep it"
+        static func welcomeKept(_ name: String) -> String { "Kept as \(name). It is under Layouts." }
+        static let welcomeNotKept = "That could not be kept."
+        static let welcomeArrangeTaken = "Another app holds the arrange keys, or none are set."
+        static let welcomePutBackTaken = "Another app holds the put back keys, or none are set."
+        static let welcomeChangeKeys = "Change in General"
+        static let welcomePretendDesk = "Untidy windows gliding into order"
+        static func welcomeArrangement(_ number: Int) -> String { "Arrangement \(number)" }
         static let skip = "Skip"
         static let openAright = "Open Aright"
 

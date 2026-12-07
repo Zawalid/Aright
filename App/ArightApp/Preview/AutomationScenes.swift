@@ -71,13 +71,6 @@ extension PreviewCatalog {
                 sidebar: .showing(state)
             ) { AutomationsPage(state: state, icons: icons) }
         }
-        let welcome = { (id: String, step: WelcomeStep, state: CanvasState?) in
-            PreviewScene(id, width: WelcomeView.size.width, height: WelcomeView.size.height) {
-                PreviewShell {
-                    WelcomeView(step: step, state: state, icons: icons, putBackKeys: ["⌃", "⌥", "⇧", "A"])
-                }
-            }
-        }
         var keyed = samples.screen
         keyed.automations = [samples.keys, samples.morning]
         keyed.shortcuts = [samples.keys.id: Shortcut(keyCode: 40, modifiers: [.control, .option])]
@@ -124,10 +117,6 @@ extension PreviewCatalog {
             small("automations-link-minimum", linked),
             page("automations-incoming", arriving, AutomationsUI()),
             small("automations-incoming-commands", running),
-            welcome("welcome-permission", .permission, nil),
-            welcome("welcome-press", .firstPress, PreviewStates.make(seats: 3)),
-            welcome("welcome-no-windows", .firstPress, PreviewStates.make(seats: 0)),
-            welcome("welcome-done", .done, nil),
         ]
     }
 }

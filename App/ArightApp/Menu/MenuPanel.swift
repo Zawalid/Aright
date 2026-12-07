@@ -8,6 +8,7 @@ struct MenuContent {
     var drawKeys: () -> [String] = { [] }
     var layouts: () -> [MenuLayout] = { [] }
     var automations: () -> [Automation] = { [] }
+    var update: () -> String? = { nil }
 }
 
 /// Opens under the menu bar icon and closes on Escape, a click elsewhere or after arranging. The window reaches to the
@@ -100,6 +101,8 @@ final class MenuPanel: NSObject, NSWindowDelegate {
         wrapped.draw = closing(actions.draw)
         wrapped.openLayouts = closing(actions.openLayouts)
         wrapped.openAutomations = closing(actions.openAutomations)
+        wrapped.reportProblem = closing(actions.reportProblem)
+        wrapped.showUpdate = closing(actions.showUpdate)
         wrapped.openLayout = { [weak self, actions] id in
             self?.close()
             actions.openLayout(id)
@@ -139,7 +142,7 @@ private struct MenuRoot: View {
         ScrollView(.vertical) {
             MenuPanelView(
                 state: model.state, icons: icons, actions: actions, keys: content.keys(), layouts: content.layouts(),
-                automations: content.automations(), drawKeys: content.drawKeys()
+                automations: content.automations(), drawKeys: content.drawKeys(), update: content.update()
             )
             .padding(.horizontal, Self.margin)
             .padding(.top, 8)

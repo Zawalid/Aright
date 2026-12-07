@@ -150,6 +150,9 @@ extension PreviewCatalog {
         held.reducesTransparency = true
         var widest = AppsMore()
         widest.wide = true
+        var updating = usual
+        updating.canUpdate = true
+        updating.checksUpdates = true
         return [
             apps("apps-wide-minimum", [used] + many.dropFirst(), 0, false, MainWindowShell.minimum, widest),
             apps("apps-minimum", [used] + many.dropFirst(), 0, false, MainWindowShell.minimum, plain),
@@ -178,6 +181,7 @@ extension PreviewCatalog {
             general("settings-recording", .keys, listening, MainWindowShell.size),
             general("settings-mac", .mac, usual, MainWindowShell.size),
             general("settings-mac-minimum", .mac, blocked, MainWindowShell.minimum),
+            general("settings-mac-updates", .mac, updating, MainWindowShell.size),
             general("settings-mac-solid", .mac, opaque, MainWindowShell.size).solid(as: "settings-mac-solid"),
             general("settings-mac-reduced", .mac, held, MainWindowShell.minimum).solid(as: "settings-mac-reduced"),
             apps("apps", [used] + rows.dropFirst(), 0, false, MainWindowShell.size, plain).solid(as: "apps-solid"),

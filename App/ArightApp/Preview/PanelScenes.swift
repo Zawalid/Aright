@@ -18,6 +18,9 @@ extension PreviewCatalog {
         }
         return [
             menu("menu", 560, PreviewStates.make(seats: 3, waiting: 2)),
+            MenuSamples.scene("menu-update", height: 640) {
+                MenuSamples.panel(PreviewStates.make(seats: 3), update: "0.2.0")
+            },
             menu("menu-empty", 330, PreviewStates.make(seats: 0)),
             menu("menu-permission", 270, PreviewStates.make(seats: 0, trusted: false)),
             full("menu-full", PreviewStates.make(seats: 3, waiting: 2), MenuUI()),
@@ -46,12 +49,6 @@ extension PreviewCatalog {
                 LabelView(
                     text: "Not opened: Claude, Chrome, site. No window here: Terminal, Finder. "
                         + "2 things wait for you to allow them")
-            },
-            PreviewScene("permission-window", width: PermissionView.size.width, height: PermissionView.size.height) {
-                PreviewShell { PermissionView(granted: false) }
-            },
-            PreviewScene("permission-granted", width: PermissionView.size.width, height: PermissionView.size.height) {
-                PreviewShell { PermissionView(granted: true) }
             },
         ]
     }
@@ -87,7 +84,7 @@ enum MenuSamples {
     }
 
     static func panel(
-        _ state: CanvasState, layouts: Int = 0, automations: Int = 0, ui: MenuUI = MenuUI()
+        _ state: CanvasState, layouts: Int = 0, automations: Int = 0, ui: MenuUI = MenuUI(), update: String? = nil
     ) -> MenuPanelView {
         let seats = [
             [CGRect(x: 0, y: 0, width: 0.62, height: 1), CGRect(x: 0.62, y: 0, width: 0.38, height: 1)],
@@ -113,7 +110,7 @@ enum MenuSamples {
                     id: UUID(), name: sample.0, isOn: index % 3 != 2, trigger: sample.1,
                     steps: index == 2 ? [] : [.wait(seconds: 1)], putsBack: false)
             },
-            drawKeys: ["⌃", "⌥", "D"], ui: ui)
+            drawKeys: ["⌃", "⌥", "D"], update: update, ui: ui)
     }
 }
 

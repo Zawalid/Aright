@@ -32,6 +32,14 @@ struct MacPart: View {
                     SwitchRow(
                         symbol: "dock.rectangle", title: Branding.Copy.showInDock, note: Branding.Copy.showInDockNote,
                         on: state.showsDockIcon, set: actions.setShowsDockIcon)
+                    RowDivider()
+                    SwitchRow(
+                        symbol: "arrow.down.circle", title: Branding.Copy.checkForUpdates,
+                        note: state.canUpdate ? Branding.Copy.checkForUpdatesNote : Branding.Copy.noUpdates,
+                        on: state.checksUpdates, set: actions.setChecksUpdates
+                    )
+                    .disabled(!state.canUpdate)
+                    .opacity(state.canUpdate ? 1 : 0.5)
                 }
                 .padding(.vertical, 3)
                 .glassCard()
@@ -55,6 +63,15 @@ struct MacPart: View {
                     SideNote(words: state.allowed ? Branding.Copy.onlyPermission : Branding.Copy.accessibilityNote)
                     Button(Branding.Copy.openSettings, action: actions.openPermission)
                         .buttonStyle(QuietButtonStyle(height: 28))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 5)
+                }
+                SideSection(title: Branding.Copy.updates) {
+                    SideNote(words: state.canUpdate ? Branding.Copy.updatesNote : Branding.Copy.noUpdates)
+                    Button(Branding.Copy.checkNow, action: actions.checkForUpdates)
+                        .buttonStyle(QuietButtonStyle(height: 28))
+                        .disabled(!state.canUpdate)
+                        .opacity(state.canUpdate ? 1 : 0.5)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 5)
                 }

@@ -12,6 +12,9 @@ struct SettingsHost: View {
     let showLog: () -> Void
     let showFiles: () -> Void
     let showWelcome: () -> Void
+    var showTour: () -> Void = {}
+    var reportProblem: () -> Void = {}
+    var updates = UpdatePages()
     let section: GeneralSection
     let show: (GeneralSection) -> Void
     /// How many of each thing the person made.
@@ -63,6 +66,8 @@ struct SettingsHost: View {
         screen.opensAtLogin = model.login == .on || model.login == .needsApproval
         screen.loginNote = Branding.Copy.loginNote(model.login, failed: model.loginFailed)
         screen.showsDockIcon = model.showsDockIcon
+        screen.canUpdate = updates.isAvailable()
+        screen.checksUpdates = updates.checksAutomatically()
         screen.allowed = allowed()
         screen.appearance = model.appearance
         screen.surface = model.surface
@@ -112,7 +117,11 @@ struct SettingsHost: View {
         actions.setShowsDockIcon = model.setShowsDockIcon
         actions.openPermission = openPermission
         actions.showLog = showLog
+        actions.reportProblem = reportProblem
+        actions.setChecksUpdates = updates.setChecks
+        actions.checkForUpdates = updates.checkNow
         actions.showWelcome = showWelcome
+        actions.showTour = showTour
         actions.showFiles = showFiles
         actions.saveBackup = {
             let name = Branding.Copy.backupFileName(Date())

@@ -116,17 +116,22 @@ public final class LayoutsModel {
         }
     }
 
-    /// Keeps an arrangement that is only being shown, such as what the next press would do.
+    /// Keeps an arrangement that is only being shown, such as what the next press would do. With the apps of its
+    /// seats known, as for one shown some time ago, it does not matter that their windows or the screen have gone.
     @discardableResult
-    public func keep(_ entry: MapEntry, screen wanted: ScreenID, name: String) async -> Bool {
+    public func keep(_ entry: MapEntry, screen wanted: ScreenID, name: String, apps known: [String?]? = nil) async
+        -> Bool
+    {
         guard system.isTrusted else { return false }
         let snapshot = await system.snapshot()
-        let apps = entry.windows.map { id in snapshot.windows.first { $0.window.id == id }?.window.bundleID }
+        let apps: [String?] =
+            known ?? entry.windows.map { id in snapshot.windows.first { $0.window.id == id }?.window.bundleID }
         let drawn =
             Partition(seats: entry.seats) ?? (try? Capture.partition(entry.seats).get())
             ?? Self.centred(entry.seats)
         guard let (partition, middle) = drawn.map({ ($0, $0.seats.count == 3 && entry.seats.count == 1) }),
-            let info = snapshot.screens.first(where: { $0.id == wanted })
+            case let info = snapshot.screens.first(where: { $0.id == wanted }),
+            info != nil || known != nil
         else {
             screen.message = .cannotSave(.notStraightCuts)
             return false
@@ -137,7 +142,7 @@ public final class LayoutsModel {
             return apps.indices.contains(window) ? apps[window] : nil
         }
         return add(
-            Layout(id: UUID(), name: unused(name), partition: partition, seats: seats, screenName: info.name))
+            Layout(id: UUID(), name: unused(name), partition: partition, seats: seats, screenName: info?.name ?? ""))
     }
 
     /// One window held in the middle of the screen, as a column with an empty seat on each side. The narrow margin

@@ -240,6 +240,7 @@ struct AppSidebar: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(on ? Graphite.chosen : (ui.heading == kind ? Graphite.glow : .clear))
         )
+        .tourTarget(kind.tourTarget)
         .animation(Motion.point, value: ui.heading)
         .animation(Motion.point, value: on)
         .onHover { inside in
@@ -509,6 +510,7 @@ struct AppSidebar: View {
             .padding(.horizontal, 8)
             .frame(height: 32)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(on ? Graphite.chosen : .clear))
+            .tourTarget(target.tourTarget)
             .animation(Motion.point, value: on)
             .contentShape(Rectangle())
         }

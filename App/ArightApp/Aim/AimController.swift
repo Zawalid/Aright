@@ -58,6 +58,9 @@ final class AimController {
                 forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main, using: lost))
     }
 
+    /// Asked first on every press: true where something else takes it, and nothing is arranged.
+    var intercepts: () -> Bool = { false }
+
     /// False when another app already has the shortcut.
     func bind(_ shortcut: Shortcut) -> Bool {
         unbind()
@@ -66,7 +69,7 @@ final class AimController {
             id: Self.shortcutID, keyCode: shortcut.keyCode, modifiers: shortcut.modifiers.carbon,
             released: { [weak self] in self?.send(.keyUp) },
             pressed: { [weak self] in
-                guard let self else { return }
+                guard let self, !intercepts() else { return }
                 if !machine.isAiming { machine.confirmsWithReturn = NSWorkspace.shared.isVoiceOverEnabled }
                 send(.keyDown)
             })

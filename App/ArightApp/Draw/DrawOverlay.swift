@@ -32,6 +32,8 @@ final class DrawOverlay {
         self.arrange = arrange
     }
 
+    var isShown: Bool { starting || panel?.isVisible == true }
+
     func show() {
         guard panel?.isVisible != true else {
             panel?.makeKeyAndOrderFront(nil)

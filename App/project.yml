@@ -7,6 +7,10 @@ options:
 packages:
   Aright:
     path: ..
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    # Pinned: the release tools in scripts/appcast.sh are the same version.
+    exactVersion: 2.10.1
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -25,6 +29,14 @@ targets:
         product: ArightCore
       - package: Aright
         product: ArightSystem
+      - package: Sparkle
+        product: Sparkle
+    entitlements:
+      path: ArightApp/Aright.entitlements
+      properties:
+        # A hardened app signed without an Apple team refuses to load a framework, even one signed alike.
+        # Remove once signed with a Developer ID.
+        com.apple.security.cs.disable-library-validation: true
     info:
       path: ArightApp/Info.plist
       properties:
@@ -36,6 +48,12 @@ targets:
           - CFBundleURLName: com.zawalid.aright
             CFBundleURLSchemes: [aright]
         NSHumanReadableCopyright: Copyright 2026 Walid Zakan
+        SUFeedURL: https://github.com/Zawalid/Aright/releases/latest/download/appcast.xml
+        # The public half of the update key. The private half is in the owner's keychain, account aright.
+        SUPublicEDKey: 41evmyHipQd2PrBMg2l2Y1XakTHKHBBhtTXZneNTROg=
+        # What is new is always shown before anything installs, and nothing about the Mac is sent along.
+        SUAllowsAutomaticUpdates: false
+        SUEnableSystemProfiling: false
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.zawalid.aright.window
             UTTypeDescription: A window picture being dragged inside Aright
@@ -75,6 +93,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.zawalid.aright.previewrender
         GENERATE_INFOPLIST_FILE: YES
         ENABLE_HARDENED_RUNTIME: NO
+        # It draws screens only, so it is built without Sparkle.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) PREVIEW_RENDER"
 schemes:
   ArightPreviewRender:
     build:

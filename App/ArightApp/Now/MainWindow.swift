@@ -8,6 +8,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
     private let model: CanvasModel
     private let shapes: ShapesModel
     private let shell = ShellModel()
+    private let tour = TourModel()
     private let drawOnScreen: () -> Void
     private let openPermission: () -> Void
     private let arranged: (Outcome) -> Void
@@ -57,6 +58,26 @@ final class MainWindow: NSObject, NSWindowDelegate {
     /// Whether the window is on screen or in the Dock.
     var isOpen: Bool { window?.isVisible == true || window?.isMiniaturized == true }
 
+    /// Whether it can be seen, which a minimized one cannot.
+    var isOnScreen: Bool { window?.isVisible == true }
+
+    /// Shows the window and takes the person round it.
+    func startTour() {
+        guard !tour.isRunning else { return }
+        // Nothing typed in the search field may hide what is pointed at.
+        shell.sidebar.query = ""
+        // The sidebar is the first thing pointed at, so it must be there.
+        shell.sidebar.isHidden = false
+        show(.now)
+        // Asked for from the end of the first run, where another app is in front.
+        window?.orderFrontRegardless()
+        tour.start()
+    }
+
+    func close() {
+        window?.close()
+    }
+
     /// Opens the window, on a particular page when one is asked for.
     func show(_ page: Page? = nil) {
         if let page { shell.page = page }
@@ -101,10 +122,13 @@ final class MainWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         stopRefreshing()
         settings.cancelRecording()
+        // A tour does not wait behind a closed window.
+        tour.finish()
         NSApp.setActivationPolicy(staysInDock() ? .regular : .accessory)
     }
 
     func windowDidMiniaturize(_ notification: Notification) {
+        tour.finish()
         stopRefreshing()
     }
 
@@ -145,7 +169,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
         }
         return MainWindowShell.host(
             ShellView(
-                shell: shell, now: model, shapes: shapes, icons: icons, nowActions: actions(),
+                shell: shell, tour: tour, now: model, shapes: shapes, icons: icons, nowActions: actions(),
                 shapesActions: shapesActions, apps: apps, backup: backup, settings: settings, system: system,
                 layouts: layouts,
                 openLayout: { [weak self] id in

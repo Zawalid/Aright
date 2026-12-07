@@ -32,6 +32,33 @@ private struct TileHeading: View {
 // MARK: The screen and its shapes
 
 extension MenuPanelView {
+    /// Only while a newer version waits to be looked at.
+    func updateTile(_ version: String) -> some View {
+        Button {
+            use(.update)
+        } label: {
+            HStack(spacing: 11) {
+                Image(systemName: "arrow.down.circle.fill").font(.system(size: 20))
+                    .foregroundStyle(Graphite.markLine)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(Branding.Copy.updateReady(version)).font(.system(size: 13, weight: .semibold))
+                    Text(Branding.Copy.seeWhatIsNew).font(.system(size: 11)).foregroundStyle(Graphite.soft)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Graphite.soft)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 52)
+            .floatingTile(radius: 13)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.touch(.wash(13)))
+        .keyed(isChosen(.update), radius: 13)
+        .accessibilityElement(children: .combine)
+    }
+
     var screenTile: some View {
         VStack(spacing: 10) {
             TileHeading(title: shapeTitle, detail: state?.screen?.name)
@@ -287,6 +314,9 @@ extension MenuPanelView {
                 .help("\(Branding.Copy.drawShape)  \(drawKeys.joined())")
                 .accessibilityLabel(Branding.Copy.drawShape)
             foot(.open, symbol: "macwindow", title: Branding.Copy.open, wide: true)
+            foot(.report, symbol: "ladybug", title: nil, wide: false)
+                .help(Branding.Copy.reportProblem)
+                .accessibilityLabel(Branding.Copy.reportProblem)
             foot(.quit, symbol: "power", title: nil, wide: false)
                 .help(Branding.Copy.quit)
                 .accessibilityLabel(Branding.Copy.quit)

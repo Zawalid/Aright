@@ -14,6 +14,14 @@ final class ShellModel {
     var wantsSearch = false
 }
 
+/// What the Settings page needs from the updater.
+struct UpdatePages {
+    var isAvailable: () -> Bool = { false }
+    var checksAutomatically: () -> Bool = { false }
+    var setChecks: (Bool) -> Void = { _ in }
+    var checkNow: () -> Void = {}
+}
+
 /// What the Settings page needs from the Mac.
 struct SystemPages {
     var allowed: () -> Bool = { true }
@@ -22,11 +30,15 @@ struct SystemPages {
     /// Shows where shapes, layouts and automations are saved.
     var showFiles: () -> Void = {}
     var showWelcome: () -> Void = {}
+    var showTour: () -> Void = {}
+    var reportProblem: () -> Void = {}
+    var updates = UpdatePages()
 }
 
 /// The window's content: the title bar with the pages, and the chosen one.
 struct ShellView: View {
     let shell: ShellModel
+    var tour = TourModel()
     let now: CanvasModel
     let shapes: ShapesModel
     let icons: any IconProviding
@@ -47,16 +59,29 @@ struct ShellView: View {
         return ShellFrame(sidebar: shell.sidebar) {
             AppSidebar(
                 model: shell.sidebar, page: shell.page, data: sidebarData, icons: icons, actions: sidebarActions,
-                wantsSearch: $shell.wantsSearch)
+                wantsSearch: $shell.wantsSearch
+            )
+            .tourTarget(.sidebar)
         } content: {
             HStack(spacing: 0) {
                 pageList
                 page.arriving().id(shell.page)
             }
         }
-        .background { keys }
+        .background { keys.disabled(tour.isRunning) }
         .ignoresSafeArea()
         .background(WindowGlass())
+        .accessibilityHidden(tour.isRunning)
+        .tourLayer(tour, actions: tourActions)
+        .onChange(of: tour.stop) { _, stop in
+            guard let stop else { return }
+            shell.page = stop.page
+            if let general = stop.general { shell.general = general }
+        }
+    }
+
+    private var tourActions: TourActions {
+        TourActions(next: tour.next, back: tour.back, finish: tour.finish)
     }
 
     /// Apps and General have lists of their own, beside the page.
@@ -329,6 +354,7 @@ struct ShellView: View {
                 SettingsHost(
                     model: settings, backup: backup, allowed: system.allowed, openPermission: system.openPermission,
                     showLog: system.showLog, showFiles: system.showFiles, showWelcome: system.showWelcome,
+                    showTour: system.showTour, reportProblem: system.reportProblem, updates: system.updates,
                     section: shell.general, show: { shell.general = $0 },
                     made: (shapes.shapes.count, layouts.screen.layouts.count, automations.screen.automations.count))
             }

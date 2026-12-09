@@ -1,0 +1,143 @@
+---
+// The home page. It starts as a desk of four windows, which the app's own rules arrange; the sections follow.
+import DeskLayout from '../layouts/DeskLayout.astro';
+import { Image } from 'astro:assets';
+import icon from '../assets/icon.png';
+import app from '../assets/shots/now-real.png';
+import folder from '../assets/apps/applications.png';
+import Moves from '../components/desk/Moves.astro';
+import Draw from '../components/desk/Draw.astro';
+import Layouts from '../components/desk/Layouts.astro';
+import AppPages from '../components/desk/AppPages.astro';
+import Never from '../components/desk/Never.astro';
+import Setup from '../components/desk/Setup.astro';
+import Questions from '../components/desk/Questions.astro';
+import { releaseLinks, site, version } from '../data/site';
+
+const general = [
+  ['Kind', 'Window arranger'],
+  ['Requires', `macOS ${site.minimumMacOS} or later, tested on 26`],
+  ['License', 'MIT, open source'],
+];
+const permissions = [
+  ['Accessibility', 'Needed, to move windows'],
+  ['Screen Recording', 'Never asked for'],
+  ['Network', 'Updates only'],
+  ['Account, analytics', 'None'],
+];
+---
+<DeskLayout>
+  <div class="desk" data-desk>
+    <section class="w w-hello" data-window="hello" data-name="the introduction" data-focused tabindex="0" aria-label="Introduction">
+      <div class="bar" data-handle><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span>Aright</span></div>
+      <div class="body">
+        <div class="pad">
+          <Image class="logo" src={icon} widths={[128, 256, 384]} sizes="128px" alt="" loading="eager" />
+          <h1 data-headline data-tidy="Now it’s aright." data-heap="This page is a mess.">Now it’s aright.</h1>
+          <script is:inline>
+            // Before the first paint: while the windows are heaped, the headline says so.
+            if (document.documentElement.classList.contains('messy')) {
+              var headline = document.querySelector('[data-headline]');
+              headline.textContent = headline.dataset.heap;
+            }
+          </script>
+          <p class="lede">Aright arranges the windows already open on your Mac with one shortcut.<span class="try"> Try it here: drag these around, then press.</span></p>
+          <div class="controls">
+            <button type="button" class="keys" data-press>
+              <span class="sr">Arrange with Control, Option and A</span>
+              <kbd aria-hidden="true" data-key><b>&#8963;</b><small>control</small></kbd>
+              <kbd aria-hidden="true" data-key><b>&#8997;</b><small>option</small></kbd>
+              <kbd aria-hidden="true" data-key><b>A</b><small>arrange</small></kbd>
+            </button>
+            <div class="then">
+              <a href="#press">More moves below</a>
+              <button type="button" class="back" data-putback disabled>Put back <span aria-hidden="true">&#8679;</span></button>
+            </div>
+          </div>
+          <p class="on-phone">On a Mac, Control, Option and A does this to your windows.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="w w-app" data-window="app" data-name="the app" tabindex="0" aria-label="The Aright app">
+      <div class="bar" data-handle><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span>Aright, the next press</span></div>
+      <div class="shot" data-handle>
+        <Image
+          src={app}
+          widths={[900, 1500, 2360]}
+          sizes="(min-width: 761px) 69vw, 100vw"
+          alt="Aright's own window: a picture of the screen with Claude in the large place, Finder and Chrome beside it, and the other shapes to choose from."
+          loading="eager"
+          draggable="false"
+        />
+      </div>
+    </section>
+
+    <section class="w w-get" data-window="get" data-name="the download" tabindex="0" aria-label={releaseLinks ? 'Download' : 'Install'}>
+      <div class="bar" data-handle><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span>{releaseLinks ? 'Download' : 'Install'}</span></div>
+      <div class="body">
+        <div class="pad">
+          <h2>Free and open source.</h2>
+          <div class="install">
+            <span class="sr">To install, drag Aright to Applications.</span>
+            <figure aria-hidden="true">
+              <Image src={icon} widths={[128, 256]} sizes="120px" alt="" loading="eager" />
+              <figcaption>Aright</figcaption>
+            </figure>
+            <svg class="arrow" viewBox="0 0 120 24" aria-hidden="true"><path d="M3 12h108M99 3l12 9-12 9" /></svg>
+            <figure aria-hidden="true">
+              <Image src={folder} widths={[128, 320]} sizes="140px" alt="" loading="eager" />
+              <figcaption>Applications</figcaption>
+            </figure>
+          </div>
+          {
+            releaseLinks ? (
+              <p class="actions">
+                <a class="button" href={releaseLinks.download}>Download for Mac</a>
+                <a href={releaseLinks.repo}>Source on GitHub</a>
+              </p>
+            ) : (
+              <p class="actions">
+                <span>The first beta is not out yet.</span>
+                <a href="/install">How installing works</a>
+              </p>
+            )
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="w w-info" data-window="info" data-name="the facts" tabindex="0" aria-label="Facts">
+      <div class="bar" data-handle><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span>Aright Info</span></div>
+      <div class="body">
+        <div class="pad">
+          <div class="who">
+            <Image src={icon} widths={[96, 192]} sizes="64px" alt="" loading="eager" />
+            <p><strong>Aright</strong><span>Version {version}, beta</span></p>
+          </div>
+          <div class="group general">
+            <h2>General</h2>
+            <dl>{general.map(([term, value]) => (<><dt>{term}</dt><dd>{value}</dd></>))}</dl>
+          </div>
+          <div class="group">
+            <h2>Permissions</h2>
+            <dl>{permissions.map(([term, value]) => (<><dt>{term}</dt><dd>{value}</dd></>))}</dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="hud" data-hud aria-hidden="true"></div>
+  </div>
+  <Moves />
+  <Draw />
+  <Layouts />
+  <AppPages />
+  <Never />
+  <Setup />
+  <Questions />
+  <p class="sr" role="status" data-status></p>
+  <script>
+    import '../scripts/first-desk';
+  </script>
+</DeskLayout>

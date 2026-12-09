@@ -1,0 +1,60 @@
+---
+// Section 3: a shape of your own. The screen starts cut into three, so it reads without a script; with one, it is
+// drawn in front of the visitor and then theirs to cut.
+import BoxContent from './BoxContent.astro';
+import { choices, drawn } from '../../scripts/shapes';
+import '../../styles/draw.css';
+
+const percent = (r: { x: number; y: number; w: number; h: number }) =>
+  `left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%`;
+---
+<section class="draw" id="draw" data-draw aria-labelledby="draw-title">
+  <div class="head">
+    <h2 id="draw-title">Or draw your own.</h2>
+    <p>
+      Press <kbd>&#8963;</kbd><kbd>&#8997;</kbd><kbd>D</kbd> and draw lines across your screen. Say what each box holds,
+      save it, and it joins the shapes your shortcut goes through.
+    </p>
+  </div>
+
+  <div class="board" data-board>
+    <div class="tools">
+      <span class="lights" aria-hidden="true"><i /><i /><i /></span>
+      <p class="hint" data-hint>Drag a line to cut. Click a box to choose what goes there.</p>
+      <div class="row" data-when="drawing">
+        <button type="button" data-act="upright">Cut upright</button>
+        <button type="button" data-act="level">Cut level</button>
+        <button type="button" data-act="undo" disabled>Undo</button>
+        <button type="button" data-act="over">Start over</button>
+        <button type="button" class="go" data-act="save">Save shape</button>
+      </div>
+      <div class="row" data-when="saved" hidden>
+        <button type="button" data-act="edit">Keep editing</button>
+        <button type="button" class="go" data-act="arrange">Arrange with it</button>
+      </div>
+      <div class="row" data-when="arranged" hidden>
+        <button type="button" data-act="edit">Keep editing</button>
+        <button type="button" class="go" data-act="over">Draw another</button>
+      </div>
+      <div class="row picks" data-picks role="group" aria-label="What goes in the chosen box" hidden>
+        {choices.filter((c) => c.key !== 'current').map((c) => (<button type="button" data-pick={c.key}>{c.label}</button>))}
+      </div>
+    </div>
+
+    <div class="screen-draw" data-surface>
+      {drawn.map((box, i) => (
+        <button type="button" class="seat" data-seat data-choice={box.choice} style={percent(box.rect)}>
+          <span class="number">{i + 1}</span>
+          <BoxContent choice={box.choice} />
+        </button>
+      ))}
+      <i class="stroke" data-stroke></i>
+      <svg class="pen" data-pen viewBox="0 0 20 28" aria-hidden="true"><path d="M2 2v20.5l5.2-4.8 3.4 8 3.9-1.7-3.4-7.8H18z" /></svg>
+    </div>
+  </div>
+
+  {choices.map((c) => (<template data-template={c.key}><BoxContent choice={c.key} /></template>))}
+  <script>
+    import '../../scripts/draw';
+  </script>
+</section>

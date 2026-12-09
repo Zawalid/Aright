@@ -1,0 +1,34 @@
+---
+import DeskLayout from '../layouts/DeskLayout.astro';
+import Doc from '../components/desk/Doc.astro';
+import { releases } from '../data/changelog';
+import { released, version } from '../data/site';
+
+const title = (name: string) => (name === 'Unreleased' ? (released ? 'Next version' : `${version}, not out yet`) : name);
+const slug = (name: string) => `v-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+const all = releases();
+// One release has only its groups to move between; several are moved between by version.
+const contents =
+  all.length > 1
+    ? all.map((release) => ({ id: slug(release.name), label: title(release.name) }))
+    : (all[0]?.groups.map((group) => ({ id: slug(group.name), label: group.name })) ?? []);
+---
+<DeskLayout
+  title="Aright changelog: what changed in each version"
+  description="What is in each version of Aright, the free Mac app that arranges your open windows with one shortcut, taken from the project's own changelog."
+>
+  <Doc title="Changelog" name="CHANGELOG.md" contents={contents}>
+    {all.map((release) => (
+      <section id={slug(release.name)}>
+        <h2>{title(release.name)}</h2>
+        {release.intro.map((text) => <p>{text}</p>)}
+        {release.groups.map((group) => (
+          <section id={all.length > 1 ? undefined : slug(group.name)}>
+            <h3>{group.name}</h3>
+            <ul>{group.items.map((item) => <li>{item}</li>)}</ul>
+          </section>
+        ))}
+      </section>
+    ))}
+  </Doc>
+</DeskLayout>

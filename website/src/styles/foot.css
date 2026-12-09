@@ -1,0 +1,21 @@
+/* The footer is the icon: one tall box and two small ones, in its colours made pale. */
+.ft { display: grid; gap: 12px; padding: 12px; }
+.ft > * { border-radius: 12px; box-shadow: var(--lift); }
+.ft-main { display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; min-width: 0; min-height: 320px; padding: clamp(22px, 4vw, 56px); background: var(--paper); container-type: inline-size; }
+/* The room under the name is for the tail of its g. */
+.ft-name { margin: 0 0 0.16em -0.04em; font-weight: 850; font-size: clamp(4rem, 36cqw, 24rem); line-height: 0.82; letter-spacing: -0.055em; }
+.ft-line { font-weight: 700; font-size: clamp(1.25rem, 4.2cqw, 2.2rem); line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.ft-do { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 14px; color: var(--soft); }
+.ft-do a:not(.button) { color: var(--ink); font-weight: 700; }
+.ft-links { display: grid; align-content: end; justify-items: start; gap: 2px; padding: clamp(22px, 2.6vw, 38px); background: var(--pale); }
+.ft-links a { font-weight: 800; font-size: clamp(1.3rem, 2.1vw, 1.9rem); line-height: 1.35; letter-spacing: -0.02em; text-decoration: none; }
+.ft-links a:hover { text-decoration: underline; text-decoration-thickness: 0.09em; }
+.ft-links a:focus-visible { outline-color: var(--ink); }
+.ft-by { display: grid; align-content: end; justify-items: start; gap: 8px; padding: clamp(22px, 2.6vw, 38px); background: var(--fill); font-size: 0.95rem; color: var(--soft); }
+.ft-by img { width: 56px; height: auto; margin: 0 0 4px -4px; }
+.ft-by a { color: var(--ink); font-weight: 700; }
+
+@media (min-width: 761px) {
+  .ft { grid-template-columns: minmax(0, 69fr) minmax(0, 31fr); grid-template-rows: auto auto; min-height: min(520px, 100svh - var(--menubar)); }
+  .ft-main { grid-row: 1 / 3; }
+}

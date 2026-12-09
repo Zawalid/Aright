@@ -1,0 +1,39 @@
+---
+import DeskLayout from '../layouts/DeskLayout.astro';
+import Doc from '../components/desk/Doc.astro';
+
+const contents = [
+  { id: 'permission', label: 'The permission' },
+  { id: 'stays', label: 'What stays on your Mac' },
+  { id: 'online', label: 'When it goes online' },
+  { id: 'website', label: 'This website' },
+];
+---
+<DeskLayout
+  title="Privacy: what Aright and this site keep"
+  description="Aright has no account and no analytics, asks only for Accessibility, and goes online only for updates."
+>
+  <Doc
+    title="Privacy"
+    name="Privacy"
+    lead="Aright has no account and no analytics. What it knows about your windows stays on your Mac."
+    contents={contents}
+  >
+    <h2 id="permission">The permission</h2>
+    <p>Aright asks for Accessibility, which macOS requires before one app can move or resize another app's windows. With it, Aright reads which windows are open, where they are and what they are called, so that it can arrange them and show them to you. It does not ask for Screen Recording and never captures your screen.</p>
+
+    <h2 id="stays">What stays on your Mac</h2>
+    <ul>
+      <li>Your shapes, layouts and automations, as files in your Library.</li>
+      <li>Your settings.</li>
+      <li>A log of each press with app names and positions. Window titles are never written to it.</li>
+    </ul>
+
+    <h2 id="online">When it goes online</h2>
+    <p>Only for updates. If you allow daily checks, Aright asks GitHub once a day whether there is a newer version; with them off, it asks only when you press Check now. It downloads one when you tell it to, and sends no details about your Mac. As with any web request, GitHub sees your internet address.</p>
+    <p>Links, web pages and commands that you put in a layout or an automation do what you set them to do, and what they reach is up to them. "Report a problem" shows you the log folder and opens a web page in your browser. Aright sends nothing itself.</p>
+
+    <h2 id="website">This website</h2>
+    <p>No analytics, no cookies, no fonts or scripts from other companies. The host, Cloudflare, handles the requests that deliver these pages.</p>
+  </Doc>
+</DeskLayout>

@@ -1,0 +1,86 @@
+/* Section 3. The headline lies on the desk itself; under it, the screen being cut. */
+.draw { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+.draw .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 48px; padding: 28px 12px 8px; }
+.draw h2 { font-weight: 800; font-size: clamp(2.2rem, min(5vw, 9vh), 4.8rem); line-height: 0.96; letter-spacing: -0.04em; text-wrap: balance; }
+.draw .head p { max-width: 40ch; padding-bottom: 6px; color: var(--soft); text-wrap: pretty; }
+.draw .head kbd { display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; margin-right: 3px; border-radius: 6px; background: var(--ink); color: #fff; font: 600 0.85em/1 var(--chrome); }
+
+.board { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 6px; border-radius: 12px; background: var(--paper); box-shadow: var(--lift); }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 52px; padding: 8px 10px; border-radius: 8px; background: var(--sunk); font: 500 0.86rem/1.3 var(--chrome); }
+.tools .hint { flex: 1 1 220px; margin: 0; }
+.tools .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.tools [hidden], .board:not(.ready) .tools { display: none; }
+.tools button { height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--paper); box-shadow: var(--edge); color: var(--ink); font: 600 0.84rem/1 var(--chrome); cursor: pointer; }
+.tools button:hover:not(:disabled) { background: var(--fill); }
+.tools button:active:not(:disabled) { translate: 0 1px; }
+.tools button:disabled { color: #767b86; cursor: default; }
+.tools button.go { background: var(--mark); box-shadow: 0 2px 0 #b98616; }
+.tools button.go:hover { background: #ffcb60; }
+.tools .picks { flex-basis: 100%; }
+.tools .picks button[aria-pressed="true"] { background: var(--pale); box-shadow: 0 0 0 2px var(--mark-line); }
+.tools .lights i { width: 10px; height: 10px; }
+
+.screen-draw { position: relative; flex: 1; aspect-ratio: 4 / 3; touch-action: pan-y; user-select: none; }
+.seat {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  border: 4px solid transparent;
+  background: none;
+  color: var(--ink);
+  font-family: var(--voice);
+  cursor: crosshair;
+  container-type: size;
+  transition: left 0.5s var(--spring), top 0.5s var(--spring), width 0.5s var(--spring), height 0.5s var(--spring);
+}
+.seat::before { content: ""; position: absolute; inset: 0; border: 2px solid #16181e33; border-radius: 12px; background: var(--paper); }
+.seat[aria-pressed="true"]::before { border: 3px solid var(--mark-line); background: linear-gradient(var(--mark-wash), var(--mark-wash)), var(--paper); }
+.seat:focus-visible { outline-offset: -4px; border-radius: 14px; }
+.seat > * { position: relative; }
+.seat .number { position: absolute; left: 10px; top: 10px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--mark); color: var(--mark-ink); font: 700 0.9rem/1 var(--chrome); }
+.says { display: grid; place-content: center; justify-items: center; gap: 6px; height: 100%; padding: 8px; text-align: center; }
+.says img, .says svg, .says .blank { width: clamp(28px, min(24cqw, 30cqh), 84px); height: auto; aspect-ratio: 1; }
+.says svg { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
+.says .blank { border: 2px dashed var(--mark-line); border-radius: 22%; }
+.says b { font-size: clamp(0.82rem, min(5.4cqw, 9cqh), 1.35rem); line-height: 1.15; letter-spacing: -0.01em; }
+.says small { color: var(--soft); font-size: clamp(0.74rem, 3.6cqw, 0.95rem); line-height: 1.2; }
+.full { display: none; }
+/* In small boxes words step out of sight but stay part of the button's name. */
+@container (max-height: 150px) {
+  .says small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .says img, .says svg, .says .blank { width: clamp(22px, 30cqh, 40px); }
+}
+@container (max-width: 120px) {
+  .says small, .says b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container (max-height: 96px) {
+  .says img, .says svg, .says .blank { display: none; }
+}
+
+/* The shape in use: each box is now a window. */
+[data-mode="arranged"] .seat { cursor: default; }
+[data-mode="arranged"] .seat::before { border-width: 0; box-shadow: var(--lift); }
+[data-mode="arranged"] .number { display: none; }
+[data-mode="arranged"] .seat:not([data-choice="empty"]) .says { display: none; }
+[data-mode="arranged"] .seat[data-choice="empty"]::before { background: none; box-shadow: none; }
+[data-mode="arranged"] .seat[data-choice="empty"] .says { display: none; }
+[data-mode="arranged"] .full { display: flex; flex-direction: column; height: 100%; animation: rise 0.35s var(--out) both; }
+.full .title { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 12px; overflow: hidden; color: var(--chrome-text); font: 600 0.78rem/1 var(--chrome); white-space: nowrap; }
+.full .lights i { width: 10px; height: 10px; }
+
+.stroke { position: absolute; z-index: 5; display: none; margin: -2px 0 0 -2px; border-radius: 4px; border-left: 4px solid var(--mark-line); pointer-events: none; }
+.stroke.level { border-left: 0; border-top: 4px solid var(--mark-line); }
+.stroke.shown { display: block; }
+.stroke.refused { border-color: #8b909c99; }
+.pen { position: absolute; left: 50%; top: 50%; z-index: 6; width: 26px; fill: #000; stroke: #fff; stroke-width: 2; opacity: 0; pointer-events: none; transition: left 0.5s var(--out), top 0.5s var(--out), opacity 0.15s; }
+.pen.shown { opacity: 1; }
+/* While the demonstration draws, the line grows with the pointer. */
+.stroke:has(~ .pen.shown) { transition: width 0.5s var(--out), height 0.5s var(--out); }
+
+@media (min-width: 761px) and (min-height: 600px) {
+  .draw { height: calc(100svh - var(--menubar)); }
+  .board { flex: 1; }
+  .screen-draw { aspect-ratio: auto; min-height: 0; }
+}
+@media (max-width: 760px) { .tools .lights { display: none; } }

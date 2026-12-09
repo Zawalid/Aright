@@ -1,0 +1,44 @@
+---
+// The end of every page: the app icon's own three boxes, large, holding the last things to say.
+import { Image } from 'astro:assets';
+import icon from '../../assets/icon.png';
+import { links, releaseLinks, site } from '../../data/site';
+import '../../styles/foot.css';
+---
+<footer class="ft">
+  <div class="ft-main">
+    <p class="ft-name">{site.name}</p>
+    <p class="ft-line">{site.tagline}</p>
+    <p class="ft-do">
+      {releaseLinks ? (
+        <a class="button" href={releaseLinks.download}>Download for Mac</a>
+      ) : (
+        <span>Free and open source.</span>
+      )}
+      <a href="#main">Back to the top</a>
+    </p>
+  </div>
+
+  <nav class="ft-links" aria-label="Footer">
+    <a href="/install">Install</a>
+    <a href="/changelog">Changelog</a>
+    <a href="/privacy">Privacy</a>
+    <a href={links.macApps}>More Mac apps</a>
+    {releaseLinks && (
+      <>
+        <a href={releaseLinks.repo}>GitHub</a>
+        <a href={releaseLinks.releases}>Releases</a>
+        <a href={releaseLinks.issues}>Report a problem</a>
+      </>
+    )}
+  </nav>
+
+  <div class="ft-by">
+    <Image src={icon} widths={[128, 192]} sizes="56px" alt="" />
+    <p>Made by <a href={links.author}>Walid Zakan</a>.</p>
+    <p>
+      MIT license{releaseLinks && <> (<a href={releaseLinks.license}>read it</a>)</>}. The name, icon and artwork are not
+      covered. This site has no analytics and no cookies.
+    </p>
+  </div>
+</footer>

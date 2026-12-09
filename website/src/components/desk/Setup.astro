@@ -1,0 +1,167 @@
+---
+// Section 7: the first launch, rehearsed. Each step is the Mac window it happens in, and does its part when clicked.
+// Without a script, and on a phone, the five are simply listed one under another.
+// The steps follow /install and the disk image (scripts/make-dmg-background.swift); change them together.
+import { Image } from 'astro:assets';
+import AppBody from './AppBody.astro';
+import icon from '../../assets/icon.png';
+import folder from '../../assets/apps/applications.png';
+import safari from '../../assets/apps/safari.png';
+import notes from '../../assets/apps/notes.png';
+import messages from '../../assets/apps/messages.png';
+import { releaseLinks, site, version } from '../../data/site';
+import '../../styles/setup.css';
+
+const steps = [
+  {
+    key: 'drag',
+    title: 'Drag it to Applications',
+    text: 'Open the disk image and drag Aright across. Try it with the icon.',
+  },
+  {
+    key: 'done',
+    title: 'Open it, then click Done',
+    text: 'Apple has not notarized Aright, so macOS stops it the first time. Done keeps the app.',
+  },
+  {
+    key: 'anyway',
+    title: 'Choose Open Anyway',
+    text: 'In System Settings, Privacy & Security, near the bottom. macOS may ask for Touch ID or your password. On macOS 14, right-click the app and choose Open instead.',
+  },
+  {
+    key: 'allow',
+    title: 'Allow Accessibility',
+    text: 'The one permission, so that it can move windows. Aright takes you to the switch.',
+  },
+  {
+    key: 'press',
+    title: 'Press the shortcut',
+    text: 'Control, Option and A. Your windows take their places, and setup is over.',
+  },
+];
+const others = [
+  { key: 'safari' as const, name: 'Safari', art: safari },
+  { key: 'notes' as const, name: 'Notes', art: notes },
+  { key: 'messages' as const, name: 'Messages', art: messages },
+];
+---
+<section class="setup" id="install" data-setup aria-labelledby="setup-title">
+  <div class="head">
+    <h2 id="setup-title">Five steps, one of them unusual.</h2>
+    <div class="iv-about">
+      <p>
+        Version {version}, beta. Free, for macOS {site.minimumMacOS} or later, tested so far on 26.
+        {!releaseLinks && <strong>The first beta is not out yet: this is how it will go.</strong>}
+      </p>
+      <p class="iv-links">
+        {releaseLinks && <a class="button" href={releaseLinks.download}>Download for Mac</a>}
+        {releaseLinks && <a href={releaseLinks.repo}>Source on GitHub</a>}
+        <a href="/install">Updating and removing</a>
+      </p>
+    </div>
+  </div>
+
+  <ol class="iv-steps">
+    {steps.map((step, i) => (
+      <li data-step={step.key} class:list={{ on: i === 0 }}>
+        <div class="iv-say">
+          <h3>
+            <button type="button" data-go={i} aria-current={i === 0 ? 'step' : undefined}>
+              <b aria-hidden="true">{i + 1}</b>
+              <span>{step.title}</span>
+            </button>
+          </h3>
+          <p>{step.text}</p>
+        </div>
+
+        <div class="iv-stage">
+          {step.key === 'drag' && (
+            <div class="mac iv-dmg">
+              <div class="top" aria-hidden="true"><span class="lights"><i /><i /><i /></span><span>Aright</span></div>
+              <div class="iv-disk">
+                <p class="iv-big" aria-hidden="true">Drag Aright to Applications</p>
+                <p class="iv-then" aria-hidden="true">Then open it from there.</p>
+                <button type="button" class="iv-app" data-drag aria-label="Drag Aright to Applications">
+                  <Image src={icon} widths={[256, 384]} sizes="150px" alt="" draggable="false" />
+                  <span>Aright</span>
+                </button>
+                <svg viewBox="0 0 124 36" aria-hidden="true"><path d="M3 18h116M102 3l17 15-17 15" /></svg>
+                <span class="iv-folder" data-folder aria-hidden="true">
+                  <Image src={folder} widths={[256, 384]} sizes="150px" alt="" draggable="false" />
+                  <span>Applications</span>
+                </span>
+                <p class="iv-foot" aria-hidden="true">Beta. The first time, macOS asks you to allow it in System Settings, Privacy &amp; Security.</p>
+              </div>
+            </div>
+          )}
+
+          {step.key === 'done' && (
+            <div class="mac iv-alert" role="group" aria-label="What macOS shows the first time">
+              <Image src={icon} widths={[128, 192]} sizes="64px" alt="" />
+              <p><strong>“Aright” Not Opened</strong></p>
+              <p>Apple could not verify “Aright” is free of malware that may harm your Mac or compromise your privacy.</p>
+              <button type="button" class="iv-main" data-next>Done</button>
+              <button type="button" data-trash>Move to Trash</button>
+              <p class="iv-oops" data-oops hidden>Not that one: it would throw the app away. Click Done.</p>
+            </div>
+          )}
+
+          {step.key === 'anyway' && (
+            <div class="mac iv-pane">
+              <div class="top" aria-hidden="true"><span class="lights"><i /><i /><i /></span><span>Privacy &amp; Security</span></div>
+              <div class="iv-in">
+                <p class="iv-group">Security</p>
+                <div class="iv-card">
+                  <p>“Aright” was blocked to protect your Mac.</p>
+                  <button type="button" class="iv-plain" data-next>Open Anyway</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {step.key === 'allow' && (
+            <div class="mac iv-pane">
+              <div class="top" aria-hidden="true"><span class="lights"><i /><i /><i /></span><span>Accessibility</span></div>
+              <div class="iv-in">
+                <p class="iv-group">Allow the apps below to control your Mac.</p>
+                <div class="iv-card">
+                  <Image src={icon} widths={[64, 128]} sizes="32px" alt="" />
+                  <p>Aright</p>
+                  <button type="button" class="switch" role="switch" aria-checked="false" aria-label="Accessibility for Aright" data-allow></button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {step.key === 'press' && (
+            <div class="iv-last">
+              <div class="iv-desk" aria-hidden="true">
+                {others.map((w) => (
+                  <span class="mac iv-mini" data-mini={w.key}>
+                    <span class="top">
+                      <span class="lights"><i /><i /><i /></span>
+                      <Image class="bar-icon" src={w.art} widths={[40, 80]} sizes="18px" alt="" />
+                    </span>
+                    <AppBody app={w.key} />
+                  </span>
+                ))}
+              </div>
+              <div class="iv-keys">
+                <button type="button" class="keys" data-finish>
+                  <span class="sr">Press Control, Option and A</span>
+                  <kbd aria-hidden="true"><b>&#8963;</b><small>control</small></kbd>
+                  <kbd aria-hidden="true"><b>&#8997;</b><small>option</small></kbd>
+                  <kbd aria-hidden="true"><b>A</b><small>arrange</small></kbd>
+                </button>
+                <button type="button" class="iv-plain" data-over hidden>Start over</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </li>
+    ))}
+  </ol>
+  <script>
+    import '../../scripts/setup';
+  </script>
+</section>

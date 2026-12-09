@@ -1,0 +1,39 @@
+---
+// A reading page on the desk: its title on the wallpaper, then a window of contents beside a window of text.
+import '../../styles/doc.css';
+
+interface Props {
+  title: string;
+  lead?: string;
+  /** What the window is called in its title bar. */
+  name: string;
+  contents: { id: string; label: string }[];
+}
+const { title, lead, name, contents } = Astro.props;
+---
+<article class="dc">
+  <header class="dc-head">
+    <h1>{title}</h1>
+    {lead && <p>{lead}</p>}
+    <slot name="head" />
+  </header>
+
+  <div class:list={['dc-desk', { alone: contents.length < 2 }]}>
+    {contents.length > 1 && (
+      <nav class="dc-window dc-side" aria-label="On this page">
+        <div class="dc-top" aria-hidden="true"><span class="lights"><i /><i /><i /></span><span>Contents</span></div>
+        <ul>
+          {contents.map((entry) => <li><a href={`#${entry.id}`}>{entry.label}</a></li>)}
+        </ul>
+      </nav>
+    )}
+
+    <div class="dc-window dc-text">
+      <div class="dc-top" aria-hidden="true"><span class="lights"><i /><i /><i /></span><span>{name}</span></div>
+      <div class="dc-in"><slot /></div>
+    </div>
+  </div>
+  <script>
+    import '../../scripts/doc';
+  </script>
+</article>

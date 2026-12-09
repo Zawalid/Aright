@@ -1,0 +1,100 @@
+/* The insides of the windows on the desks (components/desk/AppBody.astro). */
+.ab { flex: 1; width: 100%; height: 100%; min-height: 0; overflow: hidden; container: ab / size; color: var(--ink); font: 400 clamp(11px, 0.86vw, 0.85rem)/1.45 var(--chrome); text-align: left; user-select: none; }
+.ab-in { display: flex; flex-direction: column; height: 100%; }
+.ab p, .ab ul, .ab ol { margin: 0; padding: 0; list-style: none; }
+.ab-xcode .ab-in, .ab-finder .ab-in { flex-direction: row; }
+
+/* A sidebar, once there is room for one */
+.ab-side { display: none; flex: none; width: 11.5em; padding: 8px 6px; border-right: 1px solid var(--rule); background: var(--sunk); white-space: nowrap; overflow: hidden; }
+.ab-side li { padding: 2px 8px; border-radius: 5px; }
+.ab-side .head { margin-top: 6px; color: var(--soft); font-size: 0.86em; font-weight: 700; }
+.ab-side .on { background: var(--fill); font-weight: 600; }
+@container ab (min-width: 440px) { .ab-side { display: block; } }
+
+.ab-code { flex: 1; min-width: 0; padding: 8px 0; border-top: 1px solid var(--rule); overflow: hidden; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.92em; line-height: 1.65; white-space: pre; }
+.ab-code span { display: flex; }
+.ab-code em { flex: none; width: 3.4em; padding-right: 12px; color: #8a8f99; font-style: normal; text-align: right; }
+.ab-code code { font: inherit; }
+.ab-code i { font-style: normal; }
+.ab-code .k { color: #a3258a; font-weight: 600; }
+.ab-code .t { color: #1d6a73; }
+.ab-code .n { color: #2a35c9; }
+.ab-code .c { color: #5d6c79; }
+
+/* Browsers */
+.ab-tools { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px 7px; border-bottom: 1px solid var(--rule); }
+.ab-tools b { flex: none; width: 22px; height: 8px; background: linear-gradient(45deg, transparent 42%, var(--chrome-text) 42% 58%, transparent 58%) 0 0 / 8px 4px no-repeat, linear-gradient(-45deg, transparent 42%, var(--chrome-text) 42% 58%, transparent 58%) 0 4px / 8px 4px no-repeat; }
+.ab-address { flex: 1; max-width: 24em; margin-inline: auto; padding: 3px 10px; overflow: hidden; border-radius: 7px; background: var(--fill); color: var(--soft); font-size: 0.92em; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.ab-page { flex: 1; min-height: 0; padding: clamp(10px, 5cqw, 30px); overflow: hidden; }
+.ab-page .title { margin-bottom: 10px; font-size: 1.45em; font-weight: 700; letter-spacing: -0.01em; }
+.ab-site { background: var(--desk); }
+.ab-site .big { margin-bottom: 8px; font: 800 clamp(1.2rem, 9cqw, 2.4rem)/1 var(--voice); letter-spacing: -0.035em; text-wrap: balance; }
+.ab-site p:nth-child(2) { max-width: 30em; color: var(--soft); }
+.ab-site .caps { display: flex; gap: 5px; margin-top: 12px; }
+.ab-site kbd { display: grid; place-items: center; width: 2.1em; height: 2.1em; border-radius: 6px; background: var(--ink); color: #fff; font: 600 1em/1 var(--chrome); }
+.ab-table li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--rule); }
+.ab-table b { color: var(--soft); font-weight: 600; }
+
+.ab-pulls li { display: flex; align-items: baseline; gap: 9px; padding: 8px 12px; border-bottom: 1px solid var(--rule); }
+.ab-pulls i { flex: none; align-self: center; width: 11px; height: 11px; border: 2px solid #1a7f37; border-radius: 50%; }
+.ab-pulls span { min-width: 0; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.ab-pulls em { margin-left: auto; color: var(--soft); font-style: normal; }
+
+/* Notes */
+.ab-note ul li { display: flex; align-items: center; gap: 9px; padding: 4px 0; }
+.ab-note ul li::before { content: ""; flex: none; width: 13px; height: 13px; border: 1.5px solid #b6bac2; border-radius: 50%; }
+.ab-note .done { color: var(--soft); }
+.ab-note .done::before { border: 4px solid var(--mark-line); background: #fff; }
+
+/* Messages */
+.ab-chat .ab-in, .ab-messages .ab-in { padding: 0; }
+.ab-chat { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 0 12px 10px; }
+.ab-chat p { flex: none; max-width: 78%; padding: 6px 11px; border-radius: 14px; background: var(--fill); }
+.ab-chat .who { align-self: stretch; max-width: none; margin: 0 -12px 4px; padding: 0 12px 7px; border-bottom: 1px solid var(--rule); border-radius: 0; background: none; font-weight: 700; text-align: center; }
+.ab-chat .me { align-self: flex-end; background: #0a6fe8; color: #fff; }
+.ab-chat .them { align-self: flex-start; }
+.ab-chat .field { align-self: stretch; max-width: none; margin-top: auto; border: 1px solid var(--rule); background: none; color: var(--soft); }
+
+/* Claude */
+.ab-claude { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: clamp(10px, 4cqw, 28px); background: #faf9f5; }
+.ab-claude > * { width: 100%; max-width: 34em; margin-inline: auto !important; }
+.ab-claude .ask { width: fit-content; margin-right: max(0px, calc(50% - 17em)) !important; padding: 7px 12px; border-radius: 12px; background: #efede6; }
+.ab-claude ul { display: grid; gap: 6px; padding-left: 1.1em; list-style: disc; }
+.ab-claude .field { flex: none; margin-top: auto !important; padding: 10px 14px; border: 1px solid #e3e1d9; border-radius: 12px; background: #fff; color: var(--soft); }
+
+/* Terminal */
+.ab-term { height: 100%; padding: 6px 12px; border-top: 1px solid var(--rule); overflow: hidden; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em; line-height: 1.6; white-space: nowrap; }
+.ab-term b, .ab-term strong { font-weight: 700; }
+.ab-term .gap { margin-top: 8px; }
+.ab-term .dim { color: var(--soft); }
+.ab-term .caret { display: inline-block; width: 0.6em; height: 1.15em; background: #9aa0ab; vertical-align: text-bottom; }
+
+/* Finder and Music */
+.ab-files { flex: 1; min-width: 0; }
+.ab-files li { display: flex; align-items: center; gap: 9px; padding: 5px 12px; white-space: nowrap; }
+.ab-files li:nth-child(even), .ab-tracks li:nth-child(even) { background: var(--sunk); }
+.ab-files i { flex: none; width: 11px; height: 14px; border: 1px solid #b6bac2; border-radius: 2px; background: #fff; }
+.ab-files span, .ab-tracks span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ab-files em, .ab-tracks em { margin-left: auto; color: var(--soft); font-style: normal; }
+.ab-tracks li { display: flex; gap: 10px; padding: 6px 12px; white-space: nowrap; }
+.ab-tracks .on { background: var(--mark-wash); font-weight: 600; }
+
+/* FaceTime is dark on a Mac too */
+.ab-call { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; background: #26282d; color: #fff; }
+.ab-call .face { display: grid; place-items: center; width: min(34cqh, 30cqw, 110px); aspect-ratio: 1; border-radius: 50%; background: #6b7080; font-size: min(15cqh, 13cqw, 46px); font-weight: 600; }
+.ab-call .name { font-weight: 600; }
+.ab-call .controls { display: flex; gap: 10px; margin-top: 6px; }
+.ab-call i { width: 28px; height: 28px; border-radius: 50%; background: #ffffff33; }
+.ab-call .end { background: #e5484d; }
+
+@container ab (max-width: 190px) {
+  .ab-in { font-size: 10.5px; }
+  .ab-tools b, .ab-files em, .ab-pulls em { display: none; }
+  .ab-page { padding: 8px; }
+}
+@container ab (max-height: 90px) {
+  .ab-tools, .ab-chat .who, .ab-chat .field, .ab-claude .field { display: none; }
+}
+
+/* The app a window belongs to, beside its name */
+.bar-icon { flex: none; width: 16px; height: 16px; margin-inline: -4px -8px; }

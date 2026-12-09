@@ -1,0 +1,49 @@
+---
+// What one box of a drawn shape shows: what it asks for while drawing, and the window it gets once used.
+import { Image } from 'astro:assets';
+import { choices, type Choice } from '../../scripts/shapes';
+import AppBody from './AppBody.astro';
+import xcode from '../../assets/apps/xcode.png';
+import safari from '../../assets/apps/safari.png';
+import terminal from '../../assets/apps/terminal.png';
+import notes from '../../assets/apps/notes.png';
+import messages from '../../assets/apps/messages.png';
+
+interface Props {
+  choice: Choice;
+}
+
+const { choice } = Astro.props;
+const asks = choices.find((c) => c.key === choice);
+const icons: Partial<Record<Choice, ImageMetadata>> = { browser: safari, terminal, notes };
+const filled: Partial<Record<Choice, { icon: ImageMetadata; app: 'xcode' | 'safari' | 'terminal' | 'notes' | 'messages'; title: string }>> = {
+  current: { icon: xcode, app: 'xcode', title: 'Planner.swift' },
+  browser: { icon: safari, app: 'safari', title: 'aright.zawalid.com' },
+  terminal: { icon: terminal, app: 'terminal', title: 'npm run dev' },
+  notes: { icon: notes, app: 'notes', title: 'This week' },
+  next: { icon: messages, app: 'messages', title: 'Weekend plans' },
+};
+const icon = icons[choice];
+const window = filled[choice];
+---
+<span class="says">
+  {icon ? (
+    <Image src={icon} widths={[96, 192]} sizes="64px" alt="" />
+  ) : choice === 'current' ? (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6 .8-4.4 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.4-4.2 6-.8z" /></svg>
+  ) : (
+    <i class="blank" aria-hidden="true" />
+  )}
+  <b>{asks?.label}</b>
+  <small>{asks?.note}</small>
+</span>
+{window && (
+  <span class="full">
+    <span class="title">
+      <span class="lights" aria-hidden="true"><i /><i /><i /></span>
+      <Image class="bar-icon" src={window.icon} widths={[40, 80]} sizes="18px" alt="" />
+      {window.title}
+    </span>
+    <AppBody app={window.app} />
+  </span>
+)}

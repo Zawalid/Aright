@@ -1,0 +1,455 @@
+/* The redesign: the page is a light desk, with a faint wallpaper made of the app icon's own shape. Window chrome speaks the
+   system font; what the windows say speaks Schibsted Grotesk. */
+:root {
+  color-scheme: light;
+  --desk: #d6dfea;
+  --wall: url("../assets/wall.svg");
+  --top: #f6f8fb;
+  --lift: 0 0 0 1px #10142014, 0 1px 2px #1014200f, 0 20px 44px -26px #1c2a4466;
+  --top-text: #16181e;
+  --key: #16181e;
+  --key-text: #fff;
+  --key-name: #c3c7d1;
+  --lip: #b9bdc7;
+  --chrome-text: #6b707c;
+  --light-off: #00000026;
+  --dim: #8b909c;
+  --paper: #fff;
+  --ink: #16181e;
+  --soft: #4b505c;
+  --rule: #e4e6ea;
+  --mark: #ffc247;
+  /* The app's own marigold for lines, its wash behind them, and what it writes on marigold (Theme.swift, Graphite). */
+  --mark-line: #d8930a;
+  --mark-wash: #f4ae1c33;
+  --mark-ink: #241800;
+  --pale: #fff1cf;
+  --fill: #eef0f4;
+  --sunk: #f4f5f8;
+  /* A control that is not the main one. */
+  --edge: 0 0 0 1px #10142021, 0 1px 2px #1014201a;
+  --chrome: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --voice: "Schibsted Grotesk Variable", var(--chrome);
+  --menubar: 38px;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* The app's window spring: response 0.48, damping 0.86. */
+  --spring: linear(0, 0.047, 0.155, 0.288, 0.424, 0.549, 0.658, 0.748, 0.82, 0.876, 0.918, 0.948, 0.97, 0.984, 0.994, 1,
+    1.003, 1.004, 1.005, 1.005, 1.004, 1.004, 1.003, 1.002, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--menubar); background: var(--desk); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+/* The wallpaper stays put while the page moves over it. */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--desk) var(--wall) repeat; }
+body {
+  margin: 0;
+  overflow-x: clip;
+  color: var(--ink);
+  font: 400 1.0625rem/1.5 var(--voice);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, p, dl, dd { margin: 0; }
+a { color: inherit; text-underline-offset: 0.18em; }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+.sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--mark); padding: 8px 14px; border-radius: 8px; }
+.skip:focus { top: 6px; }
+
+/* Menu bar */
+.menubar {
+  position: sticky;
+  top: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  height: var(--menubar);
+  padding: 0 14px;
+  background: var(--top);
+  color: var(--top-text);
+  font: 400 0.84rem/1 var(--chrome);
+}
+.menubar a { text-decoration: none; padding: 6px 2px; }
+.menubar a:hover { text-decoration: underline; }
+.menubar a[aria-current="page"] { font-weight: 700; }
+.home { display: flex; align-items: center; gap: 7px; }
+.home img { width: 22px; height: 22px; }
+.menubar nav { display: flex; gap: 20px; }
+.state { margin-left: auto; opacity: 0.65; }
+.extra { display: none; place-items: center; color: inherit; width: 30px; height: 26px; margin-right: -8px; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.extra:hover { background: #7f7f7f33; }
+.extra svg { width: 18px; height: 14px; fill: currentColor; }
+.clock { min-width: 0; font-variant-numeric: tabular-nums; white-space: pre; }
+.live .extra { display: grid; }
+
+/* Windows, before anything moves them */
+.desk { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+.w {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+}
+.w:focus-visible { outline-offset: -3px; }
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 32px;
+  padding: 0 12px;
+  font: 600 0.78rem/1 var(--chrome);
+  color: var(--chrome-text);
+  user-select: none;
+  white-space: nowrap;
+}
+.bar > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lights { flex: none; display: flex; gap: 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: var(--light-off); }
+.w[data-focused] .bar { color: var(--ink); }
+.w[data-focused] .lights i:nth-child(1) { background: #ff5f57; }
+.w[data-focused] .lights i:nth-child(2) { background: #febc2e; }
+.w[data-focused] .lights i:nth-child(3) { background: #28c840; }
+.body { flex: 1; min-height: 0; container-type: inline-size; }
+.pad { display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; padding: 22px; }
+
+/* The introduction */
+.logo { width: 76px; height: 76px; margin-left: -6px; }
+h1 {
+  max-width: 6.4em;
+  font-weight: 800;
+  font-size: clamp(2.6rem, 13cqw, 3.8rem);
+  line-height: 0.94;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+h1 .rise { display: inline-block; animation: rise 0.5s var(--out) both; }
+@keyframes rise { from { opacity: 0; translate: 0 0.32em; } }
+.lede { max-width: 36ch; color: var(--soft); font-size: 1.0625rem; text-wrap: pretty; }
+.controls { display: none; align-items: center; gap: 20px; }
+.keys { display: flex; gap: 7px; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 12px; }
+.keys kbd {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  width: 68px;
+  height: 66px;
+  padding: 9px 10px 8px;
+  border-radius: 12px;
+  background: var(--key);
+  color: var(--key-text);
+  font-family: var(--chrome);
+  box-shadow: 0 5px 0 var(--lip);
+  translate: 0 -3px;
+  transition: translate 0.09s, box-shadow 0.09s;
+}
+.keys kbd b { font-size: 1.35rem; font-weight: 500; line-height: 1; }
+.keys kbd small { align-self: flex-start; font-size: 0.68rem; line-height: 1; color: var(--key-name); }
+.keys:active kbd, .keys kbd.down { translate: 0 1px; box-shadow: 0 1px 0 var(--lip); }
+.keys kbd.down { background: var(--mark); color: #16181e; }
+.keys kbd.down small { color: #16181e; }
+.then { display: grid; justify-items: start; gap: 4px; font-size: 0.92rem; color: var(--soft); white-space: nowrap; }
+.then a { color: var(--ink); font-weight: 700; }
+.back {
+  border: 0;
+  background: none;
+  padding: 3px 0;
+  cursor: pointer;
+  font: 700 0.92rem/1.2 var(--voice);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.back:disabled { cursor: default; text-decoration: none; color: var(--dim); }
+.on-phone { color: var(--soft); font-size: 0.95rem; }
+.try { display: none; }
+
+/* The app. In a small window only its picture of the screen shows (x 510 to 1742, y 197 to 993 of the 2360 by 1480
+   source); a large window has room for the whole app. */
+/* The app picture sits on its own window grey, so the crop has no visible edge. */
+.w-app { background: #e9eaee; }
+.shot { position: relative; flex: 1; min-height: 0; aspect-ratio: 1232 / 820; overflow: hidden; container-type: size; }
+.shot img {
+  --iw: min((100cqw - 20px) * 1.915, (100cqh - 14px) * 2.961);
+  position: absolute;
+  width: var(--iw);
+  max-width: none;
+  height: auto;
+  left: calc(50cqw - var(--iw) * 0.4775);
+  top: calc(50cqh - var(--iw) * 0.2521 - 3px);
+  clip-path: inset(13.2% 26.1% 32.8% 21.5% round 0.6%);
+  user-select: none;
+}
+@container (min-width: 720px) {
+  .shot img {
+    --iw: min(100cqw, 159cqh);
+    left: calc(50cqw - var(--iw) * 0.5);
+    top: calc(50cqh - var(--iw) * 0.3135);
+    clip-path: inset(4.2% 2px 2px 2px);
+  }
+}
+/* Filling the width, the app's darker sidebar carries on above and below the screenshot. */
+@container (min-width: 720px) and (max-aspect-ratio: 159 / 100) {
+  .shot picture, .shot img { z-index: 1; }
+  .shot::before { content: ""; position: absolute; inset: 0 81.1% 0 0; background: #e2e4e9; }
+}
+
+/* Download: the one thing a Mac user does with a new app */
+.w-get h2 { font-weight: 800; font-size: clamp(1.9rem, 9cqw, 2.8rem); line-height: 0.98; letter-spacing: -0.03em; text-wrap: balance; }
+.install { --size: 76px; display: flex; justify-content: center; align-items: flex-start; gap: calc(var(--size) * 0.3); padding: 12px 0; }
+.install figure { display: grid; justify-items: center; gap: 4px; margin: 0; font: 500 0.78rem/1.2 var(--chrome); }
+.install img { display: block; width: var(--size); height: var(--size); }
+.arrow { width: calc(var(--size) * 1.1); height: calc(var(--size) * 0.22); margin-top: calc(var(--size) * 0.39); fill: none; stroke: var(--mark-line); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.arrow path { vector-effect: non-scaling-stroke; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-weight: 600; font-size: 0.98rem; }
+/* The main button is the app's Arrange button: marigold, with its darker lower edge. */
+.button { display: inline-block; padding: 11px 20px; border-radius: 8px; background: var(--mark); box-shadow: 0 2px 0 #b98616; color: var(--mark-ink); font-weight: 700; text-decoration: none; }
+.button:active { translate: 0 1px; box-shadow: 0 1px 0 #b98616; }
+
+/* Facts, laid out like a Get Info panel */
+.w-info .pad { justify-content: flex-start; font-family: var(--chrome); font-size: 0.86rem; line-height: 1.35; }
+.who { display: flex; align-items: center; gap: 0.8em; padding-bottom: 0.7em; border-bottom: 1px solid var(--rule); }
+.who img { width: 3.2em; height: 3.2em; margin-left: -0.2em; }
+.who strong { display: block; font-size: 1.15em; }
+.who span { color: var(--soft); }
+.group h2 { margin: 0 0 0.35em; font-size: 0.92em; font-weight: 700; }
+.group dl { display: grid; grid-template-columns: 9.4em minmax(0, 1fr); column-gap: 0.9em; row-gap: 0.28em; }
+.group dt { color: var(--soft); text-align: right; }
+
+/* The shape map */
+.hud { display: none; }
+
+/* A Mac sized screen: one desk that fills the window */
+@media (min-width: 761px) and (min-height: 600px) {
+  .desk {
+    display: grid;
+    grid-template-columns: minmax(0, 69fr) minmax(0, 31fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    height: calc(100svh - var(--menubar));
+  }
+  .w-hello { grid-row: 1 / -1; }
+  .body { container-type: size; }
+  .pad { height: 100%; padding: clamp(14px, min(4.4cqw, 7cqh), 56px); gap: clamp(8px, 2.6cqh, 22px); }
+  .shot { aspect-ratio: auto; }
+
+  .w-hello .logo { width: clamp(56px, min(11cqw, 15cqh), 120px); height: auto; aspect-ratio: 1; margin-bottom: auto; }
+  h1 { font-size: clamp(1.6rem, min(12.4cqw, 15.2cqh), 9rem); }
+  .lede { font-size: clamp(0.95rem, min(2.2cqw, 3.2cqh), 1.35rem); }
+  .on-phone { display: none; }
+  .w-get h2 { font-size: clamp(1.35rem, min(7.4cqw, 15cqh), 5rem); }
+  .w-get .pad { justify-content: space-between; padding: clamp(14px, min(5cqw, 7cqh), 48px); gap: 6px; }
+  .install { --size: clamp(40px, min(14cqw, 27cqh), 168px); padding: 0; }
+  .w-info .pad { justify-content: center; gap: 0.85em; font-size: clamp(0.8rem, min(2.9cqw, 4.1cqh), 1.35rem); padding-block: clamp(8px, 4cqh, 40px); }
+
+  @container (min-aspect-ratio: 2 / 1) {
+    h1 { max-width: 11.4em; font-size: clamp(1.6rem, min(8.4cqw, 17cqh), 9rem); }
+  }
+  @container (max-height: 310px) {
+    .w-info .general { display: none; }
+  }
+  @container (max-height: 190px) {
+    .w-info .who { display: none; }
+    .install { display: none; }
+    .w-get .pad { justify-content: flex-end; }
+  }
+  @container (max-height: 440px) {
+    .w-hello .logo { display: none; }
+    .keys kbd { width: 44px; height: 42px; padding: 0; align-items: center; justify-content: center; }
+    .keys kbd small { display: none; }
+    .keys kbd b { font-size: 1.1rem; }
+    .then > a { display: none; }
+  }
+  @container (max-height: 320px) {
+    .lede { display: none; }
+  }
+
+  /* JavaScript takes the windows out of the grid and places them itself. */
+  .live .controls { display: flex; }
+  .live .try { display: inline; }
+  /* The planner keeps its own gap at the edges, so the desk adds none. */
+  .live .desk { display: block; padding: 0; container-type: size; overflow: hidden; }
+  .live .w {
+    position: absolute;
+    left: 0;
+    top: 0;
+    translate: calc(var(--x, 0) * 100cqw) calc(var(--y, 0) * 100cqh);
+    width: calc(var(--w, 0.5) * 100cqw);
+    height: calc(var(--h, 0.5) * 100cqh);
+    transition: translate 0.62s var(--spring) var(--delay, 0ms), width 0.62s var(--spring) var(--delay, 0ms),
+      height 0.62s var(--spring) var(--delay, 0ms);
+  }
+  .live .w.held { transition: none; }
+  .live .bar, .live .shot { cursor: grab; touch-action: none; }
+  .live .w.held .bar, .live .w.held .shot { cursor: grabbing; }
+
+  /* The heap, painted before the script runs. */
+  .live.messy .w { transition: none; }
+  .live.messy .w-app { --x: 0.47; --y: 0.04; --w: 0.48; --h: 0.56; z-index: 1; }
+  .live.messy .w-info { --x: 0.025; --y: 0.46; --w: 0.29; --h: 0.5; z-index: 2; }
+  .live.messy .w-get { --x: 0.62; --y: 0.5; --w: 0.33; --h: 0.44; z-index: 3; }
+  .live.messy .w-hello { --x: 0.14; --y: 0.1; --w: 0.54; --h: 0.76; z-index: 4; }
+
+  /* The windows open one after another, as a mess does: the app, its info, the download, then the page itself. */
+  .live.intro .desk .w { animation: open 0.38s var(--out) both; }
+  .live.intro .desk .w-app { animation-delay: 0.12s; }
+  .live.intro .desk .w-info { animation-delay: 0.3s; }
+  .live.intro .desk .w-get { animation-delay: 0.48s; }
+  .live.intro .desk .w-hello { animation-delay: 0.66s; }
+  @keyframes open { from { opacity: 0; scale: 0.88; } }
+
+  .live .hud {
+    position: absolute;
+    left: 50%;
+    bottom: 20px;
+    z-index: 90;
+    display: flex;
+    gap: 6px;
+    padding: 8px;
+    translate: -50% 8px;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 0 0 1px #1014201f, 0 24px 50px -20px #1c2a448c;
+    color: var(--soft);
+    font: 500 0.7rem/1 var(--chrome);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s, translate 0.2s;
+  }
+  .live .hud.shown { opacity: 1; translate: -50% 0; }
+  .hud .entry { display: grid; justify-items: center; gap: 7px; padding: 8px; border-radius: 8px; }
+  .hud .entry.on { background: var(--fill); color: var(--ink); }
+  .hud .thumb { position: relative; width: 62px; height: 38px; }
+  .hud .thumb i { position: absolute; border: 1px solid transparent; border-radius: 3px; background: #c9ced8; background-clip: padding-box; }
+  .hud .entry.on .thumb i { background-color: #16181e; }
+  .hud .entry.on .thumb i:first-child { background: var(--mark); }
+}
+
+/* Section 2: what a press does. Stills first; the pinned desk replaces them on a Mac sized screen. */
+.moves { position: relative; }
+.stage { display: none; }
+.stills { display: grid; gap: 12px; margin: 0; padding: 0 12px 12px; list-style: none; }
+.still { display: grid; gap: 8px; padding: 22px; border-radius: 12px; background: var(--paper); box-shadow: var(--lift); }
+.still h3 { margin: 0; font-weight: 800; font-size: 1.7rem; line-height: 1; letter-spacing: -0.03em; }
+.still p { color: var(--soft); }
+.mini { position: relative; aspect-ratio: 400 / 260; margin-top: 8px; border-radius: 8px; background: var(--desk); }
+.mini .box { position: absolute; display: grid; place-items: center; overflow: hidden; border-radius: 6px; background: var(--paper); box-shadow: var(--lift); }
+.mini .box img { width: min(48px, 60%); height: auto; }
+.mini .box.on { z-index: 1; outline: 2px solid var(--mark-line); outline-offset: -2px; }
+.mini .dashed { background: var(--mark-wash); border: 2px dashed var(--mark-line); box-shadow: none; }
+
+@media (min-width: 761px) and (min-height: 600px) {
+  .live .stills { display: none; }
+  /* One screen of scrolling for each move after the first. */
+  .live .moves { height: calc(500svh - var(--menubar) * 5); }
+  .live .stage {
+    position: sticky;
+    top: var(--menubar);
+    display: grid;
+    grid-template-columns: minmax(320px, 31fr) minmax(0, 69fr);
+    height: calc(100svh - var(--menubar));
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    margin: 12px 0 12px 12px;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--paper);
+    box-shadow: var(--lift);
+  }
+  .telling { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: clamp(10px, 2.2vh, 22px); padding: clamp(14px, 2.4vw, 32px); }
+  .say { margin-bottom: 0; font-weight: 800; font-size: clamp(1.9rem, min(3.9vw, 7.4vh), 4.4rem); line-height: 0.96; letter-spacing: -0.04em; text-wrap: balance; }
+  .say .rise { display: inline-block; animation: rise 0.5s var(--out) both; }
+  .text { max-width: 34ch; min-height: 3em; color: var(--soft); text-wrap: pretty; }
+  .telling .keys { align-self: flex-start; margin: 4px 0; }
+  .telling .keys kbd { width: clamp(52px, 4.4vw, 68px); height: clamp(50px, 7.2vh, 66px); }
+  /* Shift is only part of the shortcut when putting back, so it is only there then. */
+  .telling .keys .shift:not(.on) { display: none; }
+  .keys .shift { background: var(--fill); color: #565b66; }
+  .keys .shift small { color: #565b66; }
+  .keys .shift.on { background: var(--mark); color: #16181e; }
+  .keys .shift.on small { color: #16181e; }
+  .menu { margin: auto -8px -6px; padding: 8px 0 0; list-style: none; border-top: 1px solid var(--rule); font-family: var(--chrome); }
+  .menu button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: clamp(4px, 0.8vh, 8px) 10px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 500 0.9rem/1.2 var(--chrome); cursor: pointer; }
+  .menu small { color: var(--soft); font-size: 0.78rem; }
+  .menu button[aria-current="true"] { background: var(--mark); color: #16181e; }
+  .menu button[aria-current="true"] small { color: #16181e; }
+
+  .screen { position: relative; overflow: hidden; container-type: size; }
+  .outlines { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+  .outline { position: absolute; border: 2.5px dashed var(--mark-line); border-radius: 12px; background: #ffffffa6; animation: rise 0.25s var(--out) both; }
+  /* As in the app, only the lead box is washed with marigold. */
+  .outline:first-child { background: linear-gradient(var(--mark-wash), var(--mark-wash)), #ffffffa6; }
+  .outline b { position: absolute; left: 10px; top: 10px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--mark); color: var(--mark-ink); font: 700 0.95rem/1 var(--chrome); }
+  .outline img { position: absolute; left: 48px; top: 10px; width: 30px; height: 30px; }
+  .cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 30;
+    width: 26px;
+    translate: calc(var(--x, 0.5) * 100cqw) calc(var(--y, 0.5) * 100cqh);
+    fill: #000;
+    stroke: #fff;
+    stroke-width: 2;
+    opacity: 0;
+    pointer-events: none;
+    transition: translate 0.6s var(--out), opacity 0.15s, scale 0.12s;
+  }
+  .cursor.shown { opacity: 1; }
+  .cursor.click { scale: 0.82; }
+}
+
+/* A phone: the windows are stacked, and settle into place as they arrive. */
+@media (max-width: 760px), (max-height: 599px) {
+  .menubar nav { gap: 14px; }
+  .state, .clock { display: none; }
+  .extra { display: none !important; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  /* The windows slide in from beyond the edge; keep that from widening the page. */
+  .desk { overflow-x: clip; }
+  .w { animation: settle 0.9s var(--spring) both; }
+  .w:nth-child(1) { --from: -22px 18px; }
+  .w:nth-child(2) { --from: 26px -10px; animation-delay: 34ms; }
+  .w:nth-child(3) { --from: -18px -14px; animation-delay: 68ms; }
+  .w:nth-child(4) { --from: 20px 16px; animation-delay: 102ms; }
+}
+@keyframes settle { from { translate: var(--from, 0 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation: none !important; }
+}
+
+@media (max-width: 480px) { .menubar nav .more { display: none; } }
+
+.menubar nav a { white-space: nowrap; }
+@media (max-width: 480px) {
+  .menubar, .menubar nav { gap: 13px; }
+}
+
+/* A large external screen: everything grows with it instead of staying laptop sized. */
+@media (min-width: 1900px) and (min-height: 1000px) {
+  html { font-size: clamp(100%, min(0.8vw, 1.5vh), 140%); }
+}
+/* On a phone the icon alone leads home, so the four links have room. */
+@media (max-width: 430px) {
+  .home b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 350px) {
+  .menubar, .menubar nav { gap: 9px; }
+  .menubar { padding: 0 9px; font-size: 0.78rem; }
+}
+
+/* The permissions say what matters on a phone; the rest is told further down. */
+@media (max-width: 760px) {
+  .w-info .general { display: none; }
+}

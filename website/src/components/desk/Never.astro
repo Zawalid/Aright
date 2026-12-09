@@ -1,0 +1,125 @@
+---
+// Section 6: what the app never does, each shown with the thing itself: its log, its permissions, its one web request.
+// The facts follow the app's code and the privacy page; change them together.
+import { Image } from 'astro:assets';
+import AppBody from './AppBody.astro';
+import safari from '../../assets/apps/safari.png';
+import notes from '../../assets/apps/notes.png';
+import messages from '../../assets/apps/messages.png';
+import { area, desk, places, pressLines } from '../../scripts/log';
+import '../../styles/never.css';
+
+const icons = { safari, notes, messages };
+// Without a script the desk is arranged and the log has that press in it.
+const tidy = new Map(places(0).map((p) => [p.id, p.rect]));
+const lines = pressLines('09:00:02.114', 0, true);
+const at = (key: string) => {
+  const r = tidy.get(key)!;
+  return `left:${(r.x / area.w) * 100}%;top:${((r.y - area.y) / area.h) * 100}%;width:${(r.w / area.w) * 100}%;height:${(r.h / area.h) * 100}%`;
+};
+
+const glyphs = {
+  access: '<circle cx="12" cy="5.4" r="1.6"/><path d="M5 9.2c4.6 1.3 9.4 1.3 14 0M12 10.5v4m0 0l-2.8 5.2M12 14.5l2.8 5.2"/>',
+  screen: '<rect x="4" y="5.5" width="16" height="11" rx="1.8"/><circle cx="12" cy="11" r="2.4"/><path d="M9.5 19.5h5"/>',
+  input: '<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M7 10.5h.01M10.5 10.5h.01M14 10.5h.01M17 10.5h.01M8 14h8"/>',
+  disk: '<rect x="4" y="6" width="16" height="12" rx="2.5"/><path d="M7.5 14.5h.01M11 14.5h5.5"/>',
+};
+const never = [
+  { name: 'Screen Recording', glyph: glyphs.screen },
+  { name: 'Input Monitoring', glyph: glyphs.input },
+  { name: 'Full Disk Access', glyph: glyphs.disk },
+];
+---
+<section class="never" id="never" data-never aria-labelledby="never-title">
+  <div class="head">
+    <h2 id="never-title">What it never does.</h2>
+    <p>No account and no analytics. <a href="/privacy">Privacy, in full</a></p>
+  </div>
+
+  <div class="floor">
+    <article class="nw nw-log" aria-labelledby="never-log">
+      <div class="top" aria-hidden="true"><span class="lights"><i /><i /><i /></span><span>aright.log</span></div>
+      <div class="in">
+        <h3 id="never-log">Write down your window titles.</h3>
+        <div class="nv-room" aria-hidden="true">
+          <div class="nv-desk">
+            {desk.map((w) => (
+              <div class="nv-win" data-nv={w.key} style={at(w.key)}>
+                <span class="title">
+                  <span class="lights"><i /><i /><i /></span>
+                  <Image class="bar-icon" src={icons[w.key]} widths={[40, 80]} sizes="18px" alt="" />
+                  <b>{w.title}</b>
+                </span>
+                <AppBody app={w.key} about="private" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <p class="sr">Three windows are open: {desk.map((w) => `${w.name}, called ${w.title}`).join('; ')}.</p>
+        <div class="nv-acts">
+          <button type="button" data-arrange>Arrange them <kbd aria-hidden="true">&#8963;&#8997;A</kbd></button>
+          <button type="button" data-undo>Put back</button>
+        </div>
+        <div class="log" data-log tabindex="0" role="group" aria-label="What the press log says">
+          {lines.map((line, i) => (
+            <span class:list={['ln', { sub: i }]}>{line.before}{line.app && <mark>{line.app}</mark>}{line.after}</span>
+          ))}
+        </div>
+        <p class="foot">The log, in its own wording: app names and positions, no titles. It stays in Library, Logs, on your Mac.</p>
+      </div>
+    </article>
+
+    <article class="nw nw-asks" aria-labelledby="never-asks">
+      <div class="top" aria-hidden="true"><span class="lights"><i /><i /><i /></span><span>Privacy &amp; Security</span></div>
+      <div class="in">
+        <h3 id="never-asks">Look at your screen.</h3>
+        <ul class="rows">
+          <li>
+            <svg class="tile access" viewBox="0 0 24 24" aria-hidden="true" set:html={glyphs.access} />
+            <span>Accessibility</span>
+            <button type="button" class="switch" role="switch" aria-checked="true" aria-label="Accessibility for Aright" data-trust></button>
+          </li>
+          {never.map(({ name, glyph }) => (
+            <li>
+              <svg class="tile" viewBox="0 0 24 24" aria-hidden="true" set:html={glyph} />
+              <span>{name}</span>
+              <em>Never asked</em>
+            </li>
+          ))}
+        </ul>
+        <p class="foot" data-trust-says data-off="Switched off, Aright can move nothing. Try Arrange them now.">
+          With Accessibility it sees which windows are open and what they are called, and moves them. It leaves alone
+          dialogs, panels, full screen, hidden, minimized and fixed size windows, and apps you ignore.
+        </p>
+      </div>
+    </article>
+
+    <article class="nw nw-net" aria-labelledby="never-net">
+      <div class="top" aria-hidden="true"><span class="lights"><i /><i /><i /></span><span>Updates</span></div>
+      <div class="in">
+        <h3 id="never-net">Go online, except for updates.</h3>
+        <ul class="rows">
+          <li class="plain">
+            <span>Check every day</span>
+            <button type="button" class="switch" role="switch" aria-checked="false" aria-label="Check for updates every day" data-daily></button>
+          </li>
+          <li class="plain">
+            <span>Or only when you ask</span>
+            <button type="button" class="small" data-check>Check now</button>
+          </li>
+        </ul>
+        <div class="sent">
+          <b>Sent from your Mac</b>
+          <ul data-sent><li class="none">Nothing.</li></ul>
+        </div>
+        <p class="foot">
+          It asks GitHub whether there is a newer version, with no details about your Mac. Nothing is installed until you
+          say so.
+        </p>
+      </div>
+    </article>
+  </div>
+  <script>
+    import '../../scripts/never';
+  </script>
+</section>

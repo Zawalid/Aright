@@ -1,0 +1,78 @@
+---
+import DeskLayout from '../layouts/DeskLayout.astro';
+import Doc from '../components/desk/Doc.astro';
+import { releaseLinks, site, version } from '../data/site';
+
+const contents = [
+  { id: 'first', label: 'First install' },
+  { id: 'updating', label: 'Updating' },
+  { id: 'removing', label: 'Removing it' },
+  { id: 'files', label: 'Where it keeps things' },
+];
+---
+<DeskLayout
+  title="Install Aright on your Mac"
+  description="How to install Aright: open it the first time with Open Anyway, allow Accessibility, update it, remove it, and where it keeps its files."
+>
+  <Doc
+    title="Install Aright"
+    name="Install"
+    lead={`macOS ${site.minimumMacOS} or later. Version ${version} is a beta, checked so far only on macOS 26.`}
+    contents={contents}
+  >
+    <p slot="head">
+      {!releaseLinks && <><strong>There is nothing to download yet.</strong> The first beta is not out; these are the steps it will take. </>}
+      <a href="/#install">Try the steps</a>
+    </p>
+
+    <h2 id="first">First install</h2>
+    <ol>
+      <li>
+        {releaseLinks ? (
+          <><a href={releaseLinks.download}>Download Aright.dmg</a>, open it and drag Aright to Applications.</>
+        ) : (
+          <>Open the disk image and drag Aright to Applications.</>
+        )}
+      </li>
+      <li>Open Aright. macOS says it cannot check the app, because Aright is not notarized by Apple. Click <strong>Done</strong>.</li>
+      <li>Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>, scroll down and click <strong>Open Anyway</strong>. You do this once. On macOS 14, right-click the app and choose <strong>Open</strong> instead.</li>
+      <li>Allow <strong>Accessibility</strong> when asked. macOS requires it before one app can move another app's windows.</li>
+      <li>Press <kbd>&#8963;</kbd> <kbd>&#8997;</kbd> <kbd>A</kbd>.</li>
+    </ol>
+
+    <h3>If you prefer the Terminal</h3>
+    <p>This removes the quarantine mark that makes macOS stop the app. Do it only for a copy you trust.</p>
+    <pre tabindex="0"><code>xattr -dr com.apple.quarantine /Applications/Aright.app</code></pre>
+
+    {releaseLinks && (
+      <>
+        <h3>Check the download</h3>
+        <p>Each release carries a <a href={releaseLinks.checksum}>checksum</a>. With both files in the same folder:</p>
+        <pre tabindex="0"><code>shasum -a 256 -c Aright.dmg.sha256</code></pre>
+      </>
+    )}
+
+    <h2 id="updating">Updating</h2>
+    <p>Aright can check for a new version once a day, only if you allow it. It shows what is new and waits for you before installing. You can also check from the app whenever you like, or replace it with a newer copy yourself.</p>
+    <p>If an update leaves Accessibility looking switched on while Aright cannot move windows, remove Aright from that list and let it add itself again.</p>
+
+    <h2 id="removing">Removing it</h2>
+    <ol>
+      <li>Quit Aright from its menu bar icon.</li>
+      <li>Move Aright from Applications to the Trash.</li>
+      <li>Remove it from System Settings, Privacy &amp; Security, Accessibility.</li>
+      <li>To remove its data too, delete the folders below and run <code>defaults delete com.zawalid.aright</code>.</li>
+    </ol>
+
+    <h2 id="files">Where it keeps things</h2>
+    <table>
+      <thead><tr><th scope="col">What</th><th scope="col">Where</th></tr></thead>
+      <tbody>
+        <tr><td>Your shapes, layouts and automations, and the files start commands run from</td><td><code>~/Library/Application Support/Aright/</code></td></tr>
+        <tr><td>A log of each press: app names and positions, never window titles</td><td><code>~/Library/Logs/Aright/aright.log</code></td></tr>
+        <tr><td>Your settings</td><td>macOS preferences, <code>com.zawalid.aright</code></td></tr>
+      </tbody>
+    </table>
+    {releaseLinks && <p>Something not working? <a href={releaseLinks.issues}>Report it on GitHub</a>.</p>}
+  </Doc>
+</DeskLayout>

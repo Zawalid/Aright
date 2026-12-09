@@ -1,0 +1,47 @@
+/* Section 5. The app's windows spread on the desk, each with its name, as Mission Control shows them. */
+.apps { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+.apps .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 48px; padding: 28px 12px 8px; }
+.apps h2 { font-weight: 800; font-size: clamp(2.2rem, min(5vw, 9vh), 4.8rem); line-height: 0.96; letter-spacing: -0.04em; text-wrap: balance; }
+.told { display: flex; align-items: flex-end; justify-content: flex-end; gap: 16px; flex: 1 1 320px; min-height: 3.1em; }
+.told p { max-width: 48ch; padding-bottom: 2px; color: var(--soft); text-wrap: pretty; }
+.told button { flex: none; height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--paper); box-shadow: var(--edge); color: var(--ink); font: 600 0.9rem/1 var(--chrome); cursor: pointer; }
+.told button[hidden] { display: none; }
+
+.spread { display: grid; gap: 22px; }
+.page { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; min-height: 0; margin: 0; }
+.cell { display: grid; place-items: end center; width: 100%; }
+.page a { display: block; width: 100%; border-radius: 1.36% / 2.16%; box-shadow: var(--lift); }
+.page img { display: block; width: 100%; height: auto; }
+/* The menu panel's picture is only its tiles, so the shadow follows their outline. */
+.page-menu a { max-width: 360px; box-shadow: none; border-radius: 0; filter: drop-shadow(0 14px 18px #1c2a4433) drop-shadow(0 1px 1px #1014201f); }
+.page-menu a:focus-visible { border-radius: 24px; outline-offset: 6px; }
+.page figcaption { font: 600 0.84rem/1 var(--chrome); color: var(--ink); }
+
+@media (min-width: 761px) and (min-height: 600px) {
+  .apps { height: calc(100svh - var(--menubar)); }
+  /* The page that shows a press is large enough to read; the other three sit under it. */
+  .spread { flex: 1; min-height: 0; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 0.8fr); grid-template-rows: minmax(0, 2.1fr) minmax(0, 1fr); gap: 16px 20px; padding: 4px 12px 8px; }
+  .page-now { grid-column: 1 / 4; grid-row: 1; }
+  .page-shapes { grid-column: 1; grid-row: 2; }
+  .page-layouts { grid-column: 2; grid-row: 2; }
+  .page-automations { grid-column: 3; grid-row: 2; }
+  .page-menu { grid-column: 4; grid-row: 1 / 3; }
+  .cell { flex: 1; min-height: 0; place-items: center; container-type: size; }
+  .page a { width: min(100cqw, 100cqh * 2360 / 1480); transform-origin: 0 0; cursor: zoom-in; transition: transform 0.55s var(--spring), opacity 0.2s, box-shadow 0.2s; }
+  .page-menu a { width: min(100cqw, 100cqh * 640 / 1092); max-width: none; }
+  .page a:hover { box-shadow: 0 0 0 3px var(--mark), 0 20px 44px -26px #1c2a4466; }
+  .page-menu a:hover { box-shadow: none; filter: drop-shadow(0 0 3px var(--mark)) drop-shadow(0 14px 18px #1c2a4433); }
+  .page figcaption { transition: opacity 0.2s; }
+  .front a, .leaving a { position: relative; z-index: 5; }
+  .front a { cursor: zoom-out; }
+  .front a:hover { box-shadow: var(--lift); }
+  .behind a { opacity: 0; pointer-events: none; }
+  .looking figcaption { opacity: 0; }
+}
+
+/* A phone cannot show the whole window readably, so it shows the middle of it: the picture of the screen and the
+   controls under it. The link still opens all of it. The figures are pixels of the 2360 by 1480 picture. */
+@media (max-width: 760px) {
+  .page:not(.page-menu) a { aspect-ratio: 1320 / 1420; overflow: hidden; border-radius: 12px; background: #e9eaee; }
+  .page:not(.page-menu) img { width: calc(2360 / 1320 * 100%); max-width: none; margin: calc(-50 / 1320 * 100%) 0 0 calc(-466 / 1320 * 100%); }
+}

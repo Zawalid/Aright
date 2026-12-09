@@ -1,0 +1,102 @@
+---
+// Section 4: layouts and automations as one sentence the visitor can change, acted out on a desk with a Dock.
+import { Image, getImage } from 'astro:assets';
+import Choose from './Choose.astro';
+import AppBody from './AppBody.astro';
+import { dock, layouts, triggers, type Id } from '../../scripts/layouts';
+import finder from '../../assets/apps/finder.png';
+import safari from '../../assets/apps/safari.png';
+import chrome from '../../assets/apps/chrome.png';
+import claude from '../../assets/apps/claude.png';
+import terminal from '../../assets/apps/terminal.png';
+import notes from '../../assets/apps/notes.png';
+import messages from '../../assets/apps/messages.png';
+import facetime from '../../assets/apps/facetime.png';
+import music from '../../assets/apps/music.png';
+import '../../styles/layouts.css';
+
+const icons: Record<Id, ImageMetadata> = { finder, safari, chrome, claude, terminal, notes, messages, facetime, music };
+// What stands beside each choice in its menu.
+const line = (paths: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+const marks: Record<string, string> = {
+  screen: line('<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/>'),
+  time: line('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  wake: line('<path d="M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z"/>'),
+  keys: line('<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>'),
+};
+const call = (await getImage({ src: facetime, width: 64, height: 64 })).src;
+const starts = Object.entries(triggers).map(([key, t]) => ({
+  value: key,
+  label: t.says,
+  art: key === 'app' ? { src: call } : { svg: marks[key] ?? '' },
+}));
+// Each layout is drawn as its own boxes, as the app's sidebar does.
+const opens = Object.entries(layouts).map(([key, l]) => ({
+  value: key,
+  label: l.name,
+  note: l.keys ?? undefined,
+  art: {
+    svg: `<svg viewBox="0 0 30 21">${l.places.map(({ rect: r }, i) => `<rect x="${r.x * 30 + 0.75}" y="${r.y * 21 + 0.75}" width="${r.w * 30 - 1.5}" height="${r.h * 21 - 1.5}" rx="2" fill="${i ? '#c3c8d2' : '#d8930a'}"/>`).join('')}</svg>`,
+  },
+}));
+// Without a script the desk shows the Shipping layout open.
+const shown = new Map(layouts.shipping.places.map((p) => [p.id, p]));
+---
+<section class="day" id="layouts" data-day aria-labelledby="day-title">
+  <h2 class="sr" id="day-title">Layouts and automations</h2>
+
+  <div class="head">
+    <p class="sentence">
+      When{' '}
+      <span class="keep"><Choose name="when" label="What starts it" options={starts} />,</span>{' '}
+      open{' '}
+      <span class="keep"><Choose name="open" label="Which layout it opens" options={opens} />.</span>
+    </p>
+    <div class="under">
+      <p class="about">
+        A layout puts your apps where you like them, opens your pages and start command, and hides the rest. An
+        automation opens it for you.
+      </p>
+      <div class="acts">
+        <button type="button" data-run>Run it again</button>
+        <button type="button" data-end>{triggers.screen.end}</button>
+        <kbd data-keys hidden></kbd>
+      </div>
+    </div>
+  </div>
+
+  <div class="floor" aria-hidden="true">
+    <div class="windows" data-windows>
+      {dock.map(({ id, name }) => {
+        const place = shown.get(id);
+        const r = place?.rect;
+        return (
+          <div
+            class:list={['lw', { away: !place }]}
+            data-win={id}
+            style={r ? `left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%` : undefined}
+          >
+            <span class="full">
+              <span class="title">
+                <span class="lights"><i /><i /><i /></span>
+                <Image class="bar-icon" src={icons[id]} widths={[40, 80]} sizes="18px" alt="" />
+                <span data-title>{place?.title ?? name}</span>
+              </span>
+              <AppBody app={id} />
+            </span>
+          </div>
+        );
+      })}
+    </div>
+    <div class="dock">
+      {dock.map(({ id }) => (
+        <span class:list={['app', { running: shown.has(id) }]} data-dock={id}>
+          <Image src={icons[id]} widths={[96, 192]} sizes="52px" alt="" />
+        </span>
+      ))}
+    </div>
+  </div>
+  <script>
+    import '../../scripts/open-layout';
+  </script>
+</section>

@@ -1,0 +1,76 @@
+---
+// Section 5: the app itself, spread out the way Mission Control spreads windows. Each picture is a link to its full
+// size, so it works without a script and on a phone; on a Mac sized screen a click brings it forward instead.
+import { Image, getImage } from 'astro:assets';
+import now from '../../assets/shots/now-real.png';
+import shapes from '../../assets/shots/shapes-real.png';
+import layouts from '../../assets/shots/layouts-real.png';
+import automations from '../../assets/shots/automations-real.png';
+import menu from '../../assets/shots/menu-float.png';
+import '../../styles/app-pages.css';
+
+const pages = [
+  {
+    key: 'now',
+    name: 'Now',
+    src: now,
+    alt: 'The Now page: a map of the screen with the window in use large and two beside it, a row of shapes and the settings for width and gap.',
+    says: 'What the next press will do. Drag one app onto another to swap them, pick a shape, set the main width, the gap and how many windows get a place.',
+  },
+  {
+    key: 'shapes',
+    name: 'Shapes',
+    src: shapes,
+    alt: 'The Shapes page: a shape of three boxes, for the current window, a browser and any terminal.',
+    says: 'The shapes you made. Cut boxes, drag the lines between them and say what goes in each.',
+  },
+  {
+    key: 'layouts',
+    name: 'Layouts',
+    src: layouts,
+    alt: 'The Layouts page: a layout called Shipping with three apps, a folder, a web page and a command to open with it.',
+    says: 'Whole setups: where apps sit, the folders, pages and start command that open with them, and what gets hidden.',
+  },
+  {
+    key: 'automations',
+    name: 'Automations',
+    src: automations,
+    alt: 'The Automations page: when a screen is connected, open a layout and play sound through its speakers.',
+    says: 'What opens a layout for you, what happens next, and whether to put things back afterwards.',
+  },
+  {
+    key: 'menu',
+    name: 'Menu bar',
+    src: menu,
+    alt: 'The menu bar panel: the current shape, Arrange, Put back, how the front app likes to sit, Draw and Open Aright.',
+    says: 'The panel under the menu bar icon: your shape, Arrange, Put back, and how the front app likes to sit.',
+  },
+];
+const full = await Promise.all(pages.map((p) => getImage({ src: p.src, format: 'webp' })));
+const rest = 'Four pages and a menu bar panel. Click one to look closer.';
+---
+<section class="apps" id="app" data-apps aria-labelledby="app-title">
+  <div class="head">
+    <h2 id="app-title">All of it, on one desk.</h2>
+    <div class="told">
+      <p data-told data-rest={rest}>{rest}</p>
+      <button type="button" data-back hidden>Show all</button>
+    </div>
+  </div>
+
+  <div class="spread" data-spread>
+    {pages.map((page, i) => (
+      <figure class:list={['page', `page-${page.key}`]} data-page data-says={page.says}>
+        <div class="cell">
+          <a href={full[i]!.src} data-look>
+            <Image src={page.src} widths={page.key === 'menu' ? [320, 640] : [800, 1500, 2360]} sizes={page.key === 'menu' ? '(min-width: 761px) 30vw, 90vw' : '(min-width: 761px) 70vw, 100vw'} alt={page.alt} />
+          </a>
+        </div>
+        <figcaption>{page.name}</figcaption>
+      </figure>
+    ))}
+  </div>
+  <script>
+    import '../../scripts/spread';
+  </script>
+</section>

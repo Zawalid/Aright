@@ -1,0 +1,151 @@
+---
+// What is inside each window on the desks. Type keeps its size and the window clips it, as a real one does, so
+// nothing is ever scaled. All of it is decoration: the section around it says what matters in words.
+import { releases } from '../../data/changelog';
+import { planner } from '../../data/code';
+import type { Id } from '../../scripts/layouts';
+import '../../styles/bodies.css';
+
+interface Props {
+  app: Id | 'xcode';
+  /** The things nobody wants written down, for the section about the log. */
+  about?: 'private';
+}
+const { app, about } = Astro.props;
+const secret = about === 'private';
+
+const notes = secret
+  ? { heading: 'Party for Mum', done: ['Book the garden room'], todo: ['Cake from the corner bakery', 'Do not tell her', 'Ask Nadia about photos', 'Candles, the thin ones'] }
+  : { heading: 'This week', done: ['Reply to the landlord', 'Back up the old laptop'], todo: ['Write the release notes', 'Take the screenshots', 'Water the plants', 'Call home on Sunday', 'Return the library books'] };
+
+const thread = secret
+  ? { lines: [['them', 'The rent goes up in January.'], ['me', 'By how much?'], ['them', 'Let us talk on Friday.'], ['me', 'Fine. After six.']] }
+  : { lines: [['them', 'Saturday, the usual place?'], ['me', 'Yes. Eleven?'], ['them', 'Eleven is early for you'], ['me', 'I have a window thing to finish first'], ['them', 'Of course you do'], ['me', 'Bring the charger this time']] };
+
+const files = [
+  ['Boarding pass.pdf', '212 KB'], ['IMG_4021.heic', '2.4 MB'], ['Invoice November.pdf', '88 KB'],
+  ['Keynote draft.key', '18 MB'], ['Meeting notes.md', '4 KB'], ['Receipts', '12 items'], ['Wallpaper.jpg', '3.1 MB'],
+];
+const tracks = [['Slow morning', '3:41'], ['Paper boats', '2:58'], ['Long way round', '4:12'], ['Quiet desk', '3:05'], ['Half light', '3:33'], ['Open window', '5:01'], ['Last train', '2:47']];
+// Deliberately not about Aright: nothing here should look like activity in a repository of its own.
+const pulls = [['Fix the flaky sign in test', '#41'], ['Add a dark theme to settings', '#38'], ['Shorten the welcome copy', '#37'], ['Cache the search results', '#34'], ['Update the build to Node 22', '#29']];
+const shipped = app === 'claude' ? (releases()[0]?.groups[0]?.items.slice(0, 4) ?? []) : [];
+const lines = app === 'xcode' ? planner() : [];
+---
+<div class:list={['ab', `ab-${app}`]} aria-hidden="true">
+  <div class="ab-in">
+    {app === 'xcode' && (
+      <>
+        <ul class="ab-side">
+          <li class="head">Planning</li>
+          <li>Fitting.swift</li><li>LayoutHandles.swift</li><li>LayoutNode.swift</li><li class="on">Planner.swift</li><li>ShapeCatalog.swift</li>
+          <li class="head">Session</li>
+          <li class="head">Shapes</li>
+          <li class="head">Storage</li>
+        </ul>
+        <div class="ab-code">
+          {lines.map((l) => (<span><em>{l.number}</em><code set:html={l.html} /></span>))}
+        </div>
+      </>
+    )}
+
+    {app === 'safari' && !secret && (
+      <>
+        <div class="ab-tools"><b></b><span class="ab-address">aright.zawalid.com</span></div>
+        <div class="ab-page ab-site">
+          <p class="big">Now it’s aright.</p>
+          <p>Aright arranges the windows already open on your Mac with one shortcut.</p>
+          <p class="caps"><kbd>&#8963;</kbd><kbd>&#8997;</kbd><kbd>A</kbd></p>
+        </div>
+      </>
+    )}
+
+    {app === 'safari' && secret && (
+      <>
+        <div class="ab-tools"><b></b><span class="ab-address">lab results</span></div>
+        <div class="ab-page">
+          <p class="title">Blood test results</p>
+          <ul class="ab-table">
+            <li><span>Haemoglobin</span><b>normal</b></li>
+            <li><span>Ferritin</span><b>low</b></li>
+            <li><span>Glucose</span><b>normal</b></li>
+            <li><span>Vitamin D</span><b>low</b></li>
+          </ul>
+        </div>
+      </>
+    )}
+
+    {app === 'notes' && (
+      <div class="ab-page ab-note">
+        <p class="title">{notes.heading}</p>
+        <ul>
+          {notes.done.map((item) => (<li class="done">{item}</li>))}
+          {notes.todo.map((item) => (<li>{item}</li>))}
+        </ul>
+      </div>
+    )}
+
+    {app === 'messages' && (
+      <div class="ab-chat">
+        {thread.lines.map(([from, text]) => (<p class={from}>{text}</p>))}
+        <p class="field">iMessage</p>
+      </div>
+    )}
+
+    {app === 'chrome' && (
+      <>
+        <div class="ab-tools"><b></b><span class="ab-address">github.com/pulls</span></div>
+        <ul class="ab-pulls">
+          {pulls.map(([name, number]) => (<li><i></i><span>{name}</span><em>{number}</em></li>))}
+        </ul>
+      </>
+    )}
+
+    {app === 'claude' && (
+      <div class="ab-claude">
+        <p class="ask">Turn the changelog into release notes.</p>
+        <p>Here is a short version for the first beta:</p>
+        <ul>{shipped.map((item) => (<li>{item.split('. ')[0]?.replace(/\.$/, '')}.</li>))}</ul>
+        <p class="field">Reply</p>
+      </div>
+    )}
+
+    {app === 'terminal' && (
+      <div class="ab-term">
+        <p><b>site %</b> npm run dev</p>
+        <p>&gt; astro dev</p>
+        <p class="gap"><strong>astro</strong> ready in 412 ms</p>
+        <p>Local&nbsp;&nbsp;&nbsp; http://localhost:4321/</p>
+        <p>Network&nbsp; use --host to expose</p>
+        <p class="gap dim">watching for file changes...</p>
+        <p><b>site %</b> <span class="caret"></span></p>
+      </div>
+    )}
+
+    {app === 'finder' && (
+      <>
+        <ul class="ab-side">
+          <li class="head">Favourites</li>
+          <li>AirDrop</li><li>Applications</li><li>Desktop</li><li>Documents</li><li class="on">Downloads</li>
+        </ul>
+        <ul class="ab-files">
+          {files.map(([name, size]) => (<li><i></i><span>{name}</span><em>{size}</em></li>))}
+        </ul>
+      </>
+    )}
+
+    {app === 'music' && (
+      <div class="ab-tracks">
+        <ol>{tracks.map(([name, time], i) => (<li class:list={[{ on: i === 3 }]}><span>{name}</span><em>{time}</em></li>))}</ol>
+      </div>
+    )}
+
+    {app === 'facetime' && (
+      <div class="ab-call">
+        <p class="face">N</p>
+        <p class="name">Nadia</p>
+        <p class="controls"><i></i><i></i><i class="end"></i></p>
+      </div>
+    )}
+  </div>
+</div>

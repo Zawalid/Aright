@@ -1,0 +1,48 @@
+/* Reading pages: contents on one side, the text in a window of its own. */
+.dc { display: grid; gap: 12px; width: 100%; max-width: 1180px; margin-inline: auto; padding: 12px; }
+.dc-head { display: grid; justify-items: start; gap: 14px; padding: clamp(24px, 7vh, 72px) 12px clamp(8px, 3vh, 28px); }
+.dc-head h1 { max-width: none; margin-bottom: 0.06em; font-weight: 850; font-size: clamp(2.8rem, 6vw, 4.8rem); line-height: 0.94; letter-spacing: -0.05em; }
+.dc-head p { max-width: 52ch; color: var(--soft); font-size: clamp(1.1rem, 1.8vw, 1.4rem); line-height: 1.4; text-wrap: pretty; }
+.dc-head strong { color: var(--ink); }
+.dc-desk { display: grid; gap: 12px; align-items: start; }
+.dc-window { min-width: 0; border-radius: 12px; background: var(--paper); box-shadow: var(--lift); }
+.dc-top { display: flex; align-items: center; gap: 14px; height: 32px; padding: 0 12px; color: var(--chrome-text); font: 600 0.78rem/1 var(--chrome); }
+.dc-side ul { display: grid; gap: 2px; margin: 0; padding: 4px 8px 10px; list-style: none; }
+.dc-side a { display: block; padding: 8px 12px; border-radius: 9px; font-weight: 700; font-size: 0.98rem; line-height: 1.3; text-decoration: none; }
+.dc-side a:hover { background: var(--fill); }
+.dc-side a[aria-current="true"] { background: var(--pale); }
+
+.dc-in { max-width: 58rem; padding: clamp(10px, 2vw, 20px) clamp(18px, 5vw, 72px) clamp(32px, 5vw, 72px); }
+.dc-in > :first-child, .dc-in > section:first-child > :first-child { margin-top: 0; }
+.dc-in h2 { margin: 56px 0 0; font-weight: 800; font-size: clamp(1.7rem, 3vw, 2.4rem); line-height: 1.05; letter-spacing: -0.03em; scroll-margin-top: 12px; }
+.dc-in section[id] { scroll-margin-top: 12px; }
+.dc-in h3 { margin: 28px 0 0; font-size: 1.15rem; letter-spacing: -0.01em; }
+.dc-in p, .dc-in ul, .dc-in ol { max-width: 64ch; margin: 14px 0 0; text-wrap: pretty; }
+.dc-in ul { padding-left: 20px; }
+.dc-in li + li { margin-top: 8px; }
+.dc-in a { font-weight: 700; }
+/* Numbered steps, as the home page numbers them. */
+.dc-in ol { padding: 0; list-style: none; counter-reset: step; }
+.dc-in ol li { position: relative; min-height: 28px; padding: 2px 0 2px 44px; counter-increment: step; }
+.dc-in ol li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--fill); font: 700 0.85rem/1 var(--chrome); }
+.dc-in ol li + li { margin-top: 12px; }
+.dc-in kbd { display: inline-block; min-width: 1.8em; padding: 0.12em 0.45em; border-radius: 6px; background: var(--ink); color: #fff; font: 600 0.9em/1.45 var(--chrome); text-align: center; }
+.dc-in code { padding: 0.1em 0.35em; border-radius: 5px; background: var(--fill); font: 0.88em/1.4 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: break-word; }
+.dc-in pre { margin: 16px 0 0; padding: 16px 18px; overflow-x: auto; border-radius: 10px; background: var(--sunk); }
+.dc-in pre code { padding: 0; background: none; overflow-wrap: normal; }
+.dc-in table { width: 100%; margin-top: 18px; border-collapse: collapse; }
+.dc-in th, .dc-in td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.dc-in th { font-size: 0.9rem; color: var(--soft); }
+
+@media (max-width: 560px) {
+  .dc-in thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dc-in table, .dc-in tbody, .dc-in tr, .dc-in td { display: block; }
+  .dc-in tr { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  .dc-in td { padding: 0; border: 0; }
+  .dc-in td + td { margin-top: 8px; }
+}
+@media (min-width: 761px) {
+  .dc-desk { grid-template-columns: minmax(200px, 24fr) minmax(0, 76fr); }
+  .dc-desk.alone { grid-template-columns: minmax(0, 60rem); }
+  .dc-side { position: sticky; top: calc(var(--menubar) + 12px); }
+}

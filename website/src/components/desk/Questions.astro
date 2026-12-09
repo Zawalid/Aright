@@ -1,0 +1,43 @@
+---
+// Section 8: the questions in one search window, as Spotlight shows results: the list on one side, the answer beside it.
+// Without a script, and on a phone, every question is followed by its answer.
+import { faq } from '../../data/faq';
+import '../../styles/questions.css';
+
+const data = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faq.map((item) => ({
+    '@type': 'Question',
+    name: item.question,
+    acceptedAnswer: { '@type': 'Answer', text: item.answer },
+  })),
+};
+---
+<section class="qa" id="questions" data-qa aria-labelledby="qa-title">
+  <div class="head"><h2 id="qa-title">Questions.</h2></div>
+
+  <div class="qa-window">
+    <label class="qa-search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" /></svg>
+      <span class="sr">Search the questions</span>
+      <input type="search" placeholder="Search: free, permission, screens" autocomplete="off" spellcheck="false" data-find />
+    </label>
+    <div class="qa-list">
+      {faq.map((item, i) => (
+        <article class:list={['qa-item', { on: i === 0 }]} data-item>
+          <h3><button type="button" aria-current={i === 0 ? 'true' : undefined}>{item.question}</button></h3>
+          <div class="qa-answer">
+            <p class="qa-asked" aria-hidden="true">{item.question}</p>
+            <p>{item.answer}</p>
+          </div>
+        </article>
+      ))}
+      <p class="qa-none" data-none hidden>Nothing about that here. <a href="/install">Installing</a> and <a href="/privacy">Privacy</a> may have it.</p>
+    </div>
+  </div>
+  <script type="application/ld+json" set:html={JSON.stringify(data)} />
+  <script>
+    import '../../scripts/questions';
+  </script>
+</section>

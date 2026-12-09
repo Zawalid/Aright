@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Voice; font-weight: 400 900; src: url('../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2') format('woff2'); }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { width: 1200px; height: 630px; overflow: hidden; background: #d6dfea url('../src/assets/wall.svg'); color: #16181e; font-family: Voice, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+  .w { position: absolute; display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px #1014201a, 0 24px 48px -28px #1c2a4480; }
+  .bar { flex: none; display: flex; gap: 11px; padding: 18px 20px 0; }
+  .bar i { width: 15px; height: 15px; border-radius: 50%; background: #d9dbe0; }
+  .lead .bar i:nth-child(1) { background: #ff5f57; }
+  .lead .bar i:nth-child(2) { background: #febc2e; }
+  .lead .bar i:nth-child(3) { background: #28c840; }
+  .lead { left: 24px; top: 24px; width: 828px; height: 582px; }
+  .name { position: absolute; left: 52px; top: 66px; display: flex; align-items: center; gap: 18px; font-size: 40px; font-weight: 800; letter-spacing: -0.02em; }
+  .name img { width: 72px; height: 72px; margin-left: -6px; }
+  h1 { position: absolute; left: 52px; top: 166px; font-size: 86px; font-weight: 850; line-height: 0.96; letter-spacing: -0.045em; white-space: nowrap; }
+  p { position: absolute; left: 52px; bottom: 96px; font-size: 28px; color: #4b505c; }
+  .free { bottom: 48px; font-weight: 700; color: #16181e; }
+  .side { left: 876px; width: 300px; align-items: center; justify-content: center; }
+  .side .bar { position: absolute; left: 0; top: 0; }
+  .keys { display: flex; gap: 12px; margin-top: 20px; }
+  .keys b { display: grid; place-items: center; width: 74px; height: 72px; border-radius: 14px; background: #ffc247; box-shadow: 0 6px 0 #b98616; color: #241800; font: 600 32px/1 -apple-system, sans-serif; }
+  .one { top: 24px; height: 285px; }
+  .two { top: 321px; height: 285px; }
+  .apps { display: flex; gap: 10px; margin-top: 20px; }
+  .apps img { width: 82px; height: 82px; }
+</style>
+</head>
+<body>
+  <div class="w lead">
+    <div class="bar"><i></i><i></i><i></i></div>
+    <div class="name"><img src="../src/assets/icon.png" alt="">Aright</div>
+    <h1>One shortcut.<br>Everything in<br>its place.</h1>
+    <p>Arranges the windows you already have open.</p>
+    <p class="free">Free and open source, for macOS.</p>
+  </div>
+  <div class="w side one">
+    <div class="bar"><i></i><i></i><i></i></div>
+    <div class="keys"><b>&#8963;</b><b>&#8997;</b><b>A</b></div>
+  </div>
+  <div class="w side two">
+    <div class="bar"><i></i><i></i><i></i></div>
+    <div class="apps"><img src="../src/assets/apps/xcode.png" alt=""><img src="../src/assets/apps/safari.png" alt=""><img src="../src/assets/apps/notes.png" alt=""></div>
+  </div>
+</body>
+</html>

@@ -18,7 +18,7 @@ struct OnlyIfSection: View {
                 if index > 0 { RowDivider() }
                 HStack(alignment: .top, spacing: 6) {
                     VStack(alignment: .leading, spacing: 6) { content(condition, at: index) }
-                    Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
                         change { $0.conditions.remove(at: index) }
                     } label: {

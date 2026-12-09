@@ -16,6 +16,9 @@ struct AutomationSide: View {
     @State private var copied = false
 
     private static let field = Graphite.sideCard - 28
+    /// What a step's card has left beside its picture and its remove button. A wider choice pushes the card, and the
+    /// whole column with it, out of line.
+    private static let stepField = Graphite.sideCard - 92
 
     var body: some View {
         ScrollViewReader { reader in
@@ -65,14 +68,16 @@ struct AutomationSide: View {
                 if index > 0 { RowDivider() }
                 HStack(alignment: .top, spacing: 10) {
                     IconTile(symbol: step.symbol, side: 28)
-                    VStack(alignment: .leading, spacing: 6) {
-                        content(step, at: index)
-                        note(for: step)
-                        tools(step, at: index)
+                    HStack(alignment: .top, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            content(step, at: index)
+                            note(for: step)
+                            tools(step, at: index)
+                        }
+                        .padding(.top, 5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        remove(index)
                     }
-                    .padding(.top, 5)
-                    Spacer(minLength: 0)
-                    remove(index)
                 }
                 .padding(.leading, 12)
                 .padding(.trailing, 6)
@@ -253,14 +258,14 @@ struct AutomationSide: View {
         switch step {
         case .layout(let id):
             Text(Branding.Copy.layoutStep)
-            choice(state.layouts.first { $0.id == id }?.name ?? Branding.Copy.chooseOne, width: 180) {
+            choice(state.layouts.first { $0.id == id }?.name ?? Branding.Copy.chooseOne, width: Self.stepField) {
                 ForEach(state.layouts) { layout in
                     Button(layout.name) { replace(index, .layout(layout.id)) }
                 }
             }
         case .shape(let id):
             Text(Branding.Copy.shapeStep)
-            choice(state.shapes.first { $0.id == id }?.name ?? Branding.Copy.chooseOne, width: 180) {
+            choice(state.shapes.first { $0.id == id }?.name ?? Branding.Copy.chooseOne, width: Self.stepField) {
                 ForEach(state.shapes) { shape in
                     Button(shape.name) { replace(index, .shape(shape.id)) }
                 }
@@ -309,14 +314,14 @@ struct AutomationSide: View {
             Text(address.absoluteString).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
         case .wait(let seconds):
             Text(Branding.Copy.waitStep)
-            choice(Branding.Copy.waitLength(seconds), width: 180) {
+            choice(Branding.Copy.waitLength(seconds), width: Self.stepField) {
                 ForEach([1, 2, 3, 5, 10, 15, 30, 60, 120, 300], id: \.self) { length in
                     Button(Branding.Copy.waitLength(length)) { replace(index, .wait(seconds: length)) }
                 }
             }
         case .sound(let uid, let name):
             Text(Branding.Copy.soundStep)
-            choice(state.outputs.first { $0.uid == uid }?.name ?? name, width: 180) {
+            choice(state.outputs.first { $0.uid == uid }?.name ?? name, width: Self.stepField) {
                 ForEach(state.outputs, id: \.uid) { output in
                     Button(output.name) { replace(index, .sound(uid: output.uid, name: output.name)) }
                 }

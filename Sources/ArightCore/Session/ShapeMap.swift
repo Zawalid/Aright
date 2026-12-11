@@ -49,9 +49,48 @@ public struct MapEntry: Equatable, Sendable {
     }
 }
 
+/// Why a shape of the person's cannot be used by the next press.
+public enum ShapeReason: Equatable, Sendable {
+    /// More boxes want a window than there are windows on the screen.
+    case needsWindows(needed: Int, open: Int)
+    /// One window insists on more room than its box gives. Sizes in points.
+    case windowTooBig(app: String, needs: CGSize, has: CGSize)
+    /// No single window is too big, but together they do not fit the boxes.
+    case notTogether
+    /// Drawn for the other kind of screen.
+    case otherOrientation(Orientation)
+    /// Meant for one screen, by name, and this is another.
+    case onlyOnScreen(String)
+    /// It would fit, but it is left out of the presses.
+    case leftOut
+    /// It would fit, but it comes out exactly as a shape shown before it.
+    case sameAsAnother
+}
+
+/// A shape of the person's that is not among the entries, and why.
+public struct MapUnavailable: Equatable, Sendable, Identifiable {
+    public let id: UUID
+    public let name: String
+    /// Its place in the order the shapes were made.
+    public let made: Int
+    /// The boxes as fractions of the screen, for drawing it.
+    public let seats: [CGRect]
+    public let reason: ShapeReason
+
+    public init(id: UUID, name: String, made: Int, seats: [CGRect], reason: ShapeReason) {
+        self.id = id
+        self.name = name
+        self.made = made
+        self.seats = seats
+        self.reason = reason
+    }
+}
+
 /// The shapes around a press: those available to the windows now seated, and which one is current.
 public struct ShapeMap: Equatable, Sendable {
     public let entries: [MapEntry]
+    /// The person's other shapes, in the order they were made, each with the reason it is not an entry.
+    public let unavailable: [MapUnavailable]
     public let current: Int
     /// Which group of windows is seated, starting at 1, and how many groups the waiting windows make.
     public let group: Int
@@ -64,9 +103,10 @@ public struct ShapeMap: Equatable, Sendable {
 
     public init(
         entries: [MapEntry], current: Int, group: Int, groups: Int, windows: [WindowID], apps: [String] = [],
-        screen: ScreenID = ScreenID(raw: 0)
+        screen: ScreenID = ScreenID(raw: 0), unavailable: [MapUnavailable] = []
     ) {
         self.entries = entries
+        self.unavailable = unavailable
         self.current = current
         self.group = group
         self.groups = groups

@@ -174,9 +174,14 @@ struct NowTray: View {
             let selected = ui.mode == .arranged ? map.current : nil
             HStack(spacing: 10) {
                 let shown = Desk.strip(state)
-                TrayRow(count: shown.count + 1, card: 104, least: 72, gap: 10, focus: map.current) { width in
+                TrayRow(
+                    count: shown.count + map.unavailable.count + 1, card: 104, least: 72, gap: 10, focus: map.current
+                ) { width in
                     ForEach(shown, id: \.self) { index in
                         card(map.entries[index], index: index, on: index == selected).frame(width: width).id(index)
+                    }
+                    ForEach(map.unavailable) { shape in
+                        dimmed(shape).frame(width: width)
                     }
                     PictureCard(
                         title: Branding.Copy.newShape, dashed: true,
@@ -191,6 +196,38 @@ struct NowTray: View {
             }
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+    }
+
+    /// A shape of the person's that these windows cannot use now. It stays in sight, and says why when pointed at.
+    private func dimmed(_ shape: MapUnavailable) -> some View {
+        let reason = Branding.Copy.shapeReason(shape.reason)
+        return PictureCard(
+            title: shape.name, badge: "person.fill",
+            hover: { over in
+                if over {
+                    ui.asking = shape.id
+                } else if ui.asking == shape.id {
+                    ui.asking = nil
+                }
+            },
+            choose: { actions.editShape(shape.id) }
+        ) {
+            GeometryReader { proxy in
+                ShapeThumb(
+                    seats: shape.seats, on: false, hovered: false,
+                    size: CGSize(width: proxy.size.width - 8, height: proxy.size.height - 8)
+                )
+                .padding(4)
+            }
+        }
+        .opacity(0.42)
+        .help("\(shape.name). \(reason) \(Branding.Copy.shapeNotNowOpen)")
+        .accessibilityLabel("\(shape.name). \(Branding.Copy.shapeNotNow) \(reason)")
+        .contextMenu {
+            Button(Branding.Copy.editShape) { actions.editShape(shape.id) }
+            Button(Branding.Copy.moveEarlier) { actions.moveShape(shape.id, -1) }
+            Button(Branding.Copy.moveLater) { actions.moveShape(shape.id, 1) }
         }
     }
 

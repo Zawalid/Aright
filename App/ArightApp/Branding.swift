@@ -250,7 +250,7 @@ enum Branding {
             "No account, no analytics, no Screen Recording. It goes online only to check for updates, if you allow it."
         static let showLog = "Show the log"
         static let beta = "Beta"
-        static let betaNote = "Free for now, paid from 1.0."
+        static let betaNote = "Free and open source."
         static let reportProblem = "Report a problem"
         static let reportNote =
             "Opens the issues page and shows the log, which names your apps. Nothing is sent until you attach it."
@@ -341,6 +341,25 @@ enum Branding {
         static let editorHint =
             "Drag a line across a box to cut it. Click a box to choose what goes in it. Drag a handle to resize."
         static let newShape = "New shape"
+        static let shapeNotNow = "Not for these windows right now."
+        static let shapeNotNowOpen = "Click to open it on Shapes."
+
+        /// Why one of the person's shapes is dimmed in the strip, in a line.
+        static func shapeReason(_ reason: ShapeReason) -> String {
+            switch reason {
+            case .needsWindows(let needed, let open):
+                return "Needs \(needed) windows, and \(open) \(open == 1 ? "is" : "are") open."
+            case .windowTooBig(let app, let needs, let has):
+                return
+                    "\(app) needs \(Int(needs.width)) x \(Int(needs.height)), and its box here is only \(Int(has.width)) x \(Int(has.height))."
+            case .notTogether: return "These windows do not fit together in its boxes."
+            case .otherOrientation(let kind):
+                return kind == .portrait ? "Made for a tall screen." : "Made for a wide screen."
+            case .onlyOnScreen(let name): return "Only used on \(name)."
+            case .leftOut: return "Left out of Arrange. Put it back on its page."
+            case .sameAsAnother: return "Comes out the same as a shape shown before it."
+            }
+        }
         static let shapeName = "Shape name"
         static let saveShape = "Save shape"
         static let drawOnScreen = "Draw on the screen instead"

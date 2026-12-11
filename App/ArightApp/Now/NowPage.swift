@@ -107,6 +107,9 @@ struct NowPage: View {
 
     /// What can be done with what the pointer is on.
     private var hintText: String {
+        if let asking = ui.asking, let shape = state?.map?.unavailable.first(where: { $0.id == asking }) {
+            return "\(shape.name). \(Branding.Copy.shapeReason(shape.reason))"
+        }
         guard ui.mode == .arranged else { return Branding.Copy.hintAsItIs }
         return switch hint {
         case .idle: Branding.Copy.hintChoose

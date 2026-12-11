@@ -470,11 +470,18 @@ public actor Engine {
             return plan(state.steps[index], decision.candidates, state, decision.own).map { entry(index, $0) }
         }
         let groups = Set(state.steps.compactMap(\.groupIndex)).count
+        let shownShapes = Set(entries.compactMap(\.made))
+        let unavailable = decision.own.enumerated().compactMap { place, shape -> MapUnavailable? in
+            guard shape.isValid, !shownShapes.contains(place) else { return nil }
+            return MapUnavailable(
+                id: shape.id, name: shape.name, made: place, seats: shape.partition.seats,
+                reason: reason(shape, decision))
+        }
         let windows = arrangement.placements.map(\.window)
         let apps = windows.compactMap { id in decision.candidates.ordered.first { $0.id == id }?.bundleID }
         return ShapeMap(
             entries: entries, current: current, group: group + 1, groups: max(groups, 1), windows: windows, apps: apps,
-            screen: decision.candidates.screen.id)
+            screen: decision.candidates.screen.id, unavailable: unavailable)
     }
 
     /// The steps that fit and whose arrangement differs from every earlier one.
@@ -501,18 +508,9 @@ public actor Engine {
         let store = self.store
         switch step.shape {
         case .user(let id):
-            guard let shape = own.first(where: { $0.id == id }) else { return nil }
-            let filled = Filling.fill(
-                shape, windows: group, preference: { store.preference(for: $0) }, kind: { store.kind(for: $0) })
-            let tree = shape.partition.tree()
-            let frames = tree.frames(in: candidates.screen.usable, gap: store.gap)
-            let placements = filled.seats.compactMap { seat in
-                frames[seat.seat].map { Placement(window: seat.window, seat: seat.seat, frame: $0) }
-            }
-            guard !placements.isEmpty else { return nil }
+            guard let placed = placed(id, group: group, candidates, own) else { return nil }
             return Fitting.refit(
-                Arrangement(shape: step.shape, tree: tree, placements: placements, waiting: filled.waiting),
-                area: candidates.screen.usable, gap: store.gap, minimums: minimums(candidates), protecting: nil)
+                placed, area: candidates.screen.usable, gap: store.gap, minimums: minimums(candidates), protecting: nil)
         case .builtIn(let shape):
             // The rest in the order frozen at the first press.
             var seen = Set(step.group)
@@ -531,6 +529,55 @@ public actor Engine {
                 preferredShape: { store.preferredShape(count: $0, orientation: orientation)?.builtInID },
                 mainShare: { store.mainShare(count: $0) }, sizes: { store.shapeSizes(for: $0) })
         }
+    }
+
+    /// A person's shape with its windows in their boxes, before any box is made bigger for a window that insists.
+    private func placed(
+        _ id: UUID, group: [ManagedWindow], _ candidates: Candidates, _ own: [UserShape]
+    ) -> Arrangement? {
+        guard let shape = own.first(where: { $0.id == id }) else { return nil }
+        let store = self.store
+        let filled = Filling.fill(
+            shape, windows: group, preference: { store.preference(for: $0) }, kind: { store.kind(for: $0) })
+        let tree = shape.partition.tree()
+        let frames = tree.frames(in: candidates.screen.usable, gap: store.gap)
+        let placements = filled.seats.compactMap { seat in
+            frames[seat.seat].map { Placement(window: seat.window, seat: seat.seat, frame: $0) }
+        }
+        guard !placements.isEmpty else { return nil }
+        return Arrangement(shape: .user(id), tree: tree, placements: placements, waiting: filled.waiting)
+    }
+
+    /// Why the next press cannot use one of the person's shapes. The first thing that is so, from what the person can
+    /// change least to most.
+    private func reason(_ shape: UserShape, _ decision: Decision) -> ShapeReason {
+        let candidates = decision.candidates
+        let screen = candidates.screen
+        let orientation = Orientation(area: screen.usable)
+        if shape.orientation != orientation { return .otherOrientation(shape.orientation) }
+        if let name = shape.screenName, name != screen.name { return .onlyOnScreen(name) }
+        let needed = shape.rules.filter(\.needsAWindow).count
+        let open = candidates.ordered.count
+        if open < needed { return .needsWindows(needed: needed, open: open) }
+        let step = CycleStep(group: candidates.ordered.map(\.id), shape: .user(shape.id), groupIndex: nil)
+        if plan(step, candidates, decision.cycle, decision.own) != nil {
+            return shape.inCycle ? .sameAsAnother : .leftOut
+        }
+        // The window that asks for the most beyond its box is the one to name.
+        let minimums = minimums(candidates)
+        let group = candidates.ordered
+        var worst: (window: ManagedWindow, needs: CGSize, has: CGSize, excess: CGFloat)?
+        for placement in placed(shape.id, group: group, candidates, decision.own)?.placements ?? [] {
+            guard let needs = minimums[placement.window], let window = group.first(where: { $0.id == placement.window })
+            else { continue }
+            let excess = max(
+                needs.width / max(placement.frame.width, 1), needs.height / max(placement.frame.height, 1))
+            guard excess > 1.005, excess > (worst?.excess ?? 1) else { continue }
+            worst = (window, needs, placement.frame.size, excess)
+        }
+        guard let worst else { return .notTogether }
+        let has = CGSize(width: worst.has.width.rounded(), height: worst.has.height.rounded())
+        return .windowTooBig(app: worst.window.appName, needs: worst.needs, has: has)
     }
 
     private func minimums(_ candidates: Candidates) -> [WindowID: CGSize] {

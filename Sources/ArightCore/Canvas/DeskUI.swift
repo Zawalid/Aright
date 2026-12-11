@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// What the desk is showing, apart from the desktop itself.
 public struct DeskUI: Equatable, Sendable {
@@ -37,10 +38,13 @@ public struct DeskUI: Equatable, Sendable {
     public var peek: Peek?
     public var selected: WindowID?
     public var drag: Drag?
+    /// The shape of the person's, left out of the strip's choices for now, that the pointer is on.
+    public var asking: UUID?
 
     public init(
-        mode: DeskMode = .asItIs, peek: Peek? = nil, selected: WindowID? = nil, drag: Drag? = nil
+        mode: DeskMode = .asItIs, peek: Peek? = nil, selected: WindowID? = nil, drag: Drag? = nil, asking: UUID? = nil
     ) {
+        self.asking = asking
         self.mode = mode
         self.peek = peek
         self.selected = selected
@@ -51,6 +55,7 @@ public struct DeskUI: Equatable, Sendable {
     /// what the person is holding must survive that.
     public mutating func reconcile(with state: CanvasState?) {
         guard let state, !state.seats.isEmpty else {
+            asking = nil
             peek = nil
             selected = nil
             drag = nil
@@ -70,6 +75,7 @@ public struct DeskUI: Equatable, Sendable {
         if let selected, !state.seats.contains(where: { $0.id == selected && $0.index > 0 }) {
             self.selected = nil
         }
+        if let asking, state.map?.unavailable.contains(where: { $0.id == asking }) != true { self.asking = nil }
         // A thumbnail that is gone can no longer say that the pointer left it.
         if case .shape(let index) = peek, !Desk.strip(state).contains(index) {
             peek = nil

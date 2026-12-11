@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 
 @testable import ArightCore
@@ -95,4 +96,34 @@ private func state(_ windows: [RawWindow] = [raw(1, "claude"), raw(2, "b"), raw(
     var ui = DeskUI(mode: .arranged, drag: DeskUI.Drag(share: 0.5, held: false, handle: "r.7:0"))
     ui.reconcile(with: try await state())
     #expect(ui.drag == nil)
+}
+
+private struct Own: ShapeProviding {
+    var shapes: [UserShape]
+}
+
+@MainActor @Test func aPointedAtShapeThatCanBeUsedAgainIsLetGo() async throws {
+    let four = userShape(
+        [.inUse, .next, .next, .next],
+        seats: [unit(0, 0, 0.4, 1), unit(0.4, 0, 0.6, 0.5), unit(0.4, 0.5, 0.3, 0.5), unit(0.7, 0.5, 0.3, 0.5)])
+    let suite = Suite()
+    let store = suite.store()
+    func model(open: Int) async throws -> CanvasState {
+        let windows = (1...open).map { raw(UInt32($0), "app\($0)") }
+        let system = FakeWindowSystem(windows, focused: 1)
+        let model = CanvasModel(
+            engine: Engine(system: system, store: store, shapes: Own(shapes: [four])), system: system, store: store)
+        await model.refresh()
+        return try #require(model.state)
+    }
+    var short = DeskUI(asking: four.id)
+    short.reconcile(with: try await model(open: 3))
+    #expect(short.asking == four.id)
+    var enough = DeskUI(asking: four.id)
+    let four4 = try await model(open: 4)
+    enough.reconcile(with: four4)
+    #expect(enough.asking == nil)
+    var unknown = DeskUI(asking: UUID())
+    unknown.reconcile(with: try await model(open: 3))
+    #expect(unknown.asking == nil)
 }

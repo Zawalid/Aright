@@ -226,3 +226,72 @@ private func apart(_ frames: [CGRect]) -> Bool {
     let preview = try #require(await Room([here, elsewhere]).engine.preview())
     #expect(preview.map.entries.compactMap(\.shape.userID) == [here.id])
 }
+
+// MARK: The person's shapes that cannot be used now
+
+private let thirds = [unit(0, 0, 1.0 / 3, 1), unit(1.0 / 3, 0, 1.0 / 3, 1), unit(2.0 / 3, 0, 1.0 / 3, 1)]
+private let quarters = [unit(0, 0, 0.5, 0.5), unit(0.5, 0, 0.5, 0.5), unit(0, 0.5, 0.5, 0.5), unit(0.5, 0.5, 0.5, 0.5)]
+
+@Test func aShapeNeedingMoreWindowsThanAreOpenSaysSo() async throws {
+    let mine = userShape([.inUse, .next, .next, .next], seats: quarters)
+    let preview = try #require(await Room([mine]).engine.preview())
+    #expect(preview.map.entries.allSatisfy { $0.shape != .user(mine.id) })
+    #expect(preview.map.unavailable.map(\.id) == [mine.id])
+    #expect(preview.map.unavailable.first?.reason == .needsWindows(needed: 4, open: 3))
+    #expect(preview.map.unavailable.first?.seats == quarters)
+}
+
+@Test func aShapeThatTheWindowsCannotFitNamesTheWindowThatIsTooBig() async throws {
+    let mine = userShape([.inUse, .next, .next], seats: thirds)
+    let room = Room([mine])
+    room.store.learnMinimum(CGSize(width: 700, height: 400), for: chrome)
+    room.store.learnMinimum(CGSize(width: 600, height: 400), for: finderApp)
+    let preview = try #require(await room.engine.preview())
+    #expect(preview.map.entries.allSatisfy { $0.shape != .user(mine.id) })
+    guard case .windowTooBig(let app, let needs, let has)? = preview.map.unavailable.first?.reason else {
+        Issue.record("expected a window too big, got \(String(describing: preview.map.unavailable.first?.reason))")
+        return
+    }
+    #expect(app == chrome)
+    #expect(needs == CGSize(width: 700, height: 400))
+    #expect(abs(has.width - 333) < 20 && has.height > 900)
+}
+
+@Test func aShapeForTheOtherKindOfScreenOrAnotherScreenSaysSo() async throws {
+    let upright = userShape([.inUse, .next], seats: halves, orientation: .portrait)
+    var elsewhere = userShape([.inUse, .next], seats: halves)
+    elsewhere.screenName = "Side"
+    let preview = try #require(await Room([upright, elsewhere]).engine.preview())
+    #expect(preview.map.unavailable.map(\.reason) == [.otherOrientation(.portrait), .onlyOnScreen("Side")])
+}
+
+@Test func aShapeLeftOutOfThePressesIsListedAsLeftOut() async throws {
+    let off = userShape([.inUse, .next], seats: halves, inCycle: false)
+    let preview = try #require(await Room([off]).engine.preview())
+    #expect(preview.map.unavailable.map(\.reason) == [.leftOut])
+}
+
+@Test func aShapeThatComesOutLikeAnEarlierOneSaysSo() async throws {
+    let first = userShape([.inUse, .next], seats: halves)
+    let second = userShape([.inUse, .next], seats: halves)
+    let preview = try #require(await Room([first, second]).engine.preview())
+    #expect(preview.map.entries.filter { $0.shape == .user(first.id) }.count == 1)
+    #expect(preview.map.unavailable.map(\.id) == [second.id])
+    #expect(preview.map.unavailable.first?.reason == .sameAsAnother)
+}
+
+@Test func aShapeThatIsShownIsNotAlsoListedAsUnavailable() async throws {
+    let mine = userShape([.inUse, .next], seats: halves)
+    let preview = try #require(await Room([mine]).engine.preview())
+    #expect(preview.map.entries.contains { $0.shape == .user(mine.id) })
+    #expect(preview.map.unavailable.isEmpty)
+}
+
+@Test func theUnavailableShapesKeepTheOrderTheyWereMade() async throws {
+    let a = userShape([.inUse, .next, .next, .next], seats: quarters)
+    let b = userShape([.inUse, .next], seats: halves, orientation: .portrait)
+    let c = userShape([.inUse, .next], seats: halves, inCycle: false)
+    let preview = try #require(await Room([a, b, c]).engine.preview())
+    #expect(preview.map.unavailable.map(\.id) == [a.id, b.id, c.id])
+    #expect(preview.map.unavailable.map(\.made) == [0, 1, 2])
+}

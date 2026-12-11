@@ -43,7 +43,7 @@ enum PreviewStates {
     static func make(
         seats count: Int, waiting: Int = 0, screen: ScreenInfo = builtIn, screens: [ScreenInfo]? = nil,
         names: [String] = [], trusted: Bool = true, shape chosen: Int = 0, limit: MainLimit? = nil,
-        resized: Bool = false
+        resized: Bool = false, unavailable: [MapUnavailable] = []
     ) -> CanvasState {
         let windows = (0..<(count + waiting)).map { index in
             window(index, name: names.indices.contains(index) ? names[index] : nil)
@@ -85,7 +85,8 @@ enum PreviewStates {
                     return MapEntry(
                         shape: .builtIn(shape), seats: planned.1, windows: planned.0.placements.map(\.window))
                 }, current: current, group: 1,
-                groups: waiting > 0 ? 1 + (waiting + 2) / 3 : 1, windows: first.0.placements.map(\.window))
+                groups: waiting > 0 ? 1 + (waiting + 2) / 3 : 1, windows: first.0.placements.map(\.window),
+                unavailable: unavailable)
         }
         let open =
             trusted && count > 0
@@ -99,6 +100,31 @@ enum PreviewStates {
             mainShare: hasWidth ? limit?.share ?? 0.69 : nil, gap: 4, canPutBack: waiting > 0, open: open,
             mainLimit: limit, tree: tree, shape: shapeRef, isResized: resized)
     }
+}
+
+extension PreviewStates {
+    /// The person's shapes that three windows cannot use, one for each reason that can be told apart on a card.
+    static let cannotFit: [MapUnavailable] = {
+        let corners = [
+            CGRect(x: 0, y: 0, width: 0.5, height: 0.5), CGRect(x: 0.5, y: 0, width: 0.5, height: 0.5),
+            CGRect(x: 0, y: 0.5, width: 0.5, height: 0.5), CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5),
+        ]
+        let thirds = [
+            CGRect(x: 0, y: 0, width: 1.0 / 3, height: 1), CGRect(x: 1.0 / 3, y: 0, width: 1.0 / 3, height: 1),
+            CGRect(x: 2.0 / 3, y: 0, width: 1.0 / 3, height: 1),
+        ]
+        let tall = [CGRect(x: 0, y: 0, width: 1, height: 0.5), CGRect(x: 0, y: 0.5, width: 1, height: 0.5)]
+        return [
+            MapUnavailable(
+                id: UUID(), name: "Four corners", made: 0, seats: corners, reason: .needsWindows(needed: 4, open: 3)),
+            MapUnavailable(
+                id: UUID(), name: "Three parts", made: 1, seats: thirds,
+                reason: .windowTooBig(
+                    app: "Me", needs: CGSize(width: 1040, height: 712), has: CGSize(width: 576, height: 1084))),
+            MapUnavailable(
+                id: UUID(), name: "Stacked", made: 2, seats: tall, reason: .otherOrientation(.portrait)),
+        ]
+    }()
 }
 
 extension PreviewCatalog {
@@ -131,6 +157,13 @@ extension PreviewCatalog {
                 DeskUI(mode: .arranged, drag: DeskUI.Drag(share: 0.58, held: true))),
             scene("now-resized", PreviewStates.make(seats: 4, waiting: 2, resized: true), arranged),
             scene("now-line", lineState, lineDrag),
+            scene(
+                "now-cannot-fit", PreviewStates.make(seats: 3, waiting: 1, unavailable: PreviewStates.cannotFit),
+                arranged),
+            scene(
+                "now-cannot-fit-asking",
+                PreviewStates.make(seats: 3, waiting: 1, unavailable: PreviewStates.cannotFit),
+                DeskUI(mode: .arranged, asking: PreviewStates.cannotFit.first?.id)),
             scene("now-columns", PreviewStates.make(seats: 3, waiting: 3, shape: 1), arranged),
             scene("now-mirrored", PreviewStates.make(seats: 3, waiting: 3, shape: 2), arranged),
             scene("now-four-waiting", PreviewStates.make(seats: 4, waiting: 5), arranged),

@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-The first beta. Free for now, paid from 1.0.
+The first beta. Free and open source.
 
 ### Added
 - One shortcut arranges the open windows. Press again for the next arrangement, hold it to choose first, and put

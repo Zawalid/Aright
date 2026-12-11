@@ -45,7 +45,7 @@ The update key's public half is `SUPublicEDKey` in `App/project.yml`. Without a 
 started. Neither private key belongs in the repository, in a log or in a chat.
 
 The update key is made once with Sparkle's `generate_keys --account aright`, which keeps the private half in the login
-keychain; `generate_keys --account aright -x FILE` writes a copy to back up, and to put in the source repository's
+keychain; `generate_keys --account aright -x FILE` writes a copy to back up, and to put in the repository's
 `SPARKLE_ED_PRIVATE_KEY` secret. To build a release on this Mac rather than in CI, the certificate in
 `~/.aright-secrets/` has to be imported into the keychain first. Release builds are numbered by the commit count, so the
-source repository keeps the whole history and CI fetches all of it.
+repository keeps the whole history and CI fetches all of it.

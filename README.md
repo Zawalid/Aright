@@ -4,7 +4,7 @@ A macOS app that organises the open windows with one shortcut. Nothing has to be
 
 Status: beta, no public download yet. Verified only on macOS 26; the minimum is macOS 14.
 
-Beta. Free for now, paid from 1.0. See [LICENSE.md](LICENSE.md).
+Free and open source.
 
 ## Use
 
@@ -45,3 +45,7 @@ only to check for updates, if you allow it, and nothing about you leaves the Mac
     scripts/build-app.sh
 
 See `docs/development.md`.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The name, icon and artwork are not covered.

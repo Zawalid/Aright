@@ -11,7 +11,8 @@ templates.
   push, nothing online.
 - Never print, read or commit a private key. The two keys are made by the owner.
 - While `SUPublicEDKey` is not a real key the updater is not started, so a build makes no network connection.
-- Source repository `Zawalid/Aright-source` (private), downloads `Zawalid/Aright` (public). Neither is created here.
+- One public repository, `Zawalid/Aright`, for the source, releases and issues (changed 2026-12-07, when Aright became
+  open source). It is not created here.
 
 ## Task 1: Updates in the app
 
@@ -30,10 +31,10 @@ entitlement would crash it at launch).
 
 | Script | Job |
 |---|---|
-| `scripts/make-signing-cert.sh` | the template: writes to `~/.aright-secrets/`, never overwrites, never touches the keychain, prints the three `gh secret set` commands for the source repository |
+| `scripts/make-signing-cert.sh` | the template: writes to `~/.aright-secrets/`, never overwrites, never touches the keychain, prints the three `gh secret set` commands for the repository |
 | `scripts/make-dmg-background.swift` | draws `scripts/dmg/background.tiff` (660 by 420, with the double density), no outside tools |
 | `scripts/make-dmg.sh`, `scripts/dmg/settings.py` | the template; `ARIGHT_DMGBUILD` points at an installed `dmgbuild`, otherwise 1.6.7 is installed into `build/dmg-venv`; writes `build/Aright.dmg` and its `.sha256` |
-| `scripts/appcast.sh` | the template, downloading from the public repository |
+| `scripts/appcast.sh` | the template, downloading from the repository's releases |
 | `scripts/release.sh` | the template |
 | `scripts/build-app.sh` | `ARIGHT_RELEASE=1`: the release certificate, a signing timestamp, no shallow clone |
 | `scripts/check-release.sh` | refuses a build without a real update key or not signed `Aright Release` |
@@ -48,7 +49,7 @@ version to the next keeps the permission), give the owner the two key commands o
 
 ## Left to stage 3
 
-Workflows, the repositories, secrets (the three signing ones and `SPARKLE_ED_PRIVATE_KEY`), the first published
-release. The source repository gets the whole history and the workflow checks out with `fetch-depth: 0`, builds with
+Workflows, the repository, secrets (the three signing ones and `SPARKLE_ED_PRIVATE_KEY`), the first published
+release. The repository gets the whole history and the workflow checks out with `fetch-depth: 0`, builds with
 `ARIGHT_RELEASE=1`, and has to be seen to accept the self-signed certificate and its timestamp. The Homebrew cask is
 stage 4.

@@ -7,7 +7,7 @@ Check UI changes with `scripts/render-previews.sh`; add a scene to `PreviewCatal
 
 ## Rules
 - macOS 14 or later (only macOS 26 verified). Swift 6, SwiftUI plus AppKit.
-- Local builds are signed with the keychain identity `Walid Local Dev`. The release (free beta, paid at 1.0) follows
+- Local builds are signed with the keychain identity `Walid Local Dev`. The release (free, open source, MIT) follows
   `docs/superpowers/specs/2026-12-07-release-design.md`. Nothing is created or published online without asking.
 - No sandbox, no analytics, no accounts, no Screen Recording permission. No network except the update check.
 - Private API only in `Sources/ArightSystem/Private/`, behind a protocol with a public fallback.

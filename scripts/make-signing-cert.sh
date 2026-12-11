@@ -53,8 +53,8 @@ echo "made $P12 (certificate \"$NAME\", valid 10 years) and its password file."
 echo
 echo "Put them in GitHub, one command each (each reads a file, nothing is shown):"
 echo
-echo "  base64 < \"$P12\" | gh secret set SIGNING_P12 --repo Zawalid/Aright-source"
-echo "  gh secret set SIGNING_P12_PASSWORD --repo Zawalid/Aright-source < \"$PASS\""
-echo "  printf '%s' \"$NAME\" | gh secret set SIGNING_IDENTITY --repo Zawalid/Aright-source"
+echo "  base64 < \"$P12\" | gh secret set SIGNING_P12 --repo Zawalid/Aright"
+echo "  gh secret set SIGNING_P12_PASSWORD --repo Zawalid/Aright < \"$PASS\""
+echo "  printf '%s' \"$NAME\" | gh secret set SIGNING_IDENTITY --repo Zawalid/Aright"
 echo
 echo "Then back up the folder $DIR (password manager or an encrypted drive)."

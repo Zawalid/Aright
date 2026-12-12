@@ -94,3 +94,25 @@ private func size(_ w: CGFloat, _ h: CGFloat) -> CGSize { CGSize(width: w, heigh
         #expect(fit(shape: shape, gap: 4) == arrange(shape, gap: 4))
     }
 }
+
+@Test func onlyTheWindowThatCannotFitIsLeftOut() {
+    // The middle window insists on more room than any box of three gives it; the last one is fine.
+    let a = fit([claude, browser, finder], minimums: [browser.id: size(900, 0)], beyond: [notes.id])
+    #expect(a.placements.map(\.window).contains(claude.id))
+    #expect(a.placements.map(\.window).contains(finder.id))
+    #expect(!a.placements.map(\.window).contains(browser.id))
+    #expect(a.waiting == [browser.id, notes.id])
+}
+
+@Test func theLastWindowGoesFirstWhenLeavingItOutIsEnough() {
+    let a = fit([claude, finder, browser], minimums: [browser.id: size(600, 0)])
+    #expect(a.placements.map(\.window) == [claude.id, finder.id])
+    #expect(a.waiting == [browser.id])
+}
+
+@Test func twoWindowsThatCannotFitAreBothLeftOutInTheOrderTheyCame() {
+    let big = size(900, 0)
+    let a = fit([claude, browser, finder, notes], minimums: [browser.id: big, notes.id: big])
+    #expect(a.placements.map(\.window) == [claude.id, finder.id])
+    #expect(a.waiting == [browser.id, notes.id])
+}

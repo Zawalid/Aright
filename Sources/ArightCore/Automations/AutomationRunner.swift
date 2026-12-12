@@ -260,7 +260,10 @@ public actor AutomationRunner {
                 }
                 let result = await engine.arrange(screen: screen, shape: wanted, record: record)
                 if case .arranged(let map) = result { used.formUnion(map.apps) }
-                if result == .doesNotFit || result == .nothingToArrange { skipped.append(step) }
+                switch result {
+                case .doesNotFit, .nothingToArrange: skipped.append(step)
+                default: break
+                }
                 outcome = result
             case .open(let item):
                 if ItemCheck.mayOpen(item), await launcher.open(item) {

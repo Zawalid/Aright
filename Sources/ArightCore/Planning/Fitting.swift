@@ -12,23 +12,40 @@ public enum Fitting {
     ) -> Arrangement {
         var request = request
         request.seated = Array(request.seated.prefix(Planner.maximumSeats))
+        let order = request.seated.map(\.id)
         var dropped: [WindowID] = []
+        // The same request with one window less, in the shape that count has.
+        func without(_ request: PlanRequest, _ index: Int) -> PlanRequest {
+            var next = request
+            next.seated.remove(at: index)
+            let count = next.seated.count
+            if let mainShare { next.mainShare = mainShare(count) }
+            next.shape =
+                ShapeCatalog.shapes(
+                    count: count, orientation: Orientation(area: next.area), preferred: preferredShape(count))[0]
+            if let sizes { next.sizes = sizes(next.shape) }
+            return next
+        }
         while true {
             var arrangement = Planner.arrange(request)
             let fitted = fit(
                 &arrangement, area: request.area, gap: request.gap, minimums: minimums, protecting: 0)
             // The focused window is never sent back, so with one window left whatever it gets is the answer.
             if fitted || request.seated.count <= 1 {
-                arrangement.waiting = dropped + candidatesBeyondSeats
+                arrangement.waiting = order.filter(dropped.contains) + candidatesBeyondSeats
                 return arrangement
             }
-            dropped.insert(request.seated.removeLast().id, at: 0)
-            let count = request.seated.count
-            if let mainShare { request.mainShare = mainShare(count) }
-            request.shape =
-                ShapeCatalog.shapes(
-                    count: count, orientation: Orientation(area: request.area), preferred: preferredShape(count))[0]
-            if let sizes { request.sizes = sizes(request.shape) }
+            // Only the window that is in the way goes: the least recent one whose absence lets the rest fit. When no
+            // single window is the cause, the least recent goes and the rest are tried again.
+            let others = Array(request.seated.indices.dropFirst())
+            let culprit = others.reversed().first { index in
+                var trial = Planner.arrange(without(request, index))
+                return fit(
+                    &trial, area: request.area, gap: request.gap, minimums: minimums, protecting: 0)
+            }
+            let index = culprit ?? request.seated.count - 1
+            dropped.append(request.seated[index].id)
+            request = without(request, index)
         }
     }
 

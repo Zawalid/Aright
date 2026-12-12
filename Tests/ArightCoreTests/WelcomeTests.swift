@@ -56,8 +56,8 @@ private let second = arranged([top, left], windows: [1, 2])
 
 @MainActor @Test func aPressThatDoesNothingStaysAndSaysWhy() {
     let first = First()
-    first.welcome.pressed(.doesNotFit)
-    #expect(first.welcome.step == .press && first.welcome.note == .doesNotFit)
+    first.welcome.pressed(.doesNotFit(nil))
+    #expect(first.welcome.step == .press && first.welcome.note == .doesNotFit(nil))
     first.welcome.pressed(arranged())
     #expect(first.welcome.note == nil)
     first.welcome.pressed(second)
@@ -215,10 +215,10 @@ private let second = arranged([top, left], windows: [1, 2])
 @MainActor @Test func aNewFailureIsJudgedAgainstTheWindowsThereAreThen() {
     let first = First()
     first.welcome.sees([id(1)])
-    first.welcome.pressed(.doesNotFit)
+    first.welcome.pressed(.doesNotFit(nil))
     first.welcome.sees([id(1), id(2)])
     first.welcome.sees([id(2), id(1)])
-    #expect(first.welcome.note == .doesNotFit)
+    #expect(first.welcome.note == .doesNotFit(nil))
 }
 
 @MainActor @Test func aFirstRunOpensWithTheIntroAndGoesThroughItsPages() {

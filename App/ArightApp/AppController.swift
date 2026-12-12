@@ -446,7 +446,11 @@ final class AppController {
         } else {
             map.hide()
         }
-        if let text = Messages.text(for: outcome) { label.show(text) }
+        if case .doesNotFit(let reason?) = outcome {
+            label.show(Branding.Copy.shapeReason(reason), seconds: 5)
+        } else if let text = Messages.text(for: outcome) {
+            label.show(text)
+        }
     }
 
     private func report(_ done: LayoutReport) {

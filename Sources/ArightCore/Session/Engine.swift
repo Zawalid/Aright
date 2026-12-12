@@ -793,8 +793,11 @@ public actor Engine {
             if let index = decision.distinct.first(where: same) { decided = show(index, in: decision) }
         }
         if let forcing, decided.map({ $0.cycle.steps[$0.cycle.index].shape != .user(forcing) }) ?? true {
+            let why = decided.flatMap { decision in
+                decision.own.first { $0.id == forcing }.map { reason($0, decision) }
+            }
             log("press: the shape asked for does not fit these windows")
-            return .doesNotFit
+            return .doesNotFit(why)
         }
         guard var decision = decided else {
             pending = nil

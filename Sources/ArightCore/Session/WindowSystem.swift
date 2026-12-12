@@ -20,7 +20,8 @@ public enum Outcome: Equatable, Sendable {
     case needsPermission
     case restored
     case nothingToPutBack
-    case doesNotFit
+    /// A shape that was asked for cannot seat these windows, with the reason when it is known.
+    case doesNotFit(ShapeReason?)
     case laidOut(LayoutReport)
     /// A newer request took over before anything was moved.
     case superseded

@@ -191,10 +191,16 @@ private func apart(_ frames: [CGRect]) -> Bool {
     room.system.change(2) { $0.window.frame.size.width = 700 }
     room.store.learnMinimum(CGSize(width: 600, height: 0), for: "claude")
     room.store.learnMinimum(CGSize(width: 600, height: 0), for: chrome)
-    #expect(await room.engine.arrange(shape: mine.id) == .doesNotFit)
-    #expect(await room.engine.arrange(shape: UUID()) == .doesNotFit)
+    let refused = await room.engine.arrange(shape: mine.id)
+    guard case .doesNotFit(let reason?) = refused, case .windowTooBig(_, let needs, _) = reason else {
+        Issue.record("expected a window that is too big, got \(refused)")
+        return
+    }
+    #expect(needs.width == 600)
+    // A shape that is gone has no reason to give.
+    #expect(await room.engine.arrange(shape: UUID()) == .doesNotFit(nil))
     #expect(room.system.applyCalls.isEmpty)
-    #expect(Messages.text(for: .doesNotFit) == "These windows do not fit this shape")
+    #expect(Messages.text(for: .doesNotFit(nil)) == "These windows do not fit this shape")
 }
 
 @Test func windowsTheShapeLeftOutAreSeatedWhenThePressMovesOn() async {

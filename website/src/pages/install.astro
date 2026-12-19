@@ -47,8 +47,8 @@ const contents = [
 brew install --cask zawalid/aright/aright</code></pre>
 
         <h3>Check the download</h3>
-        <p>Each release carries a <a href={releaseLinks.checksum}>checksum</a>. With both files in the same folder:</p>
-        <pre tabindex="0"><code>shasum -a 256 -c Aright.dmg.sha256</code></pre>
+        <p>Each release carries a <a href={releaseLinks.checksum}>checksum</a>. Print the checksum of your download and compare it with the one in that file:</p>
+        <pre tabindex="0"><code>shasum -a 256 ~/Downloads/Aright.dmg</code></pre>
       </>
     )}
 

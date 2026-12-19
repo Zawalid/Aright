@@ -27,7 +27,7 @@ export const releaseLinks = released
       repo,
       releases: `${repo}/releases`,
       download: `${repo}/releases/latest/download/Aright.dmg`,
-      checksum: `${repo}/releases/latest/download/Aright.dmg.sha256`,
+      checksum: `${repo}/releases/download/v${version}/Aright-${version}.dmg.sha256`,
       issues: `${repo}/issues`,
       license: `${repo}/blob/main/LICENSE`,
     }

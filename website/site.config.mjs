@@ -6,4 +6,4 @@ export const REPO = 'Zawalid/Aright';
 
 // Turn this on once the repository is public AND a release carries an asset named exactly Aright.dmg.
 // While it is off the site links to no repository, release or download, and says the beta is not out.
-export const RELEASED = false;
+export const RELEASED = true;

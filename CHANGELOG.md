@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-19
+
 The first beta. Free and open source.
 
 ### Added

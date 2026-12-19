@@ -4,7 +4,7 @@ import { links, releaseLinks, site, version } from '../data/site';
 
 export const GET: APIRoute = () => {
   const availability = releaseLinks
-    ? `Download: ${releaseLinks.download}\nSource: ${releaseLinks.repo}`
+    ? `Download: ${releaseLinks.download}\nSource: ${releaseLinks.repo}\nHomebrew: brew trust zawalid/aright, then brew install --cask zawalid/aright/aright`
     : `Not released yet: there is no download, public repository or Homebrew cask.`;
   const text = `# ${site.name}
 
@@ -12,6 +12,7 @@ export const GET: APIRoute = () => {
 
 - Platform: macOS ${site.minimumMacOS} or later (checked so far on macOS 26)
 - Version: ${version}, beta
+- Signed with a Developer ID and notarized by Apple, so macOS opens it normally
 - Price: free. Open source, MIT license
 - Made by Walid Zakan, ${links.author}
 

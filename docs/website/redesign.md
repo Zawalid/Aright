@@ -181,5 +181,6 @@ Still open: app pictures are small on phones and the phone page is long.
 
 Pictures of the app taken the same day (`screenshots.md`).
 
-Left: the install dialog wording against a clean account; then, with the owner's
+Left: the install dialog wording against a clean account (a release build and trial image were made on 2026-12-09;
+the install test itself was skipped, so the two dialogs on the site are still drawn from knowledge); then, with the owner's
 yes: public repository and release, `RELEASED` on, deploy, custom domain, `npm run indexnow`.

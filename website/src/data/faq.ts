@@ -8,7 +8,7 @@ export const faq: { question: string; answer: string }[] = [
   {
     question: 'Can I download it now?',
     answer: released
-      ? `Yes. Version ${version} is a beta, and the download is on this page.`
+      ? `Yes. Version ${version} is a beta. Download Aright.dmg from this page, or install it with Homebrew; both are on the install page.`
       : `Not yet. The first beta, ${version}, is not out, so there is no download or cask to point you to.`,
   },
   {
@@ -16,9 +16,9 @@ export const faq: { question: string; answer: string }[] = [
     answer: `macOS ${site.minimumMacOS} or later. So far it has been checked only on macOS 26.`,
   },
   {
-    question: 'Why does macOS stop it the first time?',
+    question: 'Does macOS warn me when I open it?',
     answer:
-      'Aright is not notarized by Apple. Open it once, click Done, then go to System Settings, Privacy & Security, and choose Open Anyway. On macOS 14, right-click it and choose Open instead. You do this once.',
+      'Aright is signed with a Developer ID and notarized by Apple, so it opens like any other app. macOS may ask once whether you want to open an app downloaded from the internet: choose Open. The only permission it needs is Accessibility, which you allow once.',
   },
   {
     question: 'Why does it ask for Accessibility?',

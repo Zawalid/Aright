@@ -12,7 +12,7 @@ const contents = [
 ---
 <DeskLayout
   title="Install Aright on your Mac"
-  description="How to install Aright: open it the first time with Open Anyway, allow Accessibility, update it, remove it, and where it keeps its files."
+  description="How to install Aright: drag it to Applications, allow Accessibility, update it, remove it, and where it keeps its files."
 >
   <Doc
     title="Install Aright"
@@ -34,18 +34,18 @@ const contents = [
           <>Open the disk image and drag Aright to Applications.</>
         )}
       </li>
-      <li>Open Aright. macOS says it cannot check the app, because Aright is not notarized by Apple. Click <strong>Done</strong>.</li>
-      <li>Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>, scroll down and click <strong>Open Anyway</strong>. You do this once. On macOS 14, right-click the app and choose <strong>Open</strong> instead.</li>
-      <li>Allow <strong>Accessibility</strong> when asked. macOS requires it before one app can move another app's windows.</li>
+      <li>Open Aright. It is signed with a Developer ID and notarized by Apple, so macOS opens it like any other app. It may ask once whether you want to open an app downloaded from the internet: choose <strong>Open</strong>.</li>
+      <li>Allow <strong>Accessibility</strong> when asked. macOS requires it before one app can move another app's windows. You do this once.</li>
       <li>Press <kbd>&#8963;</kbd> <kbd>&#8997;</kbd> <kbd>A</kbd>.</li>
     </ol>
 
-    <h3>If you prefer the Terminal</h3>
-    <p>This removes the quarantine mark that makes macOS stop the app. Do it only for a copy you trust.</p>
-    <pre tabindex="0"><code>xattr -dr com.apple.quarantine /Applications/Aright.app</code></pre>
-
     {releaseLinks && (
       <>
+        <h3>With Homebrew</h3>
+        <p>The tap is <code>Zawalid/homebrew-aright</code>. Trust it once, then install the cask:</p>
+        <pre tabindex="0"><code>brew trust zawalid/aright
+brew install --cask zawalid/aright/aright</code></pre>
+
         <h3>Check the download</h3>
         <p>Each release carries a <a href={releaseLinks.checksum}>checksum</a>. With both files in the same folder:</p>
         <pre tabindex="0"><code>shasum -a 256 -c Aright.dmg.sha256</code></pre>

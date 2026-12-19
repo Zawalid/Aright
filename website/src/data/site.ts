@@ -48,5 +48,5 @@ export const site = {
     'A free, open source Mac app that arranges the windows you already have open with one shortcut. Press again for another shape, or put them back.',
   minimumMacOS: '14',
   /** The day the pages last changed in a way worth telling a search engine about. */
-  updated: '2026-12-08',
+  updated: '2026-12-19',
 };

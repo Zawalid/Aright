@@ -15,8 +15,6 @@ function run(section: HTMLElement) {
   const picks = [...section.querySelectorAll<HTMLButtonElement>('[data-go]')];
   const app = must<HTMLButtonElement>(section, '[data-drag]');
   const folder = must<HTMLElement>(section, '[data-folder]');
-  const trash = must<HTMLButtonElement>(section, '[data-trash]');
-  const oops = must<HTMLElement>(section, '[data-oops]');
   const allow = must<HTMLButtonElement>(section, '[data-allow]');
   const finish = must<HTMLButtonElement>(section, '[data-finish]');
   const over = must<HTMLButtonElement>(section, '[data-over]');
@@ -53,7 +51,6 @@ function run(section: HTMLElement) {
       app.style.translate = '';
       folder.classList.remove('took');
     }
-    if (key === 'done') oops.hidden = true;
     if (key === 'allow') allow.setAttribute('aria-checked', 'false');
     if (key === 'press') lay(false);
   }
@@ -84,10 +81,6 @@ function run(section: HTMLElement) {
   }
 
   picks.forEach((pick, i) => pick.addEventListener('click', () => go(i)));
-  section.querySelectorAll<HTMLButtonElement>('[data-next]').forEach((button) =>
-    button.addEventListener('click', () => done(button, button.textContent?.trim() === 'Done' ? 'Done. The app stays.' : 'Open Anyway chosen.', 250)),
-  );
-  trash.addEventListener('click', () => (oops.hidden = false));
   allow.addEventListener('click', () => {
     const on = allow.getAttribute('aria-checked') !== 'true';
     allow.setAttribute('aria-checked', String(on));

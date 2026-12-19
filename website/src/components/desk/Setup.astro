@@ -1,6 +1,6 @@
 ---
 // Section 7: the first launch, rehearsed. Each step is the Mac window it happens in, and does its part when clicked.
-// Without a script, and on a phone, the five are simply listed one under another.
+// Without a script, and on a phone, the three are simply listed one under another.
 // The steps follow /install and the disk image (scripts/make-dmg-background.swift); change them together.
 import { Image } from 'astro:assets';
 import AppBody from './AppBody.astro';
@@ -19,19 +19,9 @@ const steps = [
     text: 'Open the disk image and drag Aright across. Try it with the icon.',
   },
   {
-    key: 'done',
-    title: 'Open it, then click Done',
-    text: 'Apple has not notarized Aright, so macOS stops it the first time. Done keeps the app.',
-  },
-  {
-    key: 'anyway',
-    title: 'Choose Open Anyway',
-    text: 'In System Settings, Privacy & Security, near the bottom. macOS may ask for Touch ID or your password. On macOS 14, right-click the app and choose Open instead.',
-  },
-  {
     key: 'allow',
-    title: 'Allow Accessibility',
-    text: 'The one permission, so that it can move windows. Aright takes you to the switch.',
+    title: 'Open it, then allow Accessibility',
+    text: 'Aright is signed and notarized by Apple, so it opens like any app. macOS may ask once to confirm an app from the internet: choose Open. The one permission it needs is Accessibility, so that it can move windows. Aright takes you to the switch.',
   },
   {
     key: 'press',
@@ -47,7 +37,7 @@ const others = [
 ---
 <section class="setup" id="install" data-setup aria-labelledby="setup-title">
   <div class="head">
-    <h2 id="setup-title">Five steps, one of them unusual.</h2>
+    <h2 id="setup-title">Three steps, one permission.</h2>
     <div class="iv-about">
       <p>
         Version {version}, beta. Free, for macOS {site.minimumMacOS} or later, tested so far on 26.
@@ -90,31 +80,7 @@ const others = [
                   <Image src={folder} widths={[256, 384]} sizes="150px" alt="" draggable="false" />
                   <span>Applications</span>
                 </span>
-                <p class="iv-foot" aria-hidden="true">Beta. The first time, macOS asks you to allow it in System Settings, Privacy &amp; Security.</p>
-              </div>
-            </div>
-          )}
-
-          {step.key === 'done' && (
-            <div class="mac iv-alert" role="group" aria-label="What macOS shows the first time">
-              <Image src={icon} widths={[128, 192]} sizes="64px" alt="" />
-              <p><strong>“Aright” Not Opened</strong></p>
-              <p>Apple could not verify “Aright” is free of malware that may harm your Mac or compromise your privacy.</p>
-              <button type="button" class="iv-main" data-next>Done</button>
-              <button type="button" data-trash>Move to Trash</button>
-              <p class="iv-oops" data-oops hidden>Not that one: it would throw the app away. Click Done.</p>
-            </div>
-          )}
-
-          {step.key === 'anyway' && (
-            <div class="mac iv-pane">
-              <div class="top" aria-hidden="true"><span class="lights"><i /><i /><i /></span><span>Privacy &amp; Security</span></div>
-              <div class="iv-in">
-                <p class="iv-group">Security</p>
-                <div class="iv-card">
-                  <p>“Aright” was blocked to protect your Mac.</p>
-                  <button type="button" class="iv-plain" data-next>Open Anyway</button>
-                </div>
+                <p class="iv-foot" aria-hidden="true">Version {version}, beta.</p>
               </div>
             </div>
           )}

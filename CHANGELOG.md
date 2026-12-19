@@ -13,3 +13,5 @@ The first beta. Free and open source.
 - A menu bar panel, a first run that teaches on your own windows, and a tour of the app.
 - Report a problem, in General and the menu bar panel.
 - Update checks, only if you allow them.
+- The Now page lists every shape of yours. One that cannot be used with the windows you have open is dimmed, with the
+  reason, and Try it says why a shape was refused.

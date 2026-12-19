@@ -43,7 +43,7 @@ jobs:
 
       - name: Work out the version and check it
         run: |
-          PROJECT_VERSION="$(grep -m1 'MARKETING_VERSION' App/project.yml | awk '{print $2}')"
+          PROJECT_VERSION="$(grep -m1 -E '^[[:space:]]*MARKETING_VERSION:' App/project.yml | awk '{print $2}')"
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             # A by-hand run is a trial: it builds whatever is on the branch as a throwaway draft pre-release under a
             # test tag, so it never collides with a real release.

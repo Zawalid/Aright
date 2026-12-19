@@ -33,10 +33,10 @@ Design: `docs/superpowers/specs/`. Plans: `docs/superpowers/plans/`. Look: `docs
 
 | Command | What it does |
 |---|---|
-| `scripts/make-signing-cert.sh` | once, by the owner: the permanent release certificate, in `~/.aright-secrets/` |
-| `ARIGHT_RELEASE=1 scripts/build-app.sh` | a build for others, refused without the update key or the release certificate |
+| `ARIGHT_RELEASE=1 scripts/build-app.sh` | a build for others: Developer ID signed with the hardened runtime, refused without the update key or the Developer ID certificate |
 | `scripts/check-release.sh` | says whether `build/Aright.app` is fit to be shared |
 | `scripts/make-dmg.sh` | packs `build/Aright.app` into `build/Aright.dmg` with its checksum |
+| `scripts/notarize.sh build/Aright.dmg` | sends the image to Apple, waits, staples the ticket |
 | `swift scripts/make-dmg-background.swift` | redraws the installer window |
 | `scripts/appcast.sh 0.1.0` | the signed zip and update feed |
 | `scripts/release.sh 0.1.0 --dry-run` | shows the release notes; without `--dry-run` it commits and tags, and never pushes |
@@ -46,6 +46,13 @@ started. Neither private key belongs in the repository, in a log or in a chat.
 
 The update key is made once with Sparkle's `generate_keys --account aright`, which keeps the private half in the login
 keychain; `generate_keys --account aright -x FILE` writes a copy to back up, and to put in the repository's
-`SPARKLE_ED_PRIVATE_KEY` secret. To build a release on this Mac rather than in CI, the certificate in
-`~/.aright-secrets/` has to be imported into the keychain first. Release builds are numbered by the commit count, so the
+`SPARKLE_ED_PRIVATE_KEY` secret.
+
+Releases are signed with a Developer ID Application certificate and notarized by Apple, so macOS opens them without a
+warning and the Accessibility permission survives updates (the requirement names the team). The certificate and the App
+Store Connect notary key are shared by the owner's apps and live in `~/.developer-id-secrets/`. To build a release on
+this Mac the certificate has to be in the login keychain; `scripts/notarize.sh` reads the notary key from that folder,
+or from `NOTARY_KEY_P8` (a file path), `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID`. In CI the same material comes from the
+secrets `SIGNING_P12`, `SIGNING_P12_PASSWORD`, `SIGNING_IDENTITY`, `NOTARY_KEY_P8`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID`.
+Release builds are numbered by the commit count, so the
 repository keeps the whole history and CI fetches all of it.

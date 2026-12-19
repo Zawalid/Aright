@@ -37,7 +37,7 @@ entitlement would crash it at launch).
 | `scripts/appcast.sh` | the template, downloading from the repository's releases |
 | `scripts/release.sh` | the template |
 | `scripts/build-app.sh` | `ARIGHT_RELEASE=1`: the release certificate, a signing timestamp, no shallow clone |
-| `scripts/check-release.sh` | refuses a build without a real update key or not signed `Aright Release` |
+| `scripts/check-release.sh` | refuses a build without a real update key or not signed with the Developer ID certificate |
 
 Done when: `scripts/release.sh 0.1.0 --dry-run` prints the notes and changes nothing; a trial DMG holds a validly
 signed Aright with Sparkle inside, an Applications link and the background.

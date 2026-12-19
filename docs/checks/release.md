@@ -3,7 +3,7 @@
 Needs the two keys, and for the update check a published release.
 
 - [ ] Open `build/Aright.dmg`: the window shows the background, Aright on the left, Applications on the right.
-- [ ] On a clean user account: drag to Applications, open, Open Anyway, allow Accessibility, the first run starts.
+- [ ] On a clean user account: drag to Applications, open (no warning, it is notarized), allow Accessibility, the first run starts.
 - [ ] With the real update key in `App/project.yml`, General, This Mac can switch update checks, and Aright asks once on
   the second launch.
 - [ ] An update from one version to the next installs, shows what is new first, and keeps the Accessibility permission.

@@ -45,8 +45,8 @@ Mac App Store (the app cannot be sandboxed), accounts, analytics, crash reportin
 
 Copied from the `mac-app-shipping` templates:
 
-- A permanent self-signed release certificate, so the Accessibility grant survives updates. The key is backed up
-  outside the Mac.
+- Developer ID signing and Apple notarization (changed 2026-12-19, from a self-signed certificate): macOS opens it without
+  a warning and the Accessibility grant survives updates. The certificate and notary key are the owner's shared ones.
 - DMG with a drawn background, checksum, version 0.1.0, notes from `CHANGELOG.md`.
 - Sparkle updates, signed with their own key, also backed up. Aright asks once whether to check automatically
   (my call: a beta is only useful if testers stay current). It never installs without showing the notes. General gets

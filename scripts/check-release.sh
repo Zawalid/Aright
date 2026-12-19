@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-NAME="${SIGNING_NAME:-Aright Release}"
+NAME="${SIGNING_NAME:-Developer ID Application: Omar CHAABIT (2N9474QU5J)}"
 fail() { echo "not fit to release: $1" >&2; exit 1; }
 # Base64 of thirty two bytes, as UpdateKey.isReal in the app.
 real_key() { [[ "$1" =~ ^[A-Za-z0-9+/]{43}=$ ]]; }

@@ -46,7 +46,7 @@ func draw() {
     arrow.stroke()
 
     text(
-        "Beta. The first time, macOS asks you to allow it in System Settings, Privacy & Security.", size: 11,
+        "Beta. The first time, allow Aright under Privacy & Security, Accessibility.", size: 11,
         weight: .regular, ink: colour(0x17171C, 0.5), fromTop: 372)
 }
 

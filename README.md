@@ -2,9 +2,20 @@
 
 A macOS app that organises the open windows with one shortcut. Nothing has to be set up first.
 
-Status: beta, no public download yet. Verified only on macOS 26; the minimum is macOS 14.
+Status: beta. Verified only on macOS 26; the minimum is macOS 14.
 
 Free and open source.
+
+## Install
+
+Download [Aright.dmg](https://github.com/Zawalid/Aright/releases/latest/download/Aright.dmg), open it and drag Aright
+to Applications. It is signed and notarized by Apple, so it opens normally. The first time, allow it under System
+Settings, Privacy & Security, Accessibility. Or with Homebrew:
+
+    brew trust zawalid/aright
+    brew install --cask zawalid/aright/aright
+
+More at [aright.zawalid.com](https://aright.zawalid.com).
 
 ## Use
 
